@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "npx vercel dev",
     "deploy": "npx vercel --prod",
-    "build": "mkdir -p dist && cp chromium_render_lab/index.html chromium_render_lab/hosted.js dist/ && cp index.html dist/video-layout-test.html"
+    "build": "mkdir -p dist && cp chromium_render_lab/index.html chromium_render_lab/hosted.js dist/ && cp index.html dist/video-layout-test.html && cp voice_test/index.html dist/voice-test.html"
   },
   "dependencies": {
     "@vercel/functions": "3.11.4",
