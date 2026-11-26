@@ -55,7 +55,10 @@ async def start_decoder(f,demo,audio=False):
     output=['-vn','-ac','1','-ar','48000','-f','s16le','pipe:1'] if audio else ['-an','-vf','fps=15,scale=160:90:force_original_aspect_ratio=decrease,pad=160:90:(ow-iw)/2:(oh-ih)/2','-pix_fmt','rgb24','-threads','1','-f','rawvideo','pipe:1']
     return await asyncio.create_subprocess_exec(*(base+input_args(f,demo,audio)+output),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
 
-async def index(request): return web.FileResponse(ROOT/'index.html')
+async def index(request):
+    page = (ROOT / 'index.html').read_text(encoding='utf-8')
+    return web.Response(text=page.replace('<html lang="en">', '<html lang="en" data-companion>', 1),
+                        content_type='text/html')
 async def info(request): return web.json_response({'lan':f'http://{local_ip()}:{PORT}'})
 async def qr(request):
     room=request.query.get('room',''); target=request.query.get('target','')

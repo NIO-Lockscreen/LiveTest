@@ -5,6 +5,11 @@
   "description": "Car Lockscreen video layout test page (static site)",
   "scripts": {
     "dev": "npx vercel dev",
-    "deploy": "npx vercel --prod"
+    "deploy": "npx vercel --prod",
+    "build": "mkdir -p dist && cp chromium_render_lab/index.html chromium_render_lab/hosted.js dist/ && cp index.html dist/video-layout-test.html"
+  },
+  "dependencies": {
+    "@vercel/functions": "3.11.4",
+    "qrcode": "1.5.4"
   }
 }

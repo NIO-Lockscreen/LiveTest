@@ -1,14 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": null,
-  "installCommand": null,
-  "outputDirectory": ".",
+  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/video-layout-test", "destination": "/", "permanent": true },
-    { "source": "/video-layout-test.html", "destination": "/", "permanent": true }
+    {
+      "source": "/chromium_render_lab",
+      "destination": "/",
+      "permanent": false
+    }
   ],
   "headers": [
     {

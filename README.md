@@ -1,16 +1,15 @@
 # LiveTest
 
-Static single-page tool (`index.html`) for testing the car lockscreen video layout. No build step.
+The Chromium Render Lab runs at [dawiiztest.vercel.app](https://dawiiztest.vercel.app/). Select **Motion demo** to view a synthetic animation in Canvas, ASCII text, or color blocks. Paste a YouTube URL to open its embedded player.
 
-## Deploy to Vercel
+**Phone QR** pairs a phone with the hosted player for 30 minutes. Keep the QR panel open on the player, scan the code, and send a YouTube link from the phone. The Vercel function stores the most recent selection in the project's regional Runtime Cache. Tap Play on the receiving screen.
 
-- **Dashboard:** import the repo at <https://vercel.com/new>. `vercel.json` sets Framework Preset to *Other* with no build/install command; nothing else to configure.
-- **CLI:** `npx vercel` (preview) or `npx vercel --prod`.
+## Development and deployment
 
-Local preview: `npx vercel dev` or any static server (e.g. `python3 -m http.server`).
+Run `npm ci` and `npm run dev` from the repository root to start Vercel's local development server. For a static preview, run `npm run build` and `python3 -m http.server --directory dist`. Phone pairing requires the Vercel function.
 
-The old path `/video-layout-test(.html)` redirects to `/`.
+The connected Vercel project builds pushes to `main` using `vercel.json`. The build places the Render Lab at `/` and the earlier video layout test at `/video-layout-test`.
 
-## Chromium Render Lab
+## Local Python companion
 
-Open `chromium_render_lab/index.html` in Chromium and select **Motion demo** to try the Canvas, ASCII, and color-block renderers offline. The companion Python server adds YouTube playback and a QR-code phone remote on a trusted local network. See the [Render Lab setup instructions](chromium_render_lab/README.txt).
+For server-decoded video and audio on a trusted LAN, run the Python companion with FFmpeg. Opening `chromium_render_lab/index.html` directly also runs the silent motion demo. See the [local setup instructions](chromium_render_lab/README.txt).
