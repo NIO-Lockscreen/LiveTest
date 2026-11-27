@@ -116,7 +116,12 @@ export function createUI(engine) {
     for (let i = 0; i < n; i++) bits.push({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .45, vx: (Math.random() - .5) * 900, vy: -300 - Math.random() * 700, r: Math.random() * 6, vr: (Math.random() - .5) * 12, c: cols[i % cols.length], s: 6 + Math.random() * 7, t: 0 });
     if (!running) { running = true; let lt = performance.now(); const go = now => { const dt = Math.min(.05, (now - lt) / 1000); lt = now; cq.clearRect(0, 0, cc.width, cc.height); bits = bits.filter(b => (b.t += dt) < 3 && b.y < cc.height + 40); for (const b of bits) { b.vy += 900 * dt; b.vx *= .99; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; cq.save(); cq.translate(b.x, b.y); cq.rotate(b.r); cq.fillStyle = b.c; cq.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .66); cq.restore(); } if (bits.length) requestAnimationFrame(go); else { running = false; cq.clearRect(0, 0, cc.width, cc.height); } }; requestAnimationFrame(go); }
   }
-  async function fade(fn) { $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); $('fade').classList.remove('on'); await wait(300); }
+  // Between places: a circle closes on Sofia, and opens again round her where she is now.
+  function irisAt() {
+    const f = $('fade'), s = engine.sofia.pos; engine.camera.updateMatrixWorld(); const p = engine.screen(s.x, 1, s.z);
+    f.style.setProperty('--x', (p.behind ? innerWidth / 2 : clamp(p.x, 0, innerWidth)) + 'px'); f.style.setProperty('--y', (p.behind ? innerHeight / 2 : clamp(p.y, 0, innerHeight)) + 'px');
+  }
+  async function fade(fn) { irisAt(); $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); irisAt(); $('fade').classList.remove('on'); await wait(300); }
 
   return { talk, closeTalk, emote, word, tick, setActions, hint, hideHint, toast, arrive, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
 }

@@ -30,7 +30,8 @@ export function createEngine({ canvas }) {
 
   let level = null, levelInfo = null, levelGroup = null;
   let colliders = [], boxes = [], interactables = [], props = [], npcs = [], bounds = { x0: -30, x1: 30, z0: -30, z1: 30 };
-  let target = null, onArrive = null, holding = false, stuckT = 0, walkSpeed = 3.2;
+  let target = null, onArrive = null, holding = false, stuckT = 0, walkSpeed = 3.2, runSpeed = 4.8;
+  let route = [], running = false, replans = 0, moveSpeed = 0, focus = null, grid = null;
   let frameShift = { k: 1, z: 0 };
   let leader = null, leaderOpts = {}, leaderStill = () => true;
   let input = true, camDist = 11, camHeight = 8.2, camTarget = new T.Vector3(), camOverride = null;
@@ -56,15 +57,15 @@ export function createEngine({ canvas }) {
       kit.forget?.(levelGroup);
     }
     for (const n of npcs) scene.remove(n.actor.group);
-    colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#';
+    colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
   function load(def, opts = {}) {
     clear();
     levelGroup = new T.Group(); levelGroup.name = def.id; scene.add(levelGroup);
     const ctx = {
       T, kit, group: levelGroup, scene, sofia, engine: api,
-      collide: (x, z, r) => colliders.push({ x, z, r }),
-      wall: (x0, z0, x1, z1) => boxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
+      collide: (x, z, r) => { grid = null; colliders.push({ x, z, r }); },
+      wall: (x0, z0, x1, z1) => (grid = null, boxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) })),
       thing: it => addThing(it),
       // A prop: something to tap that has no button (a tree, a bench, a toy). kind says what happens (interact.js); word is shown over it.
       prop: (obj, kind, o = {}) => addProp(obj, kind, o),
@@ -75,7 +76,7 @@ export function createEngine({ canvas }) {
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
     look.setInterior(!!def.interior);
     const sp = opts.spawn || (opts.at && levelInfo[opts.at]) || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
-    sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null;
+    sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null; route = []; focus = null; lead.set(0, 0, 0);
     party.reset(sofia.pos, sofia.heading);
     camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); placeCamera(1);
     return levelInfo;
@@ -97,11 +98,52 @@ export function createEngine({ canvas }) {
     for (const b of boxes) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return true;
     return false;
   }
-  // Walk to (x, z); then(arrived) when there (or near, if it is inside something).
-  function walkTo(x, z, then = null, stopAt = .12) {
-    target = { x, z, stop: stopAt }; onArrive = then; stuckT = 0;
+  // ---- Finding the way ----
+  // A grid over the place (cells of 40 cm), A* round what is in the way, then the corners cut wherever the straight way is clear, so she
+  // walks round the table, the house and the fence instead of pushing into them. A tap inside something goes to the nearest free spot.
+  const CELL = .4, RAD = .3, DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const freeAt = (x, z) => x >= bounds.x0 && x <= bounds.x1 && z >= bounds.z0 && z <= bounds.z1 && !blocked(x, z, RAD);
+  function clearLine(ax, az, bx, bz) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / .15)); for (let i = 1; i <= n; i++) { const k = i / n; if (!freeAt(ax + (bx - ax) * k, az + (bz - az) * k)) return false; } return true; }
+  function makeGrid() {
+    const w = Math.floor((bounds.x1 - bounds.x0) / CELL) + 1, h = Math.floor((bounds.z1 - bounds.z0) / CELL) + 1;
+    if (w * h > 40000) return { w: 0 }; // the road on the drive: nobody walks there
+    const free = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) free[j * w + i] = freeAt(bounds.x0 + i * CELL, bounds.z0 + j * CELL) ? 1 : 0;
+    return { w, h, free };
   }
-  function stop() { target = null; onArrive = null; }
+  function plan(sx, sz, tx, tz) {
+    if (clearLine(sx, sz, tx, tz)) return { route: [], end: { x: tx, z: tz } };
+    grid ||= makeGrid(); const { w, h, free } = grid; if (!w) return null;
+    const ci = x => clamp(Math.round((x - bounds.x0) / CELL), 0, w - 1), cj = z => clamp(Math.round((z - bounds.z0) / CELL), 0, h - 1);
+    const nearest = (i0, j0) => { if (free[j0 * w + i0]) return j0 * w + i0; for (let r = 1; r < 14; r++) { let best = -1, bd = 1e9; for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= w || j >= h || !free[j * w + i]) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = j * w + i; } } if (best >= 0) return best; } return -1; };
+    const st = nearest(ci(sx), cj(sz)), go = nearest(ci(tx), cj(tz)); if (st < 0 || go < 0) return null;
+    const N = w * h, G = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), shut = new Uint8Array(N), gx = go % w, gy = (go / w) | 0;
+    const H = k => { const dx = Math.abs(k % w - gx), dy = Math.abs(((k / w) | 0) - gy); return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy); };
+    const heap = [], push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top[1]; };
+    G[st] = 0; push(st, H(st));
+    while (heap.length) {
+      const k = pop(); if (k === go) break; if (shut[k]) continue; shut[k] = 1; const i = k % w, j = (k / w) | 0;
+      for (const [di, dj] of DIRS) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue; const nk = nj * w + ni; if (!free[nk] || shut[nk]) continue; if (di && dj && (!free[j * w + ni] || !free[nj * w + i])) continue; const c = G[k] + (di && dj ? Math.SQRT2 : 1); if (c < G[nk]) { G[nk] = c; from[nk] = k; push(nk, c + H(nk)); } }
+    }
+    if (go !== st && from[go] < 0) return null;
+    const cells = []; for (let k = go; k >= 0; k = k === st ? -1 : from[k]) cells.push(k); cells.reverse();
+    const pts = cells.map(k => ({ x: bounds.x0 + (k % w) * CELL, z: bounds.z0 + ((k / w) | 0) * CELL }));
+    const end = freeAt(tx, tz) ? { x: tx, z: tz } : pts[pts.length - 1]; pts[pts.length - 1] = end;
+    const out = []; let cur = { x: sx, z: sz }, i = -1;
+    while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !clearLine(cur.x, cur.z, pts[j].x, pts[j].z)) j--; out.push(pts[j]); cur = pts[j]; i = j; }
+    return { route: out.slice(0, -1), end };
+  }
+  const pathLen = () => { let l = 0, p = sofia.pos; for (const q of [...route, target]) { l += Math.hypot(q.x - p.x, q.z - p.z); p = q; } return l; };
+  // Walk to (x, z); then() on arrival. near: arrive as soon as she is that close to (x, z) (to use a thing from where she can reach it).
+  // direct: straight at it (a finger held on the ground, the arrow keys), no way-finding.
+  function walkTo(x, z, then = null, stopAt = .12, o = {}) {
+    target = { x, z, stop: stopAt, near: o.near || 0, ox: x, oz: z, direct: !!o.direct }; onArrive = then; stuckT = 0; replans = 0; route = [];
+    if (!o.direct) { const p = plan(sofia.pos.x, sofia.pos.z, x, z); if (p) { route = p.route; target.x = p.end.x; target.z = p.end.z; } }
+    running = !o.direct && pathLen() > 7;
+  }
+  function stop() { target = null; onArrive = null; route = []; focus = null; }
+  function arrive() { const f = onArrive; target = null; onArrive = null; route = []; focus = null; f?.(); }
 
   // Input: tap a friend or a thing to go to it; tap or hold on the ground to walk there.
   const ray = new T.Raycaster(), ndc = new T.Vector2(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3();
@@ -144,20 +186,24 @@ export function createEngine({ canvas }) {
     return bp;
   }
   // Go to something and use it (or use it at once when she is already there).
-  function approach(x, z, r, then) {
+  function approach(x, z, r, then, h = 1.2) {
     const d = Math.hypot(sofia.pos.x - x, sofia.pos.z - z);
     if (d <= r) { then(); return; }
-    const k = Math.max(0, (d - r * .6) / d); walkTo(sofia.pos.x + (x - sofia.pos.x) * k, sofia.pos.z + (z - sofia.pos.z) * k, then, .3);
+    walkTo(x, z, then, .3, { near: r * .75 }); focus = { x, z, h };
   }
   function activate(p) {
-    if (p.thing) { const it = p.thing; mark(it.x, it.z, 'thing'); approach(it.x, it.z, it.r, () => use(it)); }
-    else if (p.prop) { const q = p.prop.spread && p.point ? { ...p.prop, x: p.point.x, z: p.point.z } : p.prop; mark(q.x, q.z, 'thing'); approach(q.x, q.z, q.r, () => { if (q.face !== false) sofia.face(q.x, q.z); listeners.prop(q); }); }
-    else if (p.npc) { const a = p.npc.actor, d = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z); const go = () => { sofia.face(a.pos.x, a.pos.z); a.face(sofia.pos.x, sofia.pos.z); listeners.tapActor(p.npc); }; if (d < 2.4) go(); else { const k = (d - 1.6) / d; walkTo(sofia.pos.x + (a.pos.x - sofia.pos.x) * k, sofia.pos.z + (a.pos.z - sofia.pos.z) * k, go, .3); } }
-    else if (p.member) listeners.tapActor({ member: p.member, actor: p.member, id: p.member.id });
+    // A tap gets an answer at once: the thing gives a little bounce, a friend waves back, and the arrow shows where she is going.
+    if (p.thing) { const it = p.thing; mark(it.x, it.z, 'thing'); if (it.obj && it.anim !== false) poke(it.obj, 'squash', { amp: .35, dur: .45 }); approach(it.x, it.z, it.r, () => use(it), it.h); }
+    else if (p.prop) { const q = p.prop.spread && p.point ? { ...p.prop, x: p.point.x, z: p.point.z } : p.prop; mark(q.x, q.z, 'thing'); if (!q.spread) poke(q.hopObj || q.obj, 'squash', { amp: .3, dur: .45 }); approach(q.x, q.z, q.r, () => { if (q.face !== false) sofia.face(q.x, q.z); listeners.prop(q); }, q.h); }
+    else if (p.npc) { const a = p.npc.actor, d = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z); const go = () => { sofia.face(a.pos.x, a.pos.z); a.face(sofia.pos.x, sofia.pos.z); listeners.tapActor(p.npc); };
+      a.waveT = 1.2; a.face(sofia.pos.x, sofia.pos.z, .5);
+      if (d < 2.4) go(); else { walkTo(a.pos.x, a.pos.z, go, .3, { near: 1.7 }); focus = { x: a.pos.x, z: a.pos.z, h: a.h }; } }
+    else if (p.member) { p.member.waveT = 1; listeners.tapActor({ member: p.member, actor: p.member, id: p.member.id }); }
   }
   // Using a thing: she turns to it and reaches out, it bounces (or its door opens), then its action runs.
   function use(it) {
     if (it.when && !it.when()) return;
+    api.lastUsed = it;
     if (Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
     if (it.gesture !== false && !sofia.busy) sofia.act(it.gesture || 'reach', .5);
     if (it.obj && it.anim !== false) poke(it.obj, it.anim || 'squash');
@@ -166,7 +212,7 @@ export function createEngine({ canvas }) {
     for (const [o, k, opt] of it.pokes || []) poke(o, k, opt);
     it.action?.();
   }
-  let downAt = null, pending = null;
+  let downAt = null, pending = null, dragged = false;
   canvas.addEventListener('pointerdown', e => {
     if (!input) return; e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
@@ -174,11 +220,15 @@ export function createEngine({ canvas }) {
     pending = pickAt(e.clientX, e.clientY);
     if (pending) { holding = false; return; } // decided when the finger lifts
     const g = groundAt(e.clientX, e.clientY); if (g) { holding = true; walkTo(g.x, g.z); mark(g.x, g.z, 'walk'); }
+    dragged = false;
   });
   canvas.addEventListener('pointermove', e => {
     if (!input) return;
     if (pending && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 18) { pending = null; holding = true; } // a drag: walk
-    if (!holding) return; const g = groundAt(e.clientX, e.clientY); if (g) walkTo(g.x, g.z);
+    if (!holding) return;
+    // A finger held and moved: she follows it straight (the way-finding is for taps).
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 18) dragged = true;
+    const g = dragged && groundAt(e.clientX, e.clientY); if (g) walkTo(g.x, g.z, null, .12, { direct: true });
   });
   const up = e => {
     holding = false;
@@ -239,10 +289,36 @@ export function createEngine({ canvas }) {
     });
   }
 
+  // The arrow over what she is going to (or the nearest thing she can use), and a ring where she is walking to.
+  const chevron = new T.Group(); scene.add(chevron);
+  { const m = new T.MeshBasicMaterial({ color: '#ffd34d' }), c = new T.Mesh(new T.ConeGeometry(.3, .55, 4), m); c.rotation.x = Math.PI; chevron.add(c);
+    const e = new T.Mesh(new T.ConeGeometry(.36, .63, 4), new T.MeshBasicMaterial({ color: '#8a5a1b', side: T.BackSide })); e.rotation.x = Math.PI; chevron.add(e); }
+  const dest = new T.Mesh(new T.RingGeometry(.2, .3, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8, depthWrite: false })); dest.rotation.x = -Math.PI / 2; dest.renderOrder = 2; scene.add(dest);
+  function stepPointer(time) {
+    const f = target && focus ? focus : input && !target && nearList[0] ? nearList[0] : null;
+    chevron.visible = !!f && !camOverride;
+    if (f) { chevron.position.set(f.x, Math.min(f.h ?? 1.2, 3.2) + 1.45 + Math.abs(Math.sin(time * 4)) * .25, f.z); chevron.rotation.y = time * 1.5; } // (high enough to clear the word label)
+    dest.visible = !!target && !focus && !target.direct && !camOverride;
+    if (dest.visible) { dest.position.set(target.x, .05, target.z); dest.scale.setScalar(1 + Math.sin(time * 6) * .12); }
+  }
+  // Little puffs of dust from her feet when she walks outdoors (bigger when she runs).
+  const puffGeo = new T.SphereGeometry(1, 8, 6), puffList = []; let stride = 0, foot = 1;
+  function puffs(moved) {
+    if (level?.interior || camOverride) return;
+    stride += moved; if (stride < (running ? .7 : .55)) return; stride = 0; foot = -foot;
+    const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
+    const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);
+    scene.add(m); puffList.push({ m, t: 0, s: running ? .16 : .1 });
+  }
+  function stepPuffs(dt) {
+    for (let i = puffList.length - 1; i >= 0; i--) { const p = puffList[i]; p.t += dt; const k = p.t / .6; p.m.scale.setScalar(p.s * (1 + k * 1.6)); p.m.position.y += dt * .25; p.m.material.opacity = .45 * (1 - k); if (k >= 1) { scene.remove(p.m); p.m.material.dispose(); puffList.splice(i, 1); } }
+  }
+
   function placeCamera(k) {
     if (camOverride) return;
     const cl = levelInfo?.camera?.clamp; // indoors the camera keeps the whole room in view
-    const tx = cl ? clamp(sofia.pos.x, cl.x0, cl.x1) : sofia.pos.x, tz = cl ? clamp(sofia.pos.z, cl.z0, cl.z1) : sofia.pos.z;
+    // a little ahead of her as she walks, so she sees where she is going
+    const fx = sofia.pos.x + lead.x, fz = sofia.pos.z + lead.z, tx = cl ? clamp(fx, cl.x0, cl.x1) : fx, tz = cl ? clamp(fz, cl.z0, cl.z1) : fz;
     camTarget.lerp(new T.Vector3(tx, 1, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
     const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
@@ -263,6 +339,7 @@ export function createEngine({ canvas }) {
     }
   }
   let time = 0, last = performance.now(), dayT = 0, nearList = [], nearKey = '';
+  const lead = new T.Vector3(), tmpV = new T.Vector3();
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
@@ -272,22 +349,36 @@ export function createEngine({ canvas }) {
     // Sofia walks toward the target, sliding along what is in the way.
     let kx = 0, kz = 0;
     if (input) { if (keys.has('arrowleft') || keys.has('a')) kx--; if (keys.has('arrowright') || keys.has('d')) kx++; if (keys.has('arrowup') || keys.has('w')) kz--; if (keys.has('arrowdown') || keys.has('s')) kz++; }
-    if (kx || kz) { target = { x: sofia.pos.x + kx * 2, z: sofia.pos.z + kz * 2, stop: .1 }; onArrive = null; }
+    if (kx || kz) { walkTo(sofia.pos.x + kx * 2, sofia.pos.z + kz * 2, null, .1, { direct: true }); }
+    // She follows the way, point by point: she speeds up gently, runs when it is far, slows down as she gets there, and if something
+    // still stops her (a friend in the way), she finds the way again; after that she gives up and does what she was going to do if close.
     let moving = false;
     if (target && !sofia.busy) {
-      const dx = target.x - sofia.pos.x, dz = target.z - sofia.pos.z, d = Math.hypot(dx, dz);
-      if (d <= target.stop) { const f = onArrive; target = null; onArrive = null; f?.(); }
+      const aim = route[0] || target, dx = aim.x - sofia.pos.x, dz = aim.z - sofia.pos.z, d = Math.hypot(dx, dz);
+      const dEnd = Math.hypot(target.x - sofia.pos.x, target.z - sofia.pos.z), dWant = Math.hypot(target.ox - sofia.pos.x, target.oz - sofia.pos.z);
+      if ((!route.length && dEnd <= target.stop) || (target.near && dWant <= target.near)) arrive();
+      else if (route.length && d < .35) route.shift();
       else {
-        const sp = Math.min(walkSpeed, d * 4 + .6), step = Math.min(d, sp * dt);
-        const before = sofia.pos.clone();
+        const left = route.length ? pathLen() : dEnd, top = running ? runSpeed : walkSpeed;
+        moveSpeed = Math.min(top, left * 4 + .6, moveSpeed + dt * (top + 4) * 2.5);
+        const step = Math.min(d, moveSpeed * dt), before = sofia.pos.clone();
         sofia.pos.x += dx / d * step; sofia.pos.z += dz / d * step; resolve(sofia.pos);
         const moved = Math.hypot(sofia.pos.x - before.x, sofia.pos.z - before.z);
-        sofia.heading = turnToward(sofia.heading, Math.atan2(-dx, -dz), Math.min(1, dt * 12));
+        sofia.heading = turnToward(sofia.heading, Math.atan2(-dx, -dz), Math.min(1, dt * (running ? 9 : 12)));
         sofia.speed = lerp(sofia.speed, moved / dt, Math.min(1, dt * 10)); moving = true;
-        if (moved < step * .25) { stuckT += dt; if (stuckT > .45) { const f = onArrive; target = null; onArrive = null; if (f && Math.hypot(dx, dz) < 3) f(); } } else stuckT = 0;
+        if (moved > .001) { lead.lerp(tmpV.set(dx / d, 0, dz / d).multiplyScalar(moved / dt * .32), Math.min(1, dt * 2.5)); puffs(moved, time); }
+        if (moved < step * .25) {
+          stuckT += dt;
+          if (stuckT > .45) {
+            stuckT = 0;
+            const p = !target.direct && replans < 2 && plan(sofia.pos.x, sofia.pos.z, target.ox, target.oz);
+            if (p && (p.route.length || Math.hypot(p.end.x - sofia.pos.x, p.end.z - sofia.pos.z) > .4)) { replans++; route = p.route; target.x = p.end.x; target.z = p.end.z; }
+            else { const f = onArrive, close = dWant < 3; target = null; onArrive = null; route = []; focus = null; if (f && close) f(); }
+          }
+        } else stuckT = 0;
       }
     }
-    if (!moving) sofia.speed = lerp(sofia.speed, 0, Math.min(1, dt * 10));
+    if (!moving) { sofia.speed = lerp(sofia.speed, 0, Math.min(1, dt * 10)); moveSpeed = 0; lead.lerp(tmpV.set(0, 0, 0), Math.min(1, dt * 1.5)); }
     sofia.update(dt, time);
     if (leader) party.update(dt, time, leader, leaderStill(), leaderOpts); else party.update(dt, time, sofia, !moving);
     // The friends who live here potter about, turn to look at Sofia when she comes close, and wave.
@@ -299,13 +390,13 @@ export function createEngine({ canvas }) {
         if (dS > 6) n.greeted = false;
         n.next -= dt;
         if (!n.goal && n.next <= 0 && !a.busy) { const ang = Math.random() * 6.28, r = Math.random() * n.wander; const gx = n.home.x + Math.cos(ang) * r, gz = n.home.z + Math.sin(ang) * r; if (!blocked(gx, gz)) n.goal = { x: gx, z: gz }; n.next = 3 + Math.random() * 5; }
-        if (n.goal) { const dx = n.goal.x - a.pos.x, dz = n.goal.z - a.pos.z, d = Math.hypot(dx, dz); if (d < .15) { n.goal = null; a.speed = 0; } else { const sp = 1.1; a.pos.x += dx / d * Math.min(d, sp * dt); a.pos.z += dz / d * Math.min(d, sp * dt); a.face(n.goal.x, n.goal.z, Math.min(1, dt * 6)); a.speed = lerp(a.speed, sp, Math.min(1, dt * 6)); } }
+        if (n.goal) { const dx = n.goal.x - a.pos.x, dz = n.goal.z - a.pos.z, d = Math.hypot(dx, dz); if (d < .15) { n.goal = null; a.speed = 0; } else { const sp = 1.1; a.pos.x += dx / d * Math.min(d, sp * dt); a.pos.z += dz / d * Math.min(d, sp * dt); resolve(a.pos, .25); a.face(n.goal.x, n.goal.z, Math.min(1, dt * 6)); a.speed = lerp(a.speed, sp, Math.min(1, dt * 6)); } }
         else a.speed = lerp(a.speed, 0, Math.min(1, dt * 6));
       }
       a.update(dt, time);
     }
     levelInfo?.update?.(dt, time);
-    stepPokes(dt); stepMarks(dt);
+    stepPokes(dt); stepMarks(dt); stepPuffs(dt);
     // What is near enough to use? A thing already shown stays a little longer as she walks away, so the buttons do not flicker.
     const near = [];
     for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
@@ -313,7 +404,7 @@ export function createEngine({ canvas }) {
     const key = nearList.map(i => i.id + ':' + (typeof i.label === 'function' ? i.label() : i.label)).join('|');
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.
-    stepGlows(time);
+    stepGlows(time); stepPointer(time);
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
     const L = look.update(dayT, camOverride ? camera.position : sofia.pos);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
@@ -325,7 +416,8 @@ export function createEngine({ canvas }) {
     T, renderer, scene, camera, look, kit, sofia, party, actor, actors, load,
     get level() { return level; }, get info() { return levelInfo; }, get npcs() { return npcs; }, get things() { return interactables; }, get near() { return nearList; }, get time() { return time; },
     walkTo, stop, screen, resolve, blocked,
-    get walking() { return !!target; },
+    get walking() { return !!target; }, get running() { return !!target && running; },
+    get goal() { return target && { x: target.x, z: target.z, near: target.near, turns: route.length, focus: !!focus, direct: target.direct }; }, // for tests
     get quality() { return quality; },
     setInput(on) { input = on; if (!on) { holding = false; } },
     get input() { return input; },
@@ -336,7 +428,7 @@ export function createEngine({ canvas }) {
     setLeader(obj, opts = {}, still = () => true) { leader = obj; leaderOpts = opts; leaderStill = still; },
     resetCamera() { camOverride = null; camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); },
     on(name, fn) { listeners[name] = fn; },
-    addCollider(x, z, r) { colliders.push({ x, z, r }); },
+    addCollider(x, z, r) { grid = null; colliders.push({ x, z, r }); }, plan,
     addThing, addProp, use, poke, mark, get props() { return props; },
     removeThing(id) { interactables = interactables.filter(i => i.id !== id); nearKey = '#'; },
     removeProp(p) { props = props.filter(x => x !== p); },

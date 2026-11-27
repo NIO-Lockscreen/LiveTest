@@ -37,12 +37,21 @@ export function createInteract({ engine, ui }) {
 
   // ---- sitting down (benches, sofas, chairs) ----
   let sitting = null;
+  // She hops onto the seat, turning round as she goes, and settles; getting up is a little hop off it.
   function sitOn(p, { y = .5, heading = Math.PI, dx = 0, dz = 0, ms = 0 } = {}) {
-    engine.stop(); sitting = { x: s.pos.x, z: s.pos.z };
-    s.pos.set(p.x + dx, 0, p.z + dz); s.heading = heading; s.sit(y); ui.emote(s, pick(['😊', '😌', '🙂']), 1400);
+    engine.stop(); engine.setInput(false); sitting = { x: s.pos.x, z: s.pos.z };
+    const fx = s.pos.x, fz = s.pos.z, tx = p.x + dx, tz = p.z + dz, h0 = s.heading, turn = Math.atan2(Math.sin(heading - h0), Math.cos(heading - h0)), t0 = performance.now();
+    const step = now => {
+      if (!sitting) return; // up again (or gone elsewhere) before she landed
+      const k = clamp((now - t0) / 380), e = k * k * (3 - 2 * k);
+      s.pos.set(fx + (tx - fx) * e, Math.sin(k * Math.PI) * .45, fz + (tz - fz) * e); s.heading = h0 + turn * e;
+      if (k < 1) requestAnimationFrame(step);
+      else { s.pos.y = 0; s.heading = heading; s.sit(y); engine.setInput(true); ui.emote(s, pick(['😊', '😌', '🙂']), 1400); sfx.pop(); }
+    };
+    requestAnimationFrame(step);
     if (ms) setTimeout(() => { if (sitting) standUp(); }, ms);
   }
-  function standUp() { if (!sitting) return; s.stand(); sitting = null; }
+  function standUp() { if (!sitting) return; s.stand(); sitting = null; s.act('hop', .4); }
 
   // A sound of its own for each animal.
   const animal = (p, text, pitch, icon) => { engine.poke(p.hopObj || p.obj, 'hop'); babble(text, pitch); ui.talk(at(p), { text, pitch, ms: 1500, read: false, sound: false }); if (icon) setTimeout(() => emote(p, icon), 500); };

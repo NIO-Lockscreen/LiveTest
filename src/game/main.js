@@ -242,11 +242,29 @@ function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if
 // Going in and out of a building: the door swings (or slides) open first, then the room. Every place has an inside (interiors.js);
 // at night only home is open.
 let doorBusy = false;
+// Where a door is: the middle of a door on its hinge, the sliding doors, the garage door, or the spot a thing names (enter).
+const doorV = new T.Vector3();
+function doorPoint(t) {
+  if (t?.enter) return t.enter;
+  const o = t?.door || t?.slide || t?.pokes?.[0]?.[0]; if (!o) return null;
+  if (t.door) o.localToWorld(doorV.set(.55, 0, 0)); else o.getWorldPosition(doorV); return { x: doorV.x, z: doorV.z };
+}
+// Coming through a door: the door nearest her opens, and she walks out of the doorway to where she stands.
+function throughDoor() {
+  const s = engine.sofia; let best = null, bd = 3.5;
+  for (const t of engine.things) { if (!(t.door || t.slide || t.pokes)) continue; const d = Math.hypot(t.x - s.pos.x, t.z - s.pos.z); if (d < bd) { bd = d; best = t; } }
+  const dp = doorPoint(best); if (!dp) return;
+  if (best.door) engine.poke(best.door, 'open'); if (best.slide) engine.poke(best.slide, 'slideOpen'); for (const [o, k, opt] of best.pokes || []) engine.poke(o, k, opt);
+  const to = { x: s.pos.x, z: s.pos.z }, dx = to.x - dp.x, dz = to.z - dp.z, d = Math.hypot(dx, dz) || 1, back = Math.min(d, 1.1);
+  s.pos.set(to.x - dx / d * back, 0, to.z - dz / d * back); s.heading = Math.atan2(-dx, -dz); engine.party.reset(s.pos, s.heading + Math.PI);
+  engine.walkTo(to.x, to.z, null, .1, { direct: true });
+}
 GAME.goIn = async def => {
   if (busy || doorBusy) return;
   if (isNight() && def.outer !== 'hjem') return closedNow();
   doorBusy = true; sfx.door(); engine.setInput(false);
-  await wait(420); await ui.fade(() => { enterPlace(def); });
+  const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true }); // into the doorway as the door opens
+  await wait(420); await ui.fade(() => { enterPlace(def); throughDoor(); });
   doorBusy = false; engine.setInput(true);
   if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
 };
@@ -254,7 +272,8 @@ GAME.goInside = () => GAME.goIn(HOUSE);
 GAME.goOutside = async () => {
   if (busy || doorBusy) return;
   doorBusy = true; sfx.door(); engine.setInput(false);
-  const from = engine.level; await wait(420); await ui.fade(() => { enterPlace(place, from?.exitAt || 'exit'); });
+  const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true });
+  const from = engine.level; await wait(420); await ui.fade(() => { enterPlace(place, from?.exitAt || 'exit'); throughDoor(); });
   doorBusy = false; engine.setInput(true);
 };
 
@@ -590,9 +609,23 @@ engine.on('frame', (dt, time) => {
   if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
-  ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt);
+  ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt); idle(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
 });
+// Standing still for a while, Sofia does something of her own: waves to a friend near her, waves at us, spins, hops or dances.
+let idleT = 0;
+function idle(dt) {
+  const s = engine.sofia;
+  if (paused || busy || mg.active || sleeping || brushingNow || doorBusy || engine.walking || !engine.input || s.busy || s.seat != null || interact.sitting) { idleT = 0; return; }
+  if ((idleT += dt) < 9) return;
+  idleT = -Math.random() * 6;
+  const friend = SAVE.party.map(friendActor).find(a => Math.hypot(a.pos.x - s.pos.x, a.pos.z - s.pos.z) < 4), r = Math.random();
+  if (friend && r < .35) { s.face(friend.pos.x, friend.pos.z); s.act('wave', 1.4); setTimeout(() => { friend.waveT = 1.2; }, 500); }
+  else if (r < .5) s.act('wave', 1.4);
+  else if (r < .65) s.act('spin', 1);
+  else if (r < .8) { s.act('hop', .8); sfx.boing(); }
+  else { s.act('dance', 1.8); ui.emote(s, '🎵', 1500); }
+}
 // Personality without words: now and then a friend nearby shows what is on their mind.
 const MOODS = { kylling: ['🎵', '💛', '🐛', '😊'], ludvig: ['⚽', '😄', '🍕', '🎵'], gris: ['🍎', '😋', '💤', '🌸'], pusen: ['🐟', '💤', '😺', '🧶'], anda: ['💧', '🎵', '🐟'], fido: ['🦴', '✏️', '🎾'], stjerne: ['✨', '🌈', '⛸️'] };
 let moodT = 4;

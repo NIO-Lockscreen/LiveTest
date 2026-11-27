@@ -48,7 +48,7 @@ export const HOME = {
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
     ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
     ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
-    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], action: () => GAME.goIn(GARAGE_INSIDE) });
+    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], enter: { x: 7.2, z: -3.3 }, action: () => GAME.goIn(GARAGE_INSIDE) });
     ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
     if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
@@ -155,7 +155,7 @@ export const HOUSE = {
     ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
+      spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
       bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }

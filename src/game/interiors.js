@@ -37,7 +37,7 @@ function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6
     ctx.prop(g, 'custom', { word: 'VINDU', x, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : pick(['☀️', '🐦', '☁️'])); } });
   }
   const info = {
-    spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.1, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
+    spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.1, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
   };
   return { W, D, info, tick: () => { const L = ctx.engine.look.last; if (L) for (const s of skies) s.color.set(L.top); } };
 }

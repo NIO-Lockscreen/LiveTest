@@ -53,7 +53,13 @@ server.listen(0, async () => {
     const benchAt = await S(() => { const e = window.sofiaby.engine, b = e.props.find(p => p.word === 'BENK'), p = e.screen(b.x, .6, b.z); return [p.x, p.y]; });
     await page.mouse.click(benchAt[0], benchAt[1]);
     await page.waitForFunction(() => [...document.querySelectorAll('.wordpop')].some(w => w.textContent === 'BENK'), null, { timeout: 15000 }).catch(() => { });
+    await page.waitForFunction(() => window.sofiaby.engine.sofia.seat != null, null, { timeout: 5000 }).catch(() => { }); // she hops onto the seat
     check(await S(() => window.sofiaby.engine.sofia.seat != null), 'a tap on the bench: she walks there and sits down');
+    // Finding the way: from one side of the kitchen table to the other, she walks round it (and the chairs) instead of getting stuck.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE, { x: 1, z: -1.3, heading: Math.PI }); }); await page.waitForTimeout(400);
+    const way = await S(() => { const e = window.sofiaby.engine, p = e.plan(1, -1.3, 3.2, 3.4); e.walkTo(3.2, 3.4); return p ? p.route.length : -1; });
+    await page.waitForFunction(() => !window.sofiaby.engine.walking, null, { timeout: 40000 }).catch(() => { });
+    check(way > 0 && await S(() => Math.hypot(window.sofiaby.engine.sofia.pos.x - 3.2, window.sofiaby.engine.sofia.pos.z - 3.4) < .5), `she walks round the table to the other side (${way} turns on the way)`);
     await shot('02b-bench');
     // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);

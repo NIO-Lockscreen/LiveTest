@@ -45,7 +45,8 @@ export class Actor {
     inner.position.set(0, 0, 0); inner.rotation.set(0, 0, 0); inner.scale.set(1, 1, 1);
     if (this.action) {
       this.actT += dt; const k = clamp(this.actT / this.actDur), a = this.action;
-      if (a === 'hop') inner.position.y = Math.sin(Math.min(1, k * 1.0) * Math.PI) * .7;
+      // a hop: crouch, stretch up in the air, squash on landing
+      if (a === 'hop') { const j = clamp((k - .15) / .7), q = k < .15 ? Math.sin(k / .15 * Math.PI) * .16 : k > .85 ? Math.sin((k - .85) / .15 * Math.PI) * .13 : -Math.sin(j * Math.PI) * .07; inner.position.y = Math.sin(j * Math.PI) * .7; inner.scale.set(1 + q * .5, 1 - q, 1 + q * .5); }
       else if (a === 'spin') inner.rotation.y = smoothK(k) * Math.PI * 2;
       else if (a === 'dance') { inner.rotation.y = Math.sin(time * 9) * .5; inner.position.y = Math.abs(Math.sin(time * 9)) * .18; wave = .5 + .5 * Math.sin(time * 6); }
       else if (a === 'sit') { const s = Math.min(1, k * 5, (1 - k) * 5); inner.scale.y = 1 - .32 * s; inner.position.y = 0; }
