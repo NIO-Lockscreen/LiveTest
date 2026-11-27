@@ -1,0 +1,103 @@
+// The characters: Sofia and her friends, made from the car game's models (girl.js, boy.js, duck-runner.js, cat-model.js, rides.js).
+// Models face −z with their feet at y = 0. The rides are car-sized, so as pets they are scaled down, and their legs are told the speed
+// at their own scale so they step at the right pace. Everyone can hop, spin, dance, sit, wave, laugh, bow and sleep (act()).
+import { clamp, lerp, turnToward } from './util.js';
+
+const DEFS = {
+  sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person' },
+  ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person' },
+  kylling: { make: T => createDucklingModel(T), scale: 1.75, h: 1, kind: 'bird' },
+  anda: { make: T => createDuckRunnerModel(T), scale: 1.25, h: 1.25, kind: 'bird' },
+  gris: { make: T => createPig(T), scale: .29, h: .85, kind: 'ride', colour: PIG_SKIN },
+  pusen: { make: T => createCat(T), scale: .24, h: 1, kind: 'ride', colour: '#e07b39' },
+  fido: { make: T => createDog(T), scale: .29, h: .95, kind: 'ride', colour: '#b9824a' },
+  stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
+};
+
+export class Actor {
+  constructor(T, id, opts = {}) {
+    const def = DEFS[id] || DEFS.sofia;
+    this.T = T; this.id = id; this.def = def; this.h = def.h * (opts.size || 1);
+    this.group = new T.Group(); this.group.name = id;
+    this.model = def.make(T);
+    this.inner = new T.Group(); this.group.add(this.inner); this.inner.add(this.model.group);
+    this.model.group.scale.setScalar(def.scale * (opts.size || 1));
+    this.model.group.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+    this.pos = this.group.position; this.heading = 0; this.speed = 0; this.wave = 0; this.waveT = 0;
+    // The rides take their colour as a THREE.Color (the car's paint colour in the car game).
+    this.colour = new T.Color(opts.colour || def.colour || '#ffffff');
+    this.action = null; this.actT = 0; this.actDur = 0; this.queue = [];
+    this.lookAt = null;
+  }
+  face(x, z, k = 1) { const want = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); this.heading = turnToward(this.heading, want, k); }
+  // act('hop' | 'spin' | 'dance' | 'sit' | 'wave' | 'laugh' | 'bow' | 'sleep' | 'run' | 'clap' | 'shake' | 'fall', seconds)
+  act(name, dur) { const d = dur ?? { hop: .9, spin: 1, dance: 2.4, sit: 2.2, wave: 1.8, laugh: 1.8, bow: 1.4, sleep: 2.6, run: 2, clap: 1.8, shake: .8, fall: 1.6, nod: .8 }[name] ?? 1.5; this.action = name; this.actT = 0; this.actDur = d; return d; }
+  get busy() { return !!this.action; }
+  update(dt, time) {
+    const T = this.T, inner = this.inner;
+    let speed = this.speed, wave = this.wave;
+    inner.position.set(0, 0, 0); inner.rotation.set(0, 0, 0); inner.scale.set(1, 1, 1);
+    if (this.action) {
+      this.actT += dt; const k = clamp(this.actT / this.actDur), a = this.action;
+      if (a === 'hop') inner.position.y = Math.sin(Math.min(1, k * 1.0) * Math.PI) * .7;
+      else if (a === 'spin') inner.rotation.y = smoothK(k) * Math.PI * 2;
+      else if (a === 'dance') { inner.rotation.y = Math.sin(time * 9) * .5; inner.position.y = Math.abs(Math.sin(time * 9)) * .18; wave = .5 + .5 * Math.sin(time * 6); }
+      else if (a === 'sit') { const s = Math.min(1, k * 5, (1 - k) * 5); inner.scale.y = 1 - .32 * s; inner.position.y = 0; }
+      else if (a === 'wave') wave = Math.min(1, k * 6, (1 - k) * 6);
+      else if (a === 'laugh') { inner.position.y = Math.abs(Math.sin(time * 14)) * .08; inner.rotation.x = -.12 * Math.sin(k * Math.PI); this.model.setLaugh?.(true); }
+      else if (a === 'clap') { wave = Math.abs(Math.sin(time * 10)); inner.position.y = Math.abs(Math.sin(time * 10)) * .04; }
+      else if (a === 'bow') inner.rotation.x = -Math.sin(k * Math.PI) * .55;
+      else if (a === 'nod') inner.rotation.x = -Math.sin(k * Math.PI * 2) * .18;
+      else if (a === 'shake') inner.rotation.y = Math.sin(k * Math.PI * 4) * .45;
+      else if (a === 'run') speed = 4;
+      else if (a === 'sleep') { const s = Math.min(1, k * 4, (1 - k) * 4); inner.rotation.z = s * 1.2; inner.position.y = s * .15; this.model.setAsleep?.(s > .5); }
+      else if (a === 'fall') { const s = Math.min(1, k * 5, (1 - k) * 3); inner.rotation.y = k * Math.PI * 3 * (1 - k); inner.rotation.x = -s * 1.1; inner.position.y = s * .1; }
+      if (k >= 1) { if (a === 'laugh') this.model.setLaugh?.(false); if (a === 'sleep') this.model.setAsleep?.(false); this.action = null; }
+    }
+    if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
+    this.group.rotation.y = this.heading;
+    const s = this.def.scale;
+    if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);
+    else this.model.update(dt, speed / s, time, wave);
+  }
+}
+const smoothK = k => k * k * (3 - 2 * k);
+
+// A little germ that follows Sofia about after she forgot to brush her teeth (the streak is lost): green, round, with a cheeky grin.
+// It goes away when she brushes again.
+export function createGerm(T) {
+  const g = new T.Group(), body = new T.Group(); g.add(body);
+  const green = new T.MeshStandardMaterial({ color: '#7bd148', roughness: .6, flatShading: true }), dark = new T.MeshBasicMaterial({ color: '#1d2a14' }), white = new T.MeshBasicMaterial({ color: '#ffffff' });
+  const core = new T.Mesh(new T.IcosahedronGeometry(.26, 1), green); body.add(core);
+  for (let i = 0; i < 9; i++) { const b = new T.Mesh(new T.SphereGeometry(.07, 8, 6), green); const a = i / 9 * Math.PI * 2, e = (i % 3 - 1) * .7; b.position.set(Math.cos(a) * .26 * Math.cos(e), Math.sin(e) * .26, Math.sin(a) * .26 * Math.cos(e)); body.add(b); }
+  for (const s of [-1, 1]) { const w = new T.Mesh(new T.SphereGeometry(.07, 10, 8), white); w.position.set(s * .09, .06, .22); body.add(w); const p = new T.Mesh(new T.SphereGeometry(.035, 8, 6), dark); p.position.set(s * .09, .06, .285); body.add(p); }
+  const grin = new T.Mesh(new T.TorusGeometry(.08, .018, 6, 12, Math.PI), dark); grin.rotation.z = Math.PI; grin.position.set(0, -.06, .24); body.add(grin);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return { group: g, update(dt, time) { body.position.y = Math.sin(time * 3) * .1; body.rotation.y = Math.sin(time * 1.3) * .5; body.rotation.z = Math.sin(time * 2.1) * .2; } };
+}
+
+// The followers: friends walk in Sofia's footsteps, each a little further behind, as in the car game where Ludvig and the duckling run after the car.
+export function createParty(T, scene) {
+  const trail = []; let members = [];
+  function record(p) { const last = trail[0]; if (!last || Math.hypot(p.x - last.x, p.z - last.z) > .12) { trail.unshift({ x: p.x, z: p.z }); if (trail.length > 400) trail.pop(); } }
+  function pointBehind(dist) { let acc = 0; for (let i = 1; i < trail.length; i++) { acc += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z); if (acc >= dist) return trail[i]; } return trail[trail.length - 1]; }
+  return {
+    get members() { return members; },
+    set(list) { members = list; },
+    reset(p, heading = 0) { trail.length = 0; for (let i = 0; i < 60; i++) trail.push({ x: p.x + Math.sin(heading) * i * .12, z: p.z + Math.cos(heading) * i * .12 }); members.forEach((m, i) => { const side = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2) * .9); m.pos.set(p.x + Math.cos(heading) * side + Math.sin(heading) * .5, 0, p.z - Math.sin(heading) * side + Math.cos(heading) * .5); m.heading = heading; }); },
+    // opts.lead: extra room behind the leader (the car is long); opts.maxSpeed: how fast they may run (after the car: fast).
+    update(dt, time, sofia, still, { lead = 0, maxSpeed = 5.5 } = {}) {
+      record(sofia.pos);
+      members.forEach((m, i) => {
+        const gap = lead + 1.25 + i * 1.1, q = pointBehind(gap);
+        const dx = q.x - m.pos.x, dz = q.z - m.pos.z, d = Math.hypot(dx, dz);
+        const dS = Math.hypot(sofia.pos.x - m.pos.x, sofia.pos.z - m.pos.z);
+        let sp = 0;
+        if (d > .15 && dS > .9 + lead) { sp = Math.min(maxSpeed, d * 3.2 + (lead ? d * 4 : 0)); m.pos.x += dx / d * Math.min(d, sp * dt); m.pos.z += dz / d * Math.min(d, sp * dt); m.face(q.x, q.z, Math.min(1, dt * 10)); }
+        else if (still) m.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3));
+        m.speed = lerp(m.speed, sp, Math.min(1, dt * 8));
+        m.update(dt, time);
+      });
+    },
+  };
+}

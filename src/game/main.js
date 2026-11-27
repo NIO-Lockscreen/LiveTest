@@ -1,0 +1,517 @@
+// Sofiaby: the game itself. A day lasts ten minutes, from 07:00 to 21:00. Sofia wakes up at home, brushes her teeth, walks about,
+// visits friends and plays their games, and drives to the places she has found. In the evening she is asked to drive home, brush her
+// teeth and go to bed. Brushing morning and evening builds a streak: ten in a row gives a prize; forgetting breaks it, clearly.
+import { $, el, clamp, wait, pick, shuffle } from './util.js';
+
+const T = THREE;
+loadSave();
+const engine = createEngine({ canvas: $('game') });
+const ui = createUI(engine);
+const mg = createMinigames({ engine, ui });
+const vehicle = createVehicle(T, engine.scene);
+const music = getMusic();
+setSfxGate(() => SAVE.settings.sfx);
+setVoiceGate(() => SAVE.settings.voice);
+setDucking(on => music.duck(on));
+GAME.ui = ui;
+
+// ---------- the day ----------
+const MORNING_DEADLINE = 3 / 14;   // 10:00: brush before then
+const EVENING_BRUSH = 11 / 14;     // 18:00: the evening brushing counts from here
+const BEDTIME = 12 / 14;           // 19:00: she may go to bed
+const EVENING_CALL = 12.5 / 14;    // 19:30: "time to go home"
+const isNight = () => SAVE.t >= 1;
+const isEvening = () => SAVE.t >= BEDTIME;
+let paused = true, place = HOME, inside = false, busy = false, sleeping = false;
+let saidMorning = false, saidEvening = false, saidNight = false;
+
+// ---------- applying the unlocks to the car ----------
+function applyCar() {
+  vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
+  vehicle.setColour(SAVE.colour === 'rainbow' && !has('col_REGNBUE') ? '#14171c' : SAVE.colour);
+  vehicle.setSkin(SAVE.skin === 'kiwi' && has('kiwi') ? 'kiwi' : null);
+  vehicle.setBehind(has(SAVE.behind) ? SAVE.behind : 'none');
+  vehicle.setHover(SAVE.hover && has('hover'));
+}
+const RIDE_TEXT = { taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
+async function unlock(id, { quiet = false } = {}) {
+  if (!UNLOCKS[id]) return false;
+  if (has(id)) { addStars(5); ui.toast('⭐ +5'); return false; }
+  SAVE.unlocked[id] = true; const u = UNLOCKS[id];
+  if (u.kind === 'ride') SAVE.ride = id;
+  if (u.kind === 'behind') SAVE.behind = id;
+  if (id === 'kiwi') SAVE.skin = 'kiwi';
+  if (id === 'hover') SAVE.hover = true;
+  if (u.kind === 'colour') { SAVE.colour = u.hex; SAVE.skin = null; }
+  persist(); applyCar(); hud();
+  if (!quiet) await ui.banner({ icon: u.kind === 'colour' ? '🎨' : u.emoji, title: 'NY: ' + u.name, text: u.kind === 'ride' ? RIDE_TEXT[id] || '' : u.kind === 'colour' ? 'En ny farge på bilen. Velg den i garasjen.' : id === 'kiwi' ? 'Bilen er grønn som KIWI!' : id === 'trail' ? 'Et regnbuespor bak bilen!' : id === 'bubbles' ? 'Såpebobler bak bilen!' : id === 'horn' ? 'Trykk TUT når du kjører!' : id === 'hover' ? 'Bilen svever over veien!' : '', speak: u.kind === 'ride' ? RIDE_TEXT[id] : null });
+  return true;
+}
+GAME.unlock = unlock;
+
+// ---------- friends ----------
+const FRIEND_GIFTS = { ludvig: [[3, 'bubbles']], gris: [[3, 'pig']], kylling: [[3, 'col_GUL']], anda: [[3, 'duck']], pusen: [[3, 'cat']], fido: [[3, 'dog']], stjerne: [[3, 'unicorn']] };
+const LINES = {
+  kylling: ['Pip pip!', 'Pip! Jeg liker deg!', 'Pip? Skal vi gå?', 'Pipipip!'],
+  ludvig: ['Hei, Sofia!', 'Skal vi leke?', 'Jeg er sulten!', 'Hopp hopp!'],
+  gris: ['Nøff nøff!', 'Nøff! Har du mat?', 'Jeg liker gjørme!', 'Nøøøff!'],
+  pusen: ['Mjau!', 'Mjau … kos?', 'Purr purr.', 'Mjau! Fisk?'],
+  anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!'],
+  fido: ['Voff!', 'Voff! Skal vi skrive?', 'Voff voff!', 'Jeg kan bokstaver!'],
+  stjerne: ['Ihihi!', 'Se, jeg skøyter!', 'Ihihi! Glitter!', 'Hei, Sofia!'],
+};
+const friendActor = id => engine.actor(id);
+function heartUp(id, why) {
+  const f = SAVE.friends[id], key = 'h_' + why;
+  if (f[key] === SAVE.day) return false;
+  f[key] = SAVE.day; f.hearts = Math.min(5, f.hearts + 1); persist();
+  const a = friendActor(id); ui.emote(a, '❤️', 1800); sfx.sparkle();
+  for (const [n, gift] of FRIEND_GIFTS[id] || []) if (f.hearts === n) setTimeout(async () => { await ui.talk(a, { name: FRIENDS[id].name, text: 'Her er en gave til deg!', pitch: FRIENDS[id].pitch }); await unlock(gift); }, 900);
+  if (id === 'ludvig' && f.hearts === 5) setTimeout(() => ui.toast('🕷️ Noe gjemmer seg i hagen til Ludvig …', 4000), 2600);
+  hud(); return true;
+}
+function meet(id) {
+  const f = SAVE.friends[id]; if (f.met) return false;
+  f.met = true; persist();
+  ui.toast(`${FRIENDS[id].emoji} Ny venn: ${FRIENDS[id].name}!`, 3200); sfx.fanfare();
+  return true;
+}
+function joinParty(id) {
+  if (SAVE.party.includes(id)) return;
+  if (SAVE.party.length >= PARTY_MAX) { ui.toast(`Bare ${PARTY_MAX} venner kan bli med samtidig.`); return; }
+  const n = engine.removeNpc(id); const a = friendActor(id);
+  if (!n) a.pos.set(engine.sofia.pos.x + 1, 0, engine.sofia.pos.z + 1);
+  engine.scene.add(a.group); SAVE.party.push(id); persist(); syncParty();
+  ui.emote(a, '🎵'); a.act('hop'); sfx.boing();
+}
+function leaveParty(id, { toHome = true } = {}) {
+  SAVE.party = SAVE.party.filter(x => x !== id); persist();
+  const a = friendActor(id); engine.scene.remove(a.group); syncParty();
+  // At their own place they stay as one who lives here; elsewhere they go home.
+  if (place.id === FRIENDS[id].home && !inside) engine.addNpc(id, a.pos.x, a.pos.z, { wander: 2.5, talk: n => talkFriend(id, n) });
+  else if (toHome) ui.toast(`${FRIENDS[id].emoji} ${FRIENDS[id].name} gikk hjem.`);
+}
+function syncParty() {
+  engine.party.set(SAVE.party.map(friendActor));
+  for (const id of SAVE.party) engine.scene.add(friendActor(id).group);
+  hud();
+}
+async function talkFriend(id, n) {
+  if (busy || mg.active) return;
+  const F = FRIENDS[id], a = n?.actor || friendActor(id), first = meet(id);
+  if (isNight() && !SAVE.party.includes(id)) { a.act('sleep'); return ui.talk(a, { name: F.name, text: 'Zzz … God natt, Sofia!', pitch: F.pitch }); }
+  a.act('hop');
+  const choices = [];
+  if (id === 'ludvig' && place.id === 'ludvig') choices.push({ label: '🎲 LEKE', value: 'play' });
+  if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
+  choices.push({ label: '❤️ KOS', value: 'pet' }, { label: '👋 HADE', value: 'bye', cls: 'no' });
+  const text = first ? { kylling: 'Pip pip! Hei! Jeg er KYLLINGEN.', ludvig: 'Hei, Sofia! Jeg er LUDVIG.', gris: 'Nøff! Jeg er GRISEN.', pusen: 'Mjau! Jeg er PUSEN.', anda: 'Kvakk! Jeg er ANDA.', fido: 'Voff! Jeg er FIDO.', stjerne: 'Ihihi! Jeg heter STJERNE.' }[id] : pick(LINES[id]);
+  const r = await ui.talk(a, { name: F.name, text, pitch: F.pitch, choices });
+  if (r === 'play') return play('simon');
+  if (r === 'join') { joinParty(id); heartUp(id, 'tur'); ui.talk(a, { name: F.name, text: id === 'ludvig' ? 'Ja! Jeg blir med!' : pick(LINES[id]), pitch: F.pitch, ms: 1800 }); }
+  if (r === 'pet') { a.act(id === 'ludvig' ? 'laugh' : 'hop'); ui.emote(a, '❤️'); if (!heartUp(id, 'kos')) ui.emote(a, '😊'); }
+}
+async function partyMenu(m) {
+  const id = m.id, F = FRIENDS[id];
+  const r = await ui.talk(m, { name: F.name, text: pick(LINES[id]), pitch: F.pitch, choices: [{ label: '❤️ KOS', value: 'pet' }, { label: '🏠 GÅ HJEM', value: 'home', cls: 'no' }] });
+  if (r === 'pet') { m.act('hop'); ui.emote(m, '❤️'); heartUp(id, 'kos'); }
+  if (r === 'home') leaveParty(id);
+}
+GAME.talkFriend = talkFriend;
+GAME.chat = (actor, name, text, pitch = 1) => { actor.act('hop'); return ui.talk(actor, { name, text, pitch }); };
+
+// ---------- games ----------
+const GAMES = {
+  kiwi: () => shoppingGame({ friendName: 'MONS' }),
+  skriv: () => writeGame({ teacher: '🐶' }),
+  fiske: () => fishingGame(),
+  simon: () => simonGame({ sofia: engine.sofia, ludvig: friendActor('ludvig'), ui }),
+  gard: () => farmGame({ ui, pig: friendActor('gris') }),
+  rakett: o => planetGame({ onLaunch: o?.onLaunch }),
+};
+function closedNow() { sfx.wrong(); ui.talk(engine.sofia, { text: 'Det er stengt. Alle sover! Nå kjører vi hjem.', ms: 2600 }); }
+GAME.closedNow = closedNow;
+async function play(id, opts) {
+  if (busy || mg.active) return;
+  if (isNight()) return closedNow();
+  if (id === 'simon') { // Sofia and Ludvig side by side, facing the camera, so their moves can be seen.
+    const L = friendActor('ludvig'), n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = true;
+    engine.stop(); engine.sofia.pos.set(.6, 0, 3); L.pos.set(2.6, 0, 3); engine.sofia.heading = L.heading = Math.PI; engine.party.reset(engine.sofia.pos, Math.PI);
+  }
+  const res = await mg.open(GAMES[id](opts), { place: place.id });
+  if (id === 'simon') { const n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = false; }
+  if (!res) return;
+  hud(); checkPlaces();
+  if (!res.finished) return;
+  // What each place gives.
+  if (id === 'skriv' && res.stars > 0) { const next = KINDERGARTEN_REWARDS.find(u => !has(u)); if (next) { await ui.talk(friendActor('fido'), { name: 'FIDO', text: 'Voff! Så fint du skrev! Her er en premie.', pitch: .95 }); await unlock(next); } heartUp('fido', 'spill'); }
+  if (id === 'fiske' && (SAVE.rounds.fiske || 0) >= 2 && !has('duck')) await unlock('duck');
+  if (id === 'fiske') heartUp('anda', 'spill');
+  if (id === 'simon') { heartUp('ludvig', 'spill'); if (!SAVE.party.includes('ludvig')) { const r = await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Det var gøy! Kan jeg bli med deg hjem og spise?', pitch: 1.15, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('ludvig'); } }
+  if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris') && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
+  if (id === 'rakett' && !has('rocket')) await unlock('rocket');
+}
+GAME.play = play;
+GAME.afterSkate = async stars => { hud(); checkPlaces(); meet('stjerne'); heartUp('stjerne', 'spill'); if (!has('unicorn')) await unlock('unicorn'); };
+GAME.isNight = isNight; GAME.isEvening = isEvening;
+GAME.ride = kind => { engine.setInput(false); engine.stop(); setTimeout(() => engine.setInput(true), { swing: 4100, slide: 1800, tramp: 3200 }[kind] || 2000); if (kind === 'tramp') engine.sofia.act('dance', 3); };
+GAME.findChick = async chick => {
+  engine.removeThing('pip'); chick.group.parent?.remove(chick.group);
+  meet('kylling');
+  const a = friendActor('kylling'); a.pos.copy(chick.pos); engine.scene.add(a.group); a.act('hop');
+  await ui.talk(a, { name: 'KYLLINGEN', text: 'Pip pip! Du fant meg! Kan jeg bli med deg?', pitch: 2.1, choices: [{ label: '🤝 JA!', value: 'y' }] });
+  engine.scene.remove(a.group); joinParty('kylling'); heartUp('kylling', 'tur');
+  await ui.banner({ icon: '🐥', title: 'KYLLINGEN', text: 'Den lille gule kyllingen er vennen din! Den går etter deg overalt.', speak: 'Du fant den lille gule kyllingen! Nå blir den med deg overalt.' });
+};
+GAME.findSpider = async sp => { engine.removeThing('spider'); sp.group.parent?.remove(sp.group); await unlock('spider'); };
+
+// ---------- mailbox ----------
+GAME.hasLetter = () => SAVE.letterDay !== SAVE.day;
+GAME.mailbox = async () => {
+  if (busy) return;
+  if (!GAME.hasLetter()) { ui.toast('📭 Ingen brev nå. Kom igjen i morgen!'); return; }
+  const met = Object.keys(FRIENDS).filter(k => SAVE.friends[k].met);
+  const from = pick(met.length ? met : ['ludvig', 'kylling']), gift = pick(LETTER_GIFTS);
+  let right = 0;
+  const res = await mg.open(letterGame({ from, gift, onAnswered: () => { right++; } }));
+  if (res?.finished) { SAVE.letterDay = SAVE.day; persist(); if (res.stars >= 3) { meet(from); heartUp(from, 'brev'); ui.toast(`💌 ${FRIENDS[from].name} blir glad!`); } hud(); checkPlaces(); }
+};
+
+// ---------- places and travel ----------
+function enterPlace(def, spawn) {
+  ui.closeTalk(); ui.setActions([]);
+  const info = engine.load(def, spawn ? { spawn } : {});
+  inside = !!def.interior;
+  engine.sofia.group.visible = true;
+  if (info.car) {
+    vehicle.setVisible(true); vehicle.place(info.car.x, info.car.z, info.car.heading); applyCar();
+    const h = info.car.heading, fx = -Math.sin(h), fz = -Math.cos(h);
+    engine.addCollider(info.car.x + fx * 1.3, info.car.z + fz * 1.3, 1.25); engine.addCollider(info.car.x - fx * 1.3, info.car.z - fz * 1.3, 1.25);
+    engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: 'BIL', emoji: '🚗', label: 'KJØR', cls: 'pink', action: enterCar });
+  } else vehicle.setVisible(false);
+  syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
+  $('placeName').textContent = inside ? 'HJEMME' : def.name;
+  SAVE.place = def.id === 'huset' ? 'hjem' : def.id; SAVE.inside = inside; persist();
+  hud(); updateGerm(true);
+  return info;
+}
+async function goTo(def) {
+  place = def;
+  SAVE.visits[def.id] = (SAVE.visits[def.id] || 0) + 1; persist();
+  const first = SAVE.visits[def.id] === 1;
+  enterPlace(def);
+  if (first) await firstVisit(def.id);
+}
+async function firstVisit(id) {
+  await wait(600);
+  if (id === 'kiwi') { await unlock('kiwi'); }
+  else if (id === 'lianvannet') ui.hint('Hører du noe? Pip pip … 🐥', 5000);
+  else if (id === 'ludvig') ui.hint('Trykk på Ludvig for å leke!', 4000);
+  else if (id === 'barnehage') ui.hint('Gå til tavla og skriv ord med Fido!', 4000);
+  else if (id === 'gard') ui.hint('Grisen bor her. Gi dyra mat!', 4000);
+  else if (id === 'ishall') ui.hint('Gå til SKØYTER for å skøyte!', 4000);
+  else if (id === 'rakettbasen') ui.hint('Gå til OPPDRAG og fly til planetene!', 4000);
+}
+async function enterCar() {
+  if (busy || mg.active) return;
+  busy = true; engine.stop(); ui.closeTalk(); ui.setActions([]);
+  travelMenu({
+    ui, places: PLACES, here: place.id, night: isNight(),
+    onPick: async dest => {
+      ui.setActions([]); engine.setInput(false);
+      let drive = null;
+      await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); });
+      await drive;
+      await ui.fade(async () => { await goTo(dest); });
+      SAVE.t = Math.min(1.15, SAVE.t + .012);
+      engine.setInput(true); busy = false; engine.refreshNear();
+      if (dest.id === 'hjem' && isEvening()) setTimeout(() => ui.hint('Gå inn, puss tennene og legg deg! 🪥🛏️', 6000), 800);
+    },
+    onCancel: () => { busy = false; engine.refreshNear(); },
+  });
+}
+function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+GAME.goInside = () => ui.fade(() => { sfx.door(); enterPlace(HOUSE); });
+GAME.goOutside = () => ui.fade(() => { sfx.door(); place = HOME; enterPlace(HOME, { x: 0, z: -1.6, heading: Math.PI }); });
+
+// ---------- the garage: everything from the car game ----------
+GAME.garage = () => {
+  let tab = 'ride';
+  ui.panel('GARASJEN', (body) => {
+    const render = () => {
+      body.innerHTML = '';
+      const tabs = el('div', 'tabs'); body.appendChild(tabs);
+      for (const [k, t] of [['ride', '🚗 KJØR SOM'], ['colour', '🎨 FARGE'], ['behind', '🌈 BAK BILEN'], ['extra', '📯 EKSTRA']]) { const b = el('button', tab === k ? 'on' : '', t); b.onclick = () => { sfx.tap(); tab = k; render(); }; tabs.appendChild(b); }
+      body.appendChild(el('div', '', `<div style="text-align:center;font-weight:900;font-size:20px;margin-bottom:10px">Du har ${SAVE.stars} ⭐</div>`));
+      const g = el('div', 'grid'); body.appendChild(g);
+      const card = (id, sel, apply) => {
+        const u = UNLOCKS[id] || { name: 'INGEN', emoji: '✖️', price: 0, how: '' }, ok = id === 'none' || has(id);
+        const c = el('button', 'card' + (ok ? '' : ' locked') + (sel ? ' here' : ''));
+        const icon = u.kind === 'colour' ? `<span class="swatch" style="background:${u.hex === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : u.hex}"></span>` : `<span class="e">${u.emoji}</span>`;
+        c.innerHTML = `${icon}<span class="t">${u.name}</span><span class="s">${ok ? (sel ? 'Valgt ✔️' : 'Trykk for å velge') : u.price ? `🔒 ${u.how} · eller ${u.price} ⭐` : '🔒 ' + u.how}</span>`;
+        c.onclick = async () => {
+          if (!ok) {
+            if (u.price && SAVE.stars >= u.price) { SAVE.stars -= u.price; persist(); ui.closePanel(); await unlock(id); GAME.garage(); return; }
+            sfx.wrong(); ui.toast(u.price ? `Du trenger ${u.price} ⭐` : u.how); return;
+          }
+          sfx.pop(); apply(); persist(); applyCar(); vehicle.hop(); render();
+        };
+        g.appendChild(c);
+      };
+      if (tab === 'ride') { card('car', SAVE.ride === 'car', () => SAVE.ride = 'car'); for (const [id, u] of Object.entries(UNLOCKS)) if (u.kind === 'ride' && id !== 'car') card(id, SAVE.ride === id, () => SAVE.ride = id); }
+      if (tab === 'colour') {
+        const black = { kind: 'colour', name: 'SVART', hex: '#14171c' }; UNLOCKS.col_SVART = { ...black, emoji: '🎨', how: '', price: 0 }; SAVE.unlocked.col_SVART = true;
+        card('kiwi', SAVE.skin === 'kiwi', () => { SAVE.skin = SAVE.skin === 'kiwi' ? null : 'kiwi'; });
+        for (const [name, hex] of CAR_COLOURS) card('col_' + name, SAVE.colour === hex && SAVE.skin !== 'kiwi', () => { SAVE.colour = hex; SAVE.skin = null; });
+      }
+      if (tab === 'behind') { card('none', SAVE.behind === 'none', () => SAVE.behind = 'none'); card('trail', SAVE.behind === 'trail', () => SAVE.behind = 'trail'); card('bubbles', SAVE.behind === 'bubbles', () => SAVE.behind = 'bubbles'); }
+      if (tab === 'extra') { card('horn', has('horn'), () => honk()); card('hover', SAVE.hover && has('hover'), () => SAVE.hover = !SAVE.hover); }
+    };
+    render();
+  });
+};
+
+// ---------- meals: eat at home with friends (with the spoon or through the PEG tube) ----------
+let dish = null;
+GAME.meal = async () => {
+  if (busy) return;
+  const choice = await new Promise(res => ui.panel('HVA VIL DU SPISE?', (body, close) => {
+    body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Les menyen og velg!</div>'));
+    const g = el('div', 'grid'); body.appendChild(g);
+    for (const d of DISHES) { const c = el('button', 'card', `<span class="t" style="font-size:34px;padding:18px 0">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
+  }, () => res(null)));
+  if (!choice) return;
+  const how = await new Promise(res => ui.panel('HVORDAN?', (body, close) => {
+    const r = el('div', 'row'); body.appendChild(r);
+    for (const [k, t] of [['spoon', '🥄 SKJE'], ['peg', '🎒 PEG']]) { const b = el('button', 'btn ' + (k === 'peg' ? 'pink' : 'sun'), t); b.style.fontSize = '32px'; b.onclick = () => { sfx.pop(); close(); res(k); }; r.appendChild(b); }
+  }, () => res(null)));
+  if (!how) return;
+  busy = true; engine.setInput(false); ui.setActions([]);
+  const info = engine.info, s = engine.sofia;
+  await new Promise(r => engine.walkTo(info.tablePos.x - 1.6, info.tablePos.z + .3, r, .3));
+  s.face(info.tablePos.x, info.tablePos.z);
+  if (dish) dish.group.parent?.remove(dish.group);
+  dish = createDish(T, choice.id); dish.group.scale.setScalar(2.2); dish.group.position.set(info.tablePos.x - .55, .95, info.tablePos.z + .1); info.table.parent.add(dish.group);
+  let bag = null;
+  if (how === 'peg') { bag = createPegBag(T); bag.bag.position.set(0, .55, .12); bag.bag.rotation.y = Math.PI; s.model.group.add(bag.bag); ui.talk(s, { text: 'PEG-sekken på. Pumpa går!', ms: 2400 }); }
+  s.act('sit', 6);
+  for (const id of SAVE.party) { const a = friendActor(id); setTimeout(() => { a.act(id === 'ludvig' ? 'sit' : 'hop', id === 'ludvig' ? 5 : 1); ui.emote(a, '😋'); }, 600); }
+  for (let i = 0; i < 5; i++) { await wait(1000); sfx.pop(); if (how === 'spoon') babble('nam', 1.2); dish.group.scale.setScalar(2.2 * (1 - (i + 1) * .16)); }
+  if (how === 'peg') { [0, 180, 360].forEach(d => setTimeout(() => sfx.tap(), d)); ui.talk(s, { text: 'Pip pip pip! Ferdig!', ms: 1800 }); }
+  await wait(900);
+  dish.group.parent?.remove(dish.group); dish = null;
+  if (bag) s.model.group.remove(bag.bag);
+  for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
+  if (SAVE.party.includes('ludvig')) await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Mmm! Takk for maten, Sofia!', pitch: 1.15 });
+  else ui.talk(s, { text: 'Takk for maten!', ms: 1800 });
+  engine.setInput(true); busy = false; engine.refreshNear();
+};
+
+// ---------- teeth ----------
+let toothGame = null;
+const TEETH_TEXT = { paste: ['Tannkrem først', 'Trykk på tuben'], brush: ['Puss alle tennene', 'Dra tannbørsten over tennene, oppe og nede · husk de bakerste'], rinse: ['Skyll munnen', 'Trykk på koppen med vann'], done: ['Så rene tenner!', 'Du pusset kjempebra'] };
+GAME.brush = async () => {
+  if (busy) return;
+  busy = true; engine.setInput(false); ui.setActions([]);
+  const info = engine.info;
+  await new Promise(r => engine.walkTo(info.sinkPos.x, info.sinkPos.z + .6, r, .3));
+  engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
+  if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n),
+    onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 900) });
+  $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden');
+  toothGame.start();
+  $('teethBack').onclick = () => stopBrushing();
+};
+function stopBrushing() { toothGame?.stop(); $('teethWrap').classList.add('hidden'); $('hud').classList.remove('hidden'); hush(); engine.setInput(true); busy = false; engine.refreshNear(); }
+async function brushed() {
+  stopBrushing();
+  SAVE.totalBrush++;
+  const wasGerm = SAVE.germ; SAVE.germ = false; updateGerm();
+  let counted = null;
+  if (!SAVE.brushedMorning && SAVE.t < EVENING_BRUSH) { SAVE.brushedMorning = true; counted = 'morgen'; }
+  else if (!SAVE.brushedEvening && SAVE.t >= EVENING_BRUSH) { SAVE.brushedEvening = true; counted = 'kveld'; }
+  if (counted) { SAVE.streak++; SAVE.best = Math.max(SAVE.best, SAVE.streak); }
+  persist(); hud();
+  if (wasGerm) { ui.emote(engine.sofia, '🦠💨', 1800); ui.toast('🦠 Hade, bakterie!'); }
+  if (!counted) { ui.toast('🪥 Ekstra rene tenner!'); return; }
+  sfx.sparkle(); ui.confetti(40);
+  const prize = STREAK_PRIZES.find(([n]) => n === SAVE.streak);
+  if (prize) { await ui.banner({ icon: '👑', title: `${SAVE.streak} PÅ RAD!`, text: `Du har pusset tennene ${SAVE.streak} ganger på rad. Her er premien!`, speak: `Wow! ${SAVE.streak} tannpuss på rad! Her er premien din.` }); await unlock(prize[1]); }
+  else if (SAVE.streak > 30 && SAVE.streak % 10 === 0) { addStars(10); await ui.banner({ icon: '👑', title: `${SAVE.streak} PÅ RAD!`, text: '+10 ⭐ for flinke tenner!' }); }
+  else { const left = 10 - (SAVE.streak % 10); ui.toast(`🪥 ${SAVE.streak} på rad! ${left === 10 ? '' : `${left} til neste premie.`}`, 3200); say(counted === 'morgen' ? 'Så rene tenner! Nå er du klar for dagen.' : 'Så rene tenner! Nå kan du legge deg.'); }
+}
+// Forgetting: the streak is lost, clearly — the counter breaks, a sad little tune plays, and a germ follows her about until she brushes.
+async function loseStreak(why) {
+  const had = SAVE.streak; SAVE.streak = 0; SAVE.germ = true; SAVE.lostAt = SAVE.day; persist();
+  updateGerm(); hud();
+  $('streakPill').classList.add('lost'); sfx.lost();
+  await ui.banner({ icon: '🦠', title: had ? `STREAKEN ER BORTE` : 'GLEMT TANNPUSS', text: `${why} ${had ? `Du hadde ${had} på rad. ` : ''}Nå følger en bakterie etter deg til du pusser tennene.`, ok: 'OK 😬', sound: null, speak: why + ' Nå følger en bakterie etter deg til du pusser tennene.' });
+}
+let germ = null;
+function updateGerm(place = false) {
+  if (SAVE.germ && !germ) { germ = createGerm(T); engine.scene.add(germ.group); }
+  if (!SAVE.germ && germ) { const g = germ; germ = null; let k = 0; const fly = () => { k += .03; g.group.position.y += .12; g.group.scale.setScalar(Math.max(0, 1 - k)); if (k < 1) requestAnimationFrame(fly); else engine.scene.remove(g.group); }; fly(); }
+  if (germ && place) germ.group.position.set(engine.sofia.pos.x + .8, 1.8, engine.sofia.pos.z);
+}
+
+// ---------- bed, sleep and the next day ----------
+GAME.bed = async () => {
+  if (busy) return;
+  const info = engine.info, s = engine.sofia;
+  if (!isEvening()) {
+    busy = true; engine.setInput(false); ui.setActions([]);
+    await new Promise(r => engine.walkTo(info.bedPos.x, info.bedPos.z + 2.4, r, .3));
+    s.pos.set(info.bedPos.x, 0, info.bedPos.z + .6); s.heading = 0;
+    for (let i = 0; i < 6; i++) { s.act('hop', .5); sfx.boing(); s.inner.position.y = .7; await wait(500); }
+    s.pos.set(info.bedPos.x, 0, info.bedPos.z + 2.4);
+    ui.talk(s, { text: 'Det var gøy! Men jeg er ikke trøtt ennå.', ms: 2600 });
+    engine.setInput(true); busy = false; engine.refreshNear(); return;
+  }
+  sleep();
+};
+async function sleep() {
+  busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]);
+  const info = engine.info, s = engine.sofia;
+  await new Promise(r => engine.walkTo(info.bedPos.x, info.bedPos.z + 2.4, r, .3));
+  const forgot = !SAVE.brushedEvening;
+  s.pos.set(info.bedPos.x, .55, info.bedPos.z - .1); s.heading = Math.PI; s.act('sleep', 5);
+  music.effect?.('lullaby'); say('God natt, Sofia. Sov godt!');
+  for (const id of SAVE.party) { const a = friendActor(id); a.act('sleep', 5); }
+  ui.emote(s, '💤', 3000); await wait(1400); ui.emote(s, '💤', 3000); await wait(1400);
+  await ui.fade(async () => {
+    // Ludvig goes home to sleep at his place; the pets stay over.
+    if (SAVE.party.includes('ludvig')) { SAVE.party = SAVE.party.filter(x => x !== 'ludvig'); engine.scene.remove(friendActor('ludvig').group); }
+    SAVE.day++; SAVE.t = 0; SAVE.brushedMorning = false; SAVE.brushedEvening = false;
+    saidMorning = saidEvening = saidNight = false; persist(true);
+    s.pos.set(info.bedPos.x, 0, info.bedPos.z + 2.2); s.heading = Math.PI;
+    syncParty(); engine.party.reset(s.pos, 0);
+    await wait(900);
+  });
+  sleeping = false; engine.setInput(true); busy = false; engine.refreshNear(); hud();
+  ui.toast(`☀️ God morgen! DAG ${SAVE.day}`, 3200);
+  if (forgot) await loseStreak('Du sovnet uten å pusse tennene i går kveld!');
+  else say('God morgen, Sofia! Husk å pusse tennene.');
+  if (GAME.hasLetter()) setTimeout(() => ui.toast('💌 Det er post i postkassen!', 3500), 2500);
+}
+
+// ---------- places opening up ----------
+function checkPlaces() {
+  for (const p of PLACES) {
+    const key = 'open_' + p.id;
+    if (p.need && !SAVE[key] && SAVE.totalStars >= p.need) { SAVE[key] = true; persist(); setTimeout(() => ui.banner({ icon: p.emoji, title: 'NYTT STED: ' + p.name, text: 'Sett deg i bilen og kjør dit!', speak: 'Et nytt sted! ' + p.name.toLowerCase() }), 600); }
+  }
+}
+
+// ---------- the HUD ----------
+let lastHud = '';
+function hud() {
+  const L = engine.look.last, h = L ? L.h : 7;
+  const icon = isNight() ? '🌙' : h < 9 ? '🌅' : h >= 19 ? '🌇' : '☀️';
+  $('clockIcon').textContent = icon; $('clockTime').textContent = isNight() ? 'NATT' : clockText(SAVE.t);
+  $('dayFill').style.width = (clamp(SAVE.t) * 100) + '%'; $('clockDay').textContent = 'DAG ' + SAVE.day;
+  $('starPill').querySelector('.n').textContent = SAVE.stars;
+  const sp = $('streakPill'); sp.querySelector('.n').textContent = SAVE.streak + (SAVE.streak >= 10 ? ' 👑' : '');
+  const due = (!SAVE.brushedMorning && SAVE.t < MORNING_DEADLINE) || (!SAVE.brushedEvening && SAVE.t >= EVENING_BRUSH);
+  sp.classList.toggle('need', due && !SAVE.germ); sp.classList.toggle('lost', SAVE.germ);
+  const key = SAVE.party.join(',') + SAVE.party.map(id => SAVE.friends[id].hearts).join('');
+  if (key !== lastHud) {
+    lastHud = key; const p = $('party'); p.innerHTML = '';
+    for (const id of SAVE.party) { const f = el('button', 'face', FRIENDS[id].emoji + `<small>${'❤️'.repeat(0)}${SAVE.friends[id].hearts}</small>`); f.onclick = () => partyMenu(friendActor(id)); p.appendChild(f); }
+  }
+}
+
+// ---------- the bag menu and the grown-ups' settings ----------
+$('menuBtn').onclick = () => {
+  sfx.tap(); let tab = 'venner';
+  ui.panel('SEKKEN', body => {
+    const render = () => {
+      body.innerHTML = '';
+      const tabs = el('div', 'tabs'); body.appendChild(tabs);
+      for (const [k, t] of [['venner', '🐥 VENNER'], ['samling', '🏆 SAMLING'], ['steder', '🗺️ STEDER']]) { const b = el('button', tab === k ? 'on' : '', t); b.onclick = () => { sfx.tap(); tab = k; render(); }; tabs.appendChild(b); }
+      const g = el('div', 'grid'); body.appendChild(g);
+      if (tab === 'venner') for (const [id, F] of Object.entries(FRIENDS)) { const f = SAVE.friends[id]; g.appendChild(el('div', 'card' + (f.met ? '' : ' locked'), `<span class="e">${f.met ? F.emoji : '❓'}</span><span class="t">${f.met ? F.name : '???'}</span><span class="s">${f.met ? '❤️'.repeat(f.hearts) + '🤍'.repeat(5 - f.hearts) : 'Ikke møtt ennå'}</span>`)); }
+      if (tab === 'samling') for (const [id, u] of Object.entries(UNLOCKS)) { if (id === 'col_SVART') continue; g.appendChild(el('div', 'card' + (has(id) ? '' : ' locked'), `<span class="e">${u.kind === 'colour' ? `<span class="swatch" style="display:inline-block;width:48px;height:48px;background:${u.hex === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : u.hex}"></span>` : u.emoji}</span><span class="t">${u.name}</span><span class="s">${has(id) ? '✔️' : '🔒 ' + u.how}</span>`)); }
+      if (tab === 'steder') for (const p of PLACES) g.appendChild(el('div', 'card' + (p.open() ? '' : ' locked'), `<span class="e">${p.emoji}</span><span class="t">${p.name}</span><span class="s">${p.open() ? (SAVE.visits[p.id] ? `Besøkt ${SAVE.visits[p.id]} ganger` : 'Ikke besøkt ennå') : p.lockText()}</span>`));
+      const foot = el('div', 'row'); foot.style.marginTop = '16px'; body.appendChild(foot);
+      const gb = el('button', 'btn grey', '⚙️ For voksne'); gb.style.fontSize = '18px'; gb.onclick = () => { ui.closePanel(); grownUps(); }; foot.appendChild(gb);
+    };
+    render();
+  });
+};
+function grownUps() {
+  paused = true; engine.setInput(false);
+  $('grown').classList.remove('hidden');
+  const b = $('grownBody'); b.innerHTML = '';
+  const total = Object.values(SAVE.words).reduce((a, w) => a + w.ok + w.miss, 0), ok = Object.values(SAVE.words).reduce((a, w) => a + w.ok, 0);
+  b.appendChild(el('div', 'small', `Dag ${SAVE.day} · ${SAVE.totalStars} stjerner samlet · tannpuss: ${SAVE.streak} på rad (beste ${SAVE.best}, ${SAVE.totalBrush} totalt) · ord: ${ok} av ${total} riktig på første forsøk · leseord: ${SAVE.level.read} bokstaver, skriveord: ${SAVE.level.write} bokstaver.`));
+  const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
+  const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
+  row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') c.checked ? music.play() : music.stop(); }; }
+  const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
+  row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
+  const lw = el('select'); for (const n of [3, 4, 5, 6]) lw.appendChild(new Option(n + ' bokstaver', n)); lw.value = SAVE.level.write;
+  row('Lengde på skriveord', lw).onchange = () => { SAVE.level.write = +lw.value; persist(); };
+  const ev = el('button', 'btn sky', '🌇 Hopp til kveld'); ev.style.fontSize = '18px'; ev.onclick = () => { SAVE.t = Math.max(SAVE.t, EVENING_CALL - .01); persist(); hud(); closeGrown(); };
+  const rs = el('button', 'btn pink', '🗑️ Start helt på nytt …'); rs.style.fontSize = '18px';
+  rs.onclick = () => { const a = 6 + Math.floor(Math.random() * 4), c = 6 + Math.floor(Math.random() * 4); const ans = prompt(`Alt blir slettet. Skriv svaret for å bekrefte: ${a} × ${c} = ?`); if (ans !== null && +ans === a * c) { resetSave(); location.reload(); } };
+  const r = el('div', 'row'); r.style.marginTop = '12px'; r.append(ev, rs); b.appendChild(r);
+  b.appendChild(el('div', 'small', '<br>Ordspillene er laget slik at gjetting ikke lønner seg: svarene leses aldri opp, feil gir en liten tenkepause, og bare riktig på første eller andre forsøk gir stjerner. Skriving sjekkes først når hele ordet er skrevet.'));
+}
+function closeGrown() { $('grown').classList.add('hidden'); paused = false; engine.setInput(true); }
+$('grownClose').onclick = closeGrown;
+
+// ---------- each frame ----------
+let hudT = 0;
+engine.on('frame', (dt, time) => {
+  if (!paused && !sleeping && !document.hidden) {
+    const was = SAVE.t;
+    SAVE.t = Math.min(1.15, SAVE.t + dt / (SAVE.settings.dayMinutes * 60));
+    if (Math.floor(was * 400) !== Math.floor(SAVE.t * 400)) persist();
+    dayEvents(was);
+  }
+  engine.setDay(SAVE.t);
+  if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
+  if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
+  ui.tick();
+  hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
+});
+function dayEvents(was) {
+  const t = SAVE.t;
+  if (was < .1 && t >= .1 && !SAVE.brushedMorning && !saidMorning) { saidMorning = true; ui.hint('🪥 Husk å pusse tennene før klokka 10!', 5000); }
+  if (was < MORNING_DEADLINE && t >= MORNING_DEADLINE && !SAVE.brushedMorning) loseStreak('Du glemte å pusse tennene i morges!');
+  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: place.id === 'hjem' ? 'Gå inn, puss tennene og legg deg.' : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
+  if (was < 1 && t >= 1 && !saidNight) { saidNight = true; ui.toast('🌙 Nå er det natt. Alle sover. Kjør hjem og legg deg!', 5000); say('Nå er det natt. Alle sover. Kjør hjem og legg deg!'); for (const n of engine.npcs) n.actor.act('sleep', 4); }
+}
+
+engine.on('near', list => {
+  if (busy || mg.active) return;
+  ui.setActions(list.map(it => ({ emoji: it.emoji, label: typeof it.label === 'function' ? it.label() : it.label, cls: it.cls, fn: () => { if (!busy && !mg.active) it.action(); } })));
+});
+engine.on('tapActor', n => { if (busy || mg.active) return; if (n.member) partyMenu(n.member); else n.talk?.(n); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) persist(true); });
+addEventListener('pagehide', () => persist(true));
+
+// ---------- start ----------
+function begin() {
+  place = placeById(SAVE.place);
+  if (SAVE.inside || SAVE.asleep) { place = HOME; enterPlace(HOUSE, SAVE.asleep ? { x: -4.6, z: -.4, heading: Math.PI } : null); }
+  else enterPlace(place);
+  SAVE.asleep = false; persist();
+}
+$('loading').textContent = '';
+$('startBtn').onclick = async () => {
+  unlockAudio(); if (SAVE.settings.music) music.play(); music.preloadHorns?.();
+  $('start').classList.add('hidden'); $('hud').classList.remove('hidden');
+  paused = false; begin(); hud();
+  if (SAVE.day === 1 && SAVE.t < .02 && !SAVE.visits.hjem) {
+    SAVE.visits.hjem = 1; persist();
+    await wait(700);
+    await ui.talk(engine.sofia, { text: 'God morgen! Først skal jeg pusse tennene.', ms: 3000 });
+    ui.hint('Trykk på gulvet for å gå. Trykk på ting for å bruke dem.', 6000);
+  } else if (!SAVE.brushedMorning && SAVE.t < MORNING_DEADLINE) ui.hint('🪥 Husk å pusse tennene!', 4000);
+};
+if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
+engine.setDay(SAVE.t);
+// For tests and grown-ups: the game's state from the console.
+window.sofiaby = { emojiOf, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

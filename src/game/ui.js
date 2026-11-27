@@ -1,0 +1,112 @@
+// Everything drawn over the 3D world: the clock and counters, the buttons for what is near, speech bubbles over the friends
+// (a few words, their babble, and a 🔊 that reads it for her), emotes (❤️ ❗ 💤), toasts, the big unlock card, panels and confetti.
+import { $, el, clamp, wait } from './util.js';
+
+export function createUI(engine) {
+  const bubbles = $('bubbles'), live = new Set();
+  // A bubble over someone (an Actor, or {pos, h}). choices: [{label, cls, fn}] — it stays until one is chosen.
+  function talk(who, { name = '', text = '', pitch = 1, choices = null, read = true, ms = null, sound = true } = {}) {
+    return new Promise(resolve => {
+      for (const b of [...live]) if (b.who === who) b.close();
+      const node = el('div', 'bubble');
+      if (name) node.appendChild(el('span', 'who', name));
+      const txt = el('span', 'txt'); node.appendChild(txt);
+      if (read && text) { const s = el('button', 'say', '🔊'); s.onclick = e => { e.stopPropagation(); say(text, { force: true }); }; node.appendChild(s); }
+      bubbles.appendChild(node);
+      const entry = { who, node, close: () => { if (!live.has(entry)) return; live.delete(entry); node.remove(); resolve(null); } };
+      live.add(entry);
+      // The text appears letter by letter with the babble, as the friends talk.
+      let i = 0; const letters = [...text];
+      const tick = () => { if (!live.has(entry)) return; i++; txt.textContent = letters.slice(0, i).join(''); if (i < letters.length) setTimeout(tick, 38); };
+      if (letters.length) tick();
+      if (sound) babble(text, pitch);
+      if (choices) {
+        const row = el('div', 'choices');
+        for (const c of choices) { const b = el('button', c.cls || '', c.label); b.onclick = e => { e.stopPropagation(); sfx.tap(); live.delete(entry); node.remove(); c.fn?.(); resolve(c.value ?? c.label); }; row.appendChild(b); }
+        node.appendChild(row);
+      } else {
+        node.onclick = () => entry.close();
+        setTimeout(entry.close, ms ?? (1800 + letters.length * 70));
+      }
+      position(entry);
+    });
+  }
+  function closeTalk() { for (const b of [...live]) b.close(); }
+  function anchor(who) { const p = who.pos || who.position || who; return { x: p.x, y: (who.h ?? 1.6) + .35, z: p.z }; }
+  function position(entry) {
+    const a = anchor(entry.who), s = engine.screen(a.x, a.y, a.z), n = entry.node;
+    // Keep the whole bubble on screen and below the clock and counters (its top is at y minus its height).
+    const hw = (n.offsetWidth || 200) / 2 + 10, hh = n.offsetHeight || 60;
+    n.style.left = clamp(s.x, hw, innerWidth - hw) + 'px'; n.style.top = clamp(s.y, hh + 96, innerHeight - 110) + 'px';
+    entry.node.style.display = s.behind ? 'none' : '';
+  }
+  const emotes = new Set();
+  function emote(who, icon, ms = 1600) {
+    const node = el('div', 'emote', icon); bubbles.appendChild(node);
+    const e = { who, node }; emotes.add(e); position(e);
+    setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
+  }
+  // Floating word labels over the things near Sofia (POSTKASSE, SENG, BIL …): reading in passing.
+  const labels = new Map();
+  function tickLabels() {
+    const s = engine.sofia.pos, seen = new Set();
+    for (const it of engine.things) {
+      if (!it.sign || (it.when && !it.when())) continue;
+      const d = Math.hypot(s.x - it.x, s.z - it.z); if (d > 7.5) continue;
+      seen.add(it); let n = labels.get(it);
+      if (!n) { n = el('div', 'signlabel', it.sign); bubbles.appendChild(n); labels.set(it, n); }
+      const p = engine.screen(it.x, it.h + .5, it.z);
+      n.style.left = p.x + 'px'; n.style.top = p.y + 'px'; n.style.opacity = clamp(1.4 - d / 7.5); n.style.display = p.behind ? 'none' : '';
+    }
+    for (const [it, n] of labels) if (!seen.has(it)) { n.remove(); labels.delete(it); }
+  }
+  function tick() { for (const b of live) position(b); for (const e of emotes) position(e); tickLabels(); }
+
+  // Buttons for what is near (the nearest first): a picture and a word.
+  const actionsEl = $('actions');
+  function setActions(list) {
+    actionsEl.innerHTML = '';
+    for (const a of list) {
+      const b = el('button', 'act ' + (a.cls || ''), `<span class="e">${a.emoji || ''}</span>${a.label}`);
+      b.onclick = e => { e.stopPropagation(); sfx.tap(); a.fn(); };
+      actionsEl.appendChild(b);
+    }
+  }
+  const hintEl = $('hint'); let hintTimer = null;
+  function hint(text, ms = 4000) { hintEl.textContent = text; hintEl.classList.remove('hidden'); clearTimeout(hintTimer); if (ms) hintTimer = setTimeout(() => hintEl.classList.add('hidden'), ms); }
+  function hideHint() { hintEl.classList.add('hidden'); }
+
+  function toast(text, ms = 2600) { const t = el('div', '', text); $('toast').appendChild(t); setTimeout(() => t.remove(), ms); }
+  // The big card for something new (an unlock, a new friend, a streak prize).
+  function banner({ icon = '🎉', title = '', text = '', ok = 'JA! 👍', speak = null, sound = 'fanfare' }) {
+    return new Promise(res => {
+      $('bannerIcon').textContent = icon; $('bannerTitle').textContent = title; $('bannerText').textContent = text; $('bannerOk').textContent = ok;
+      $('banner').classList.remove('hidden'); if (sound) sfx[sound]?.(); if (speak) say(speak);
+      confetti(70);
+      $('bannerOk').onclick = () => { sfx.tap(); $('banner').classList.add('hidden'); res(); };
+    });
+  }
+  let panelClose = null;
+  function panel(title, build, onClose = null) {
+    $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = '';
+    $('panel').classList.remove('hidden'); engine.setInput(false);
+    // close(true) from a choice inside the panel; the ✕ closes it without a choice, and only then is onClose called.
+    panelClose = (chosen = false) => { $('panel').classList.add('hidden'); engine.setInput(true); panelClose = null; if (!chosen) onClose?.(); };
+    $('panelClose').onclick = () => { sfx.tap(); panelClose?.(); };
+    build(body, () => panelClose?.(true));
+  }
+  const closePanel = () => panelClose?.(true);
+
+  // Confetti, drawn on its own canvas.
+  const cc = $('confetti'), cq = cc.getContext('2d'); let bits = [], running = false;
+  function confetti(n = 80) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cc.width = innerWidth; cc.height = innerHeight;
+    const cols = ['#ffd66c', '#6ad2c9', '#f29bb8', '#8fb8f0', '#7fd26b', '#b98cf0', '#ff8a5c'];
+    for (let i = 0; i < n; i++) bits.push({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .45, vx: (Math.random() - .5) * 900, vy: -300 - Math.random() * 700, r: Math.random() * 6, vr: (Math.random() - .5) * 12, c: cols[i % cols.length], s: 6 + Math.random() * 7, t: 0 });
+    if (!running) { running = true; let lt = performance.now(); const go = now => { const dt = Math.min(.05, (now - lt) / 1000); lt = now; cq.clearRect(0, 0, cc.width, cc.height); bits = bits.filter(b => (b.t += dt) < 3 && b.y < cc.height + 40); for (const b of bits) { b.vy += 900 * dt; b.vx *= .99; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; cq.save(); cq.translate(b.x, b.y); cq.rotate(b.r); cq.fillStyle = b.c; cq.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .66); cq.restore(); } if (bits.length) requestAnimationFrame(go); else { running = false; cq.clearRect(0, 0, cc.width, cc.height); } }; requestAnimationFrame(go); }
+  }
+  async function fade(fn) { $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); $('fade').classList.remove('on'); await wait(300); }
+
+  return { talk, closeTalk, emote, tick, setActions, hint, hideHint, toast, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
+}
