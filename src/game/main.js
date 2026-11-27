@@ -384,23 +384,97 @@ GAME.bed = async () => {
   }
   sleep();
 };
+// The dream (Sofiatur's dream.js, itself from the bedtime in her space game): when she has fallen asleep, Z's rise from the pillow and a
+// bubble of night sky swells over her, with her car, a rainbow, the friends she has met and the rides she has unlocked floating in it,
+// three at a time, and a comet now and then. Tap one in the dream and its name is said; tap the comet for a sparkle.
+const DREAM_PAINT = { pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const DREAM_RIDES = { cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
+// A model fitted to a metre, standing on y = 0, turning in its holder (as inside.js does it in Sofiatur).
+function fitted(group, tick) {
+  const spin = new T.Group(); spin.add(group); group.updateWorldMatrix(true, true);
+  const b = new T.Box3(); group.traverseVisible(o => { if (o.isMesh) b.expandByObject(o, false); });
+  const size = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
+  group.position.set(-c.x, -b.min.y, -c.z); spin.scale.setScalar(1 / Math.max(size.x, size.y, size.z, .01));
+  const holder = new T.Group(); holder.add(spin); return { group: holder, spin, tick };
+}
+function dreamBuild(id) {
+  if (DREAM_RIDES[id]) { const col = new T.Color(DREAM_PAINT[id] || '#d93a3a'), m = DREAM_RIDES[id](T); m.update(0, 0, 0, col); return fitted(m.group, (dt, time) => m.update(dt, 0, time, col)); }
+  const person = { ludvig: createBoyModel, kylling: createDucklingModel, anda: createDuckRunnerModel }[id];
+  if (person) { const m = person(T); return fitted(m.group, (dt, time) => m.update(dt, 0, time, 0)); }
+  if (id === 'car') { // her own car, in her own colour (KIWI green with the logo, or running through the rainbow)
+    const e = createET5(T), kiwi = SAVE.skin === 'kiwi' && has('kiwi'), rainbow = !kiwi && SAVE.colour === 'rainbow';
+    e.paint.metalness = .25; e.paint.roughness = .35; e.paint.color.set(kiwi ? '#5fae36' : rainbow ? '#e5373a' : SAVE.colour === '#14171c' ? '#e5373a' : SAVE.colour);
+    if (kiwi) for (const m of e.skins.kiwi) m.visible = true;
+    return fitted(e.car, rainbow ? (dt, time) => e.paint.color.setHSL((time * .3) % 1, .9, .45) : () => { });
+  }
+  if (id === 'arc') { // a rainbow with a cloud at each end
+    const g = new T.Group();
+    ['#e5373a', '#ff9a2e', '#ffd23a', '#5ccf66', '#41a7f4', '#8b6cf0'].forEach((c, i) => { const r = new T.Mesh(new T.TorusGeometry(.5 - i * .055, .03, 8, 28, Math.PI), new T.MeshBasicMaterial({ color: c })); r.scale.z = 1.6; g.add(r); });
+    for (const sx of [-1, 1]) for (const [x, y, r] of [[0, .02, .1], [.09, 0, .075], [-.09, 0, .075]]) { const b = new T.Mesh(new T.SphereGeometry(r, 12, 8), new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9 })); b.position.set(sx * .39 + x, y, 0); g.add(b); }
+    return fitted(g, () => { });
+  }
+  return null;
+}
+function dreamList() {
+  const friends = ['kylling', 'ludvig', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id].met);
+  const rides = ['cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
+  return ['car', 'arc', ...friends, ...rides];
+}
+const DREAM_NAME = { car: 'BILEN', arc: 'REGNBUEN' };
+let dream = null, dreamT = 0;
+const dreamHead = new T.Vector3(), dreamAt = new T.Vector3(), dreamSide = new T.Vector3(.8, 0, .45).normalize(), dreamRay = new T.Raycaster(), dreamNdc = new T.Vector2();
+function dreamFrame(dt, time) {
+  if (!dream) return;
+  if (dreamT > 0) dreamT += dt;
+  dream.update(dt, time, { t: dreamT, head: dreamHead, at: dreamAt, size: 1.1, camera: engine.camera, side: dreamSide });
+}
+$('game').addEventListener('pointerdown', e => {
+  if (!dream || dreamT <= 0) return;
+  dreamNdc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); dreamRay.setFromCamera(dreamNdc, engine.camera);
+  const hit = dreamRay.intersectObjects(dream.targets(), false)[0]; if (!hit) return;
+  const r = dream.hit(hit.object, hit.point);
+  if (r?.type === 'dream') { sfx.sparkle(); const name = DREAM_NAME[r.id] || FRIENDS[r.id]?.name || UNLOCKS[r.id]?.name || ''; if (name) { ui.toast('✨ ' + name, 1800); say(name.toLowerCase(), { rate: .9 }); } }
+  else if (r?.type === 'comet') sfx.star();
+});
+
 async function sleep() {
-  busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]);
+  busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint();
   const info = engine.info, s = engine.sofia;
   await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
   const forgot = !SAVE.brushedEvening;
-  s.pos.set(info.bedPos.x, .55, info.bedPos.z - .1); s.heading = Math.PI; s.act('sleep', 5);
+  // Into bed: on her back under the duvet, head on the pillow; the duvet is pulled up.
+  s.action = null; s.pose = 'lie'; s.heading = Math.PI; s.model.setAsleep?.(true);
+  s.pos.set(info.bedPos.x, .86, info.pillowZ + 1.62);
+  info.duvet.scale.y = .54; info.duvet.position.y = 1;
+  for (const id of SAVE.party) friendActor(id).act('sleep', 999);
   music.effect?.('lullaby'); say('God natt, Sofia. Sov godt!');
-  for (const id of SAVE.party) { const a = friendActor(id); a.act('sleep', 5); }
-  ui.emote(s, '💤', 3000); await wait(1400); ui.emote(s, '💤', 3000); await wait(1400);
+  $('night').classList.add('on');
+  // The camera glides in towards the bed.
+  const cam = engine.camera, from = cam.position.clone(), fromLook = cam.position.clone().add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(10));
+  const to = new T.Vector3(info.bedPos.x + 3.4, 4.6, info.bedPos.z + 6.2), toLook = new T.Vector3(info.bedPos.x + 1.3, 1.9, info.bedPos.z - .9), look = new T.Vector3();
+  let k = 0;
+  engine.setCamera((c, dt) => { k = Math.min(1, k + dt / 2.6); const e = k * k * (3 - 2 * k); c.position.lerpVectors(from, to, e); look.lerpVectors(fromLook, toLook, e); c.lookAt(look); });
+  dreamHead.set(info.bedPos.x, 1.05, info.pillowZ + .12);
+  dreamAt.set(info.bedPos.x + 2.5, 3.25, info.pillowZ + .9);
+  if (!dream) dream = createDream({ T, scene: engine.scene, build: dreamBuild });
+  dream.reset(); dream.setList(dreamList()); dreamT = .001;
+  await wait(3000);
+  // Up when she wants: the button, or by itself after a minute.
+  await new Promise(res => { let done = false; const go = () => { if (!done) { done = true; res(); } }; ui.setActions([{ emoji: '☀️', label: 'STÅ OPP', cls: 'sun', fn: go }]); setTimeout(go, 60000); });
+  ui.setActions([]); dream.burst(dreamAt, 24, 2); sfx.sparkle();
+  await wait(500);
   await ui.fade(async () => {
+    dreamT = 0; dream.reset(); $('night').classList.remove('on');
     // Ludvig goes home to sleep at his place; the pets stay over.
     if (SAVE.party.includes('ludvig')) { SAVE.party = SAVE.party.filter(x => x !== 'ludvig'); engine.scene.remove(friendActor('ludvig').group); }
+    for (const id of SAVE.party) friendActor(id).action = null;
     SAVE.day++; SAVE.t = 0; SAVE.brushedMorning = false; SAVE.brushedEvening = false;
     saidMorning = saidEvening = saidNight = false; persist(true);
+    s.pose = null; s.model.setAsleep?.(false); info.duvet.scale.y = .22; info.duvet.position.y = .83;
     s.pos.set(info.bedPos.x, 0, info.bedPos.z + 2.2); s.heading = Math.PI;
-    syncParty(); engine.party.reset(s.pos, 0);
-    await wait(900);
+    syncParty(); engine.party.reset(s.pos, Math.PI);
+    engine.setCamera(null); engine.resetCamera();
+    await wait(700);
   });
   sleeping = false; engine.setInput(true); busy = false; engine.refreshNear(); hud();
   ui.toast(`☀️ God morgen! DAG ${SAVE.day}`, 3200);
@@ -489,7 +563,7 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
-  ui.tick(); moods(dt);
+  ui.tick(); moods(dt); dreamFrame(dt, time);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
 });
 // Personality without words: now and then a friend nearby shows what is on their mind.
@@ -543,4 +617,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { emojiOf, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

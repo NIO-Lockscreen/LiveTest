@@ -10,7 +10,7 @@ Spillet er satt sammen av klosser fra de andre Sofia-spillene:
 |---|---|
 | Bilen (NIO ET5), alle «Kjør som»-figurene (katt, hund, and, gris, rakett, enhjørning, brannbil, ballong, T-rex, edderkopp), taxi, KIWI-lakk, bilfargene, regnbuespor, såpebobler, tut, svevebil | Sofiatur (`car-model.js`, `rides.js`, `spider.js`, `rainbow-trail.js`, `bubbles.js`) |
 | Sofia, Ludvig, den lille gule kyllingen, anda, kjempeanda i Lianvannet, nisseluen i desember | Sofiatur (`girl.js`, `boy.js`, `duck-runner.js`, `duck.js`, `santa-hat.js`) |
-| Tannpussleken (med de nye tennene som vokser hver ekte dag), PEG-sekken, maten på bordet, bakgrunnsmusikken og tutelydene | Sofiatur / SofiaSpace (`teeth.js`, `peg.js`, `food.js`, `music.js`, `src/sounds/`) |
+| Drømmeboblen ved leggetid, tannpussleken (med de nye tennene som vokser hver ekte dag), PEG-sekken, maten på bordet, bakgrunnsmusikken og tutelydene | Sofiatur / SofiaSpace (`dream.js`, `teeth.js`, `peg.js`, `food.js`, `music.js`, `src/sounds/`) |
 | Ordlistene med emoji, bokstaver som ofte forveksles, ord som ligner (HUS/MUS) | Ordreisen (Sofialite) |
 | Planetene og «Fly til …» | SofiaSpace (planetspillet) |
 | Stedene: hjemme i Herlofsons veg, KIWI, Skjermvegen barnehage, Ludvig i Bøckmans veg 102, Lianvannet, Dalgård ishall | Sofiatur |
@@ -49,7 +49,7 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Svarene er bilder, eller ord som ligner** (ØRN/ØRE/ØYE, HUS/MUS), så første bokstav alene ikke holder.
 - **Tenkepause etter feil**: knappene hviler 1,6 sekunder (lenger for hver feil på rad) mens en venn tenker.
 - **2 ⭐ for riktig første gang, 1 ⭐ andre gang, ingen etter to feil**: da vises svaret, og en ny oppgave kommer.
-- **Skriving sjekkes først når hele ordet er skrevet** og hun trykker FERDIG ✓. Da blir riktige bokstaver grønne og feil røde, og hun får ett forsøk til på de røde. Ingen bokstav-for-bokstav-gjetting. Tastaturet vokser: først ordets bokstaver og noen få andre, så flere, så hele alfabetet.
+- **Skriving sjekkes først når hele ordet er skrevet** og hun trykker FERDIG ✓. Et ekte tastatur virker også (PC, eller iPad med tastatur): alle bokstaver A–Å, ⌫ for å viske ut og Enter for FERDIG. Det kan skrive bokstaver som ikke står på skjermen, så det gjør oppgaven vanskeligere, aldri lettere. Da blir riktige bokstaver grønne og feil røde, og hun får ett forsøk til på de røde. Ingen bokstav-for-bokstav-gjetting. Tastaturet vokser: først ordets bokstaver og noen få andre, så flere, så hele alfabetet.
 - **Ordene vokser med henne**: tre bokstaver først, så fire, fem og seks når hun får dem riktig første gang. Ord hun har bommet på, kommer oftere igjen.
 - På skøytebanen gjør feil bokstav at hun sklir og faller, og bokstaven glir unna.
 
@@ -59,7 +59,7 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Tannpuss morgen og kveld** (Sofiaturs tannpusslek). Morgenpussen må gjøres før klokka 10, kveldspussen teller fra 18:00 og må gjøres før hun legger seg. Hver puss som teller, øker streaken (🪥 øverst, og stjerner på tannpusskartet på veggen hjemme). Knappen blinker når det er tid for tannpuss.
 - **Premier**: 10 på rad gir T-rexen (store, rene tenner), 20 gir ballongen, 30 svevebilen, deretter 10 ⭐ for hver tiende. Fra 10 på rad har hun krone 👑 på streaken.
 - **Glemmer hun det**, er tapet tydelig: streaken går til 0 med en trist melodi og et eget kort, kronen forsvinner, og en liten grønn bakterie 🦠 følger etter henne overalt til hun pusser tennene igjen.
-- Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg, sier god natt, og neste morgen er en ny dag. Ludvig går hjem for å sove; kjæledyrene sover over.
+- Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Ludvig går hjem for å sove; kjæledyrene sover over.
 
 ## For voksne
 
@@ -79,6 +79,6 @@ Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) set
 - `src/game/`: spillet. `engine.js` (verden, kamera, gange), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt), `actors.js` (figurene og følget), `ui.js` (bobler, knapper, kort), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js` og `places.js` (stedene), `drive.js` (bilen og kjøreturen), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene, at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, morgenpuss, en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene, at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.

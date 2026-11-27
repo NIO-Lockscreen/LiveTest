@@ -54,6 +54,8 @@ export class Actor {
       else if (a === 'fall') { const s = Math.min(1, k * 5, (1 - k) * 3); inner.rotation.y = k * Math.PI * 3 * (1 - k); inner.rotation.x = -s * 1.1; inner.position.y = s * .1; }
       if (k >= 1) { if (a === 'laugh') this.model.setLaugh?.(false); if (a === 'sleep') this.model.setAsleep?.(false); this.action = null; }
     }
+    // Lying in bed, on her back, head to the headboard (with heading π): eyes closed, a slow breath.
+    if (this.pose === 'lie') { inner.rotation.set(Math.PI / 2, 0, 0); inner.position.set(0, .22 + Math.sin(time * 1.6) * .008, 0); speed = 0; wave = 0; }
     if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
     this.group.rotation.y = this.heading;
     const s = this.def.scale;

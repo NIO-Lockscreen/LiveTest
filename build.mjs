@@ -18,7 +18,7 @@ const MODULES = [
   // Models from Sofiatur (dist/*.js there), unchanged apart from import/export.
   'models/santa-hat.js', 'models/car-model.js', 'models/girl.js', 'models/boy.js', 'models/cat-model.js', 'models/rides.js',
   'models/spider.js', 'models/duck-runner.js', 'models/duck.js', 'models/bubbles.js', 'models/rainbow-trail.js',
-  'models/teeth.js', 'models/music.js', 'models/food.js', 'models/peg.js',
+  'models/teeth.js', 'models/music.js', 'models/food.js', 'models/peg.js', 'models/dream.js',
   // The game.
   'game/util.js', 'game/save.js', 'game/words.js', 'game/audio.js', 'game/look.js', 'game/props.js', 'game/actors.js',
   'game/engine.js', 'game/ui.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/home.js', 'game/places.js',

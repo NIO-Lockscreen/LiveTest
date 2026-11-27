@@ -66,7 +66,7 @@ export const HOUSE = {
     // The bed, back left: a frame, mattress, a pink duvet and a pillow.
     const bed = new T.Group(); bed.position.set(-4.6, 0, -2.9); group.add(bed);
     kit.box(2.2, .45, 3.4, '#a0683f', 0, 0, 0, bed); kit.box(2.3, 1.3, .2, '#a0683f', 0, 0, -1.7, bed); kit.box(2.1, .3, 3.2, '#ffffff', 0, .45, 0, bed);
-    kit.box(2.14, .22, 2.2, '#f48fb1', 0, .72, .5, bed); kit.box(1.3, .25, .7, '#fffdf6', 0, .78, -1.15, bed);
+    const duvet = kit.box(2.14, .22, 2.2, '#f48fb1', 0, .72, .5, bed); kit.box(1.3, .25, .7, '#fffdf6', 0, .78, -1.15, bed);
     ctx.wall(-5.8, -4.6, -3.4, -1.1);
     ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', action: () => GAME.bed() });
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
@@ -109,7 +109,7 @@ export const HOUSE = {
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
     return {
       spawn: { x: -5.2, z: 2.6, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
-      bedPos: { x: -4.6, z: -2.6 }, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: 2.4, z: .6 }, table, peg,
+      bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: 2.4, z: .6 }, table, peg,
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();

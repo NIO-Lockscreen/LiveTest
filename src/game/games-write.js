@@ -25,11 +25,14 @@ export function writeGame({ teacher = '🐶' } = {}) {
       const slots = letters.map(() => { const s = el('div', 'slot'); slotsEl.appendChild(s); return { el: s, ch: '', locked: false }; });
       const kb = el('div', 'keys'); api.body.appendChild(kb);
       api.msg('Skriv ordet, og trykk FERDIG.');
-      return new Promise(resolve => {
+      return new Promise(done0 => {
         let tries = 0, busy = false;
+        const resolve = v => { removeEventListener('keydown', onKey); done0(v); };
         const firstEmpty = () => slots.findIndex(s => !s.ch);
         const mark = () => { const i = firstEmpty(); slots.forEach((s, k) => { s.el.classList.toggle('on', k === i); s.el.classList.toggle('filled', !!s.ch); }); done.disabled = i >= 0; done.style.opacity = i >= 0 ? .45 : 1; };
-        for (const c of keys) { const b = el('button', 'key', c); kb.appendChild(b); b.onclick = () => { if (busy) return; const i = firstEmpty(); if (i < 0) return; sfx.tap(); slots[i].ch = c; slots[i].el.textContent = c; mark(); }; }
+        const typeLetter = c => { if (busy) return; const i = firstEmpty(); if (i < 0) return; sfx.tap(); slots[i].ch = c; slots[i].el.textContent = c; mark(); };
+        const keyBtn = {};
+        for (const c of keys) { const b = el('button', 'key', c); kb.appendChild(b); keyBtn[c] = b; b.onclick = () => typeLetter(c); }
         const back = el('button', 'key wide back', '⌫'); kb.appendChild(back);
         back.onclick = () => { if (busy) return; for (let i = slots.length - 1; i >= 0; i--) if (slots[i].ch && !slots[i].locked) { slots[i].ch = ''; slots[i].el.textContent = ''; slots[i].el.classList.remove('bad'); break; } sfx.tap(); mark(); };
         slots.forEach(s => s.el.onclick = () => { if (busy || s.locked || !s.ch) return; s.ch = ''; s.el.textContent = ''; s.el.classList.remove('bad'); sfx.tap(); mark(); });
@@ -46,6 +49,19 @@ export function writeGame({ teacher = '🐶' } = {}) {
           slots.forEach(s => { if (!s.locked) { s.ch = ''; s.el.textContent = ''; s.el.classList.remove('bad'); } });
           api.msg('Prøv de røde en gang til. 🔊 hjelper.'); mark(); busy = false;
         };
+        // A real keyboard works too (a PC, or an iPad with a keyboard): every letter A–Å, ⌫ to rub out, Enter for FERDIG.
+        // It may type letters that are not on the screen: that only makes it harder, never easier.
+        function onKey(e) {
+          if (api.closed || !kb.isConnected) { removeEventListener('keydown', onKey); return; }
+          if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+          if (e.key === 'Enter') { e.preventDefault(); done.onclick(); return; }
+          if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); back.onclick(); return; }
+          const c = e.key.length === 1 ? e.key.toLocaleUpperCase('nb') : '';
+          if (!/^[A-ZÆØÅ]$/.test(c)) return;
+          e.preventDefault(); typeLetter(c);
+          const b = keyBtn[c]; if (b) { b.style.transform = 'translateY(3px)'; setTimeout(() => { b.style.transform = ''; }, 120); }
+        }
+        addEventListener('keydown', onKey);
         mark();
       });
     },

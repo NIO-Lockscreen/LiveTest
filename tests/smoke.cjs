@@ -44,12 +44,23 @@ server.listen(0, async () => {
     const marked = await page.$$eval('#mgBody .slot.good, #mgBody .slot.bad', x => x.length);
     check(marked === slots, 'after FERDIG every letter is marked right or wrong');
     await shot('04-writing'); await page.click('#mgClose'); await page.waitForTimeout(500);
+    // A real keyboard: type the word for the picture, Enter for FERDIG; every letter must come out right.
+    await S(() => window.sofiaby.GAME.play('skriv') && null); await page.waitForTimeout(900);
+    const wpic = (await page.textContent('#mgBody .bigpic')).trim(), word = (await S(e => window.sofiaby.wordsFor(e), wpic))[0];
+    await page.keyboard.type(word.toLowerCase()); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+    check(await page.$$eval('#mgBody .slot.good', x => x.length) === word.length, `typing ${word} on the keyboard writes it`);
+    await page.click('#mgClose'); await page.waitForTimeout(500);
     // Teeth: the morning brushing counts once; sleeping without the evening brushing breaks the streak and brings the germ.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); s.brushed(); }); await page.waitForTimeout(600);
     check(await S(() => window.sofiaby.SAVE.streak === 1 && window.sofiaby.SAVE.brushedMorning), 'morning brushing: streak 1');
-    await S(() => { window.sofiaby.SAVE.t = .95; window.sofiaby.GAME.bed(); }); await page.waitForTimeout(13000);
+    await S(() => { window.sofiaby.SAVE.t = .95; window.sofiaby.GAME.bed(); });
+    // Bedtime: she lies down, the dream bubble opens, and STÅ OPP starts the next day.
+    await page.waitForFunction(() => [...document.querySelectorAll('#actions button')].some(b => b.textContent.includes('STÅ OPP')), null, { timeout: 20000 });
+    await page.waitForTimeout(1500); await shot('05-dream');
+    check(await S(() => window.sofiaby.dream?.group.visible === true), 'she dreams when she sleeps');
+    await page.click('#actions button'); await page.waitForTimeout(3000);
     check(await S(() => window.sofiaby.SAVE.day === 2 && window.sofiaby.SAVE.streak === 0 && window.sofiaby.SAVE.germ), 'sleeping without brushing: new day, streak 0, germ');
-    await shot('05-streak-lost');
+    await shot('06-streak-lost');
     if (await page.isVisible('#bannerOk')) await page.click('#bannerOk');
     // Drive to KIWI: the first visit unlocks the KIWI paint.
     await S(() => { const s = window.sofiaby; s.goTo(s.HOME); }); await page.waitForTimeout(800);

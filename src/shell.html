@@ -154,6 +154,8 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 #banner .t{font-size:34px;font-weight:900;letter-spacing:2px;margin:6px 0;}
 #banner .s{font-size:22px;font-weight:700;color:var(--ink2);margin-bottom:16px;}
 @keyframes wobble{0%,100%{transform:rotate(-6deg) scale(1);}50%{transform:rotate(6deg) scale(1.08);}}
+#night{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity 2s;background:radial-gradient(ellipse at 45% 45%,rgba(20,16,60,0) 35%,rgba(14,12,44,.62) 100%);}
+#night.on{opacity:1;}
 #fade{position:fixed;inset:0;background:#1a1430;opacity:0;pointer-events:none;z-index:50;transition:opacity .45s;}
 #fade.on{opacity:1;pointer-events:auto;}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:45;}
@@ -231,6 +233,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 </div></div>
 
 <canvas id="confetti"></canvas>
+<div id="night"></div>
 <div id="fade"></div>
 
 <div id="start">
