@@ -32,7 +32,7 @@ export function createUI(engine) {
     });
   }
   function closeTalk() { for (const b of [...live]) b.close(); }
-  function anchor(who) { const p = who.pos || who.position || who; return { x: p.x, y: (who.h ?? 1.6) + .35, z: p.z }; }
+  function anchor(who) { const p = who.pos || who.position || who; return { x: p.x, y: (p.y || 0) + (who.h ?? 1.6) + .35, z: p.z }; }
   function position(entry) {
     const a = anchor(entry.who), s = engine.screen(a.x, a.y, a.z), n = entry.node;
     // Keep the whole bubble on screen and below the clock and counters (its top is at y minus its height).

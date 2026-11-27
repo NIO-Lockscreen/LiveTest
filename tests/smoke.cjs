@@ -57,7 +57,13 @@ server.listen(0, async () => {
     await S(() => window.sofiaby.engine.things.find(t => t.id === 'car').action()); await page.waitForTimeout(600);
     await page.click('#panelBody .card:nth-child(2)'); await page.waitForTimeout(5000); await shot('06-drive');
     await page.waitForFunction(() => window.sofiaby.SAVE.visits.kiwi === 1, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.kiwi, null, { timeout: 8000 }).catch(() => { });
     check(await S(() => window.sofiaby.SAVE.visits.kiwi === 1 && !!window.sofiaby.SAVE.unlocked.kiwi), 'drove to KIWI and got the KIWI paint');
+    // The first-visit card must be on top and tappable, not hidden behind the black fade.
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 5000 }).catch(() => { });
+    check(await S(() => !document.getElementById('fade').classList.contains('on')), 'the screen is not left black after arriving');
+    let tapped = true; await page.click('#bannerOk', { timeout: 3000 }).catch(() => { tapped = false; });
+    check(tapped, 'the KIWI card can be tapped away');
     await shot('07-kiwi');
   } catch (e) { fails.push('test error: ' + e.message); console.log(e); }
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

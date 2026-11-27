@@ -3,13 +3,13 @@
 import { seeded, clamp } from './util.js';
 
 export function createKit(T) {
-  const mats = new Map(), glowMats = [], lampSprites = [];
+  const mats = new Map(), glowMats = [], lampSprites = [], shared = new Set();
   const mat = (color, { rough = .9, metal = 0, flat = false, emissive = null, opacity = 1 } = {}) => {
     const key = [color, rough, metal, flat, emissive, opacity].join('|');
     if (!mats.has(key)) {
       const m = new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, flatShading: flat, transparent: opacity < 1, opacity });
       if (emissive) { m.emissive = new T.Color(emissive); m.emissiveIntensity = 0; glowMats.push(m); }
-      mats.set(key, m);
+      mats.set(key, m); shared.add(m);
     }
     return mats.get(key);
   };
@@ -172,9 +172,11 @@ export function createKit(T) {
     const flag = new T.Group(); flag.position.set(.27, 1.15, .1); g.add(flag); box(.04, .5, .06, '#ffd34d', 0, 0, 0, flag); box(.04, .18, .26, '#ffd34d', 0, .35, .12, flag);
     return { group: g, flag };
   }
+  // Forget the lamps of a place that has been taken away (every drive builds a road with lamps).
+  function forget(group) { const inside = o => { for (; o; o = o.parent) if (o === group) return true; return false; }; for (let i = lampSprites.length - 1; i >= 0; i--) if (inside(lampSprites[i])) lampSprites.splice(i, 1); }
   function setNight(n) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex };
+  return { T, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex };
 }

@@ -39,7 +39,16 @@ export function createEngine({ canvas }) {
   addEventListener('resize', resize); resize();
 
   function clear() {
-    if (levelGroup) { scene.remove(levelGroup); levelGroup.traverse(o => { if (o.isMesh && o.geometry && !Object.values(kit.G).includes(o.geometry) && o.geometry !== kit.prism) o.geometry.dispose(); }); }
+    if (levelGroup) {
+      scene.remove(levelGroup);
+      const keepGeo = new Set([...Object.values(kit.G), kit.prism]), glow = kit.glowTex();
+      levelGroup.traverse(o => {
+        if (o.geometry && !keepGeo.has(o.geometry)) o.geometry.dispose();
+        for (const m of [].concat(o.material || [])) { if (kit.shared.has(m)) continue; for (const k of ['map', 'emissiveMap']) if (m[k] && m[k] !== glow) m[k].dispose(); m.dispose(); }
+      });
+      // A glow sprite or a glowing material from this place no longer needs updating at night.
+      kit.forget?.(levelGroup);
+    }
     for (const n of npcs) scene.remove(n.actor.group);
     colliders = []; boxes = []; interactables = []; npcs = []; camOverride = null;
   }

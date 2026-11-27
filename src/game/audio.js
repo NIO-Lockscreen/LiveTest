@@ -94,6 +94,7 @@ export function say(text, { rate = .95, pitch = 1.05, force = false } = {}) {
     speechSynthesis.speak(u);
   } catch { }
 }
+export function unlockVoice() { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { } }
 export function hush() { try { speechSynthesis.cancel(); } catch { } duckFn(false); }
 // Words in capitals are read as words, not spelled (Sofiatur's spoken()): "KIWI" stays, "SOFIABY" becomes "Sofiaby"; PEG is "pegg".
 function spokenText(t) {

@@ -5,6 +5,7 @@
 import { clamp, pick, rnd, wait } from './util.js';
 
 // Common scenery: ground, the road along the front where the car parks, and trees round the edge.
+const KEEP = {}; // characters who live at a place but are not friends: made once
 function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12 } = {}) {
   const { kit, group } = ctx;
   kit.ground(group, { w: 160, d: 160, color, color2, seed });
@@ -15,7 +16,6 @@ function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees =
   kit.lampPost(group, x0 + 1.2, -2); kit.lampPost(group, x1 - 1.5, 4); kit.lampPost(group, -4, back + 3.5);
   return { car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
 }
-const closed = () => GAME.isNight?.();
 
 export const KIWI = {
   id: 'kiwi', name: 'KIWI', emoji: '🛒', blurb: 'Handle mat etter lista', need: 0,
@@ -32,7 +32,7 @@ export const KIWI = {
     ctx.wall(5, -1, 9, -.2);
     ctx.thing({ id: 'shop', x: 1, z: -.6, r: 2.2, h: 3, sign: 'INNGANG', emoji: '🛒', label: 'HANDLE', cls: 'sun', when: () => true, action: () => GAME.play('kiwi') });
     // Mons, the cat at the till, comes out to say hello.
-    const mons = new Actor(T, 'pusen', { colour: '#8a8a8a' });
+    const mons = KEEP.mons ??= new Actor(T, 'pusen', { colour: '#8a8a8a' });
     ctx.npc('mons', 3.5, 1.5, { actor: mons, wander: 2, talk: () => GAME.chat(mons, 'MONS', pick(['Mjau! Velkommen til KIWI!', 'Har du lista?', 'Jeg liker FISK.']), 1.5) });
     return { ...base };
   },
@@ -196,7 +196,7 @@ export const ROCKET = {
     const dish = new T.Group(); dish.position.set(-8.5, 3.6, -6.5); group.add(dish); kit.mesh(new T.SphereGeometry(1.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), kit.mat('#ffffff', { rough: .4 }), 0, 0, 0, 1, 1, 1, dish).rotation.x = Math.PI * .7;
     let launch = -1; const red = new T.Color('#d94a4a');
     ctx.thing({ id: 'mission', x: -6, z: -2.6, r: 2.4, h: 2.4, sign: 'OPPDRAG', emoji: '🚀', label: 'FLY', cls: 'pink', action: () => GAME.play('rakett', { onLaunch: () => { launch = 0; } }) });
-    const laika = new Actor(T, 'fido', { colour: '#f4f1ea' });
+    const laika = KEEP.laika ??= new Actor(T, 'fido', { colour: '#f4f1ea' });
     ctx.npc('laika', -2, 1, { actor: laika, wander: 3, talk: () => GAME.chat(laika, 'ROMHUNDEN LAIKA', pick(['Voff! Klar for avgang?', 'Jeg har vært i rommet!', '3 … 2 … 1 … VOFF!']), .95) });
     return {
       ...base,

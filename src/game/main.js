@@ -22,7 +22,7 @@ const BEDTIME = 12 / 14;           // 19:00: she may go to bed
 const EVENING_CALL = 12.5 / 14;    // 19:30: "time to go home"
 const isNight = () => SAVE.t >= 1;
 const isEvening = () => SAVE.t >= BEDTIME;
-let paused = true, place = HOME, inside = false, busy = false, sleeping = false;
+let paused = true, place = HOME, inside = false, busy = false, sleeping = false, brushingNow = false;
 let saidMorning = false, saidEvening = false, saidNight = false;
 
 // ---------- applying the unlocks to the car ----------
@@ -196,13 +196,14 @@ function enterPlace(def, spawn) {
   hud(); updateGerm(true);
   return info;
 }
-async function goTo(def) {
+// Arrive at a place; true the first time. The first-visit surprise (firstVisit) must come after any fade, or its card is hidden behind it.
+function arrive(def) {
   place = def;
   SAVE.visits[def.id] = (SAVE.visits[def.id] || 0) + 1; persist();
-  const first = SAVE.visits[def.id] === 1;
   enterPlace(def);
-  if (first) await firstVisit(def.id);
+  return SAVE.visits[def.id] === 1;
 }
+async function goTo(def) { if (arrive(def)) await firstVisit(def.id); }
 async function firstVisit(id) {
   await wait(600);
   if (id === 'kiwi') { await unlock('kiwi'); }
@@ -223,9 +224,11 @@ async function enterCar() {
       let drive = null;
       await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); });
       await drive;
-      await ui.fade(async () => { await goTo(dest); });
+      let first = false;
+      await ui.fade(async () => { first = arrive(dest); });
       SAVE.t = Math.min(1.15, SAVE.t + .012);
       engine.setInput(true); busy = false; engine.refreshNear();
+      if (first) await firstVisit(dest.id);
       if (dest.id === 'hjem' && isEvening()) setTimeout(() => ui.hint('Gå inn, puss tennene og legg deg! 🪥🛏️', 6000), 800);
     },
     onCancel: () => { busy = false; engine.refreshNear(); },
@@ -234,6 +237,16 @@ async function enterCar() {
 function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
 GAME.goInside = () => ui.fade(() => { sfx.door(); enterPlace(HOUSE); });
 GAME.goOutside = () => ui.fade(() => { sfx.door(); place = HOME; enterPlace(HOME, { x: 0, z: -1.6, heading: Math.PI }); });
+
+// Walk somewhere as part of an action (to the sink, the bed, the table). If she gets stuck on the way, she is put there after a few
+// seconds, so the action never waits for ever with the input off.
+function walkThere(x, z, stop = .3) {
+  return new Promise(res => {
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    engine.walkTo(x, z, fin, stop);
+    setTimeout(() => { if (!done) { engine.stop(); engine.sofia.pos.set(x, engine.sofia.pos.y, z); fin(); } }, 6000);
+  });
+}
 
 // ---------- the garage: everything from the car game ----------
 GAME.garage = () => {
@@ -289,7 +302,7 @@ GAME.meal = async () => {
   if (!how) return;
   busy = true; engine.setInput(false); ui.setActions([]);
   const info = engine.info, s = engine.sofia;
-  await new Promise(r => engine.walkTo(info.tablePos.x - 1.6, info.tablePos.z + .3, r, .3));
+  await walkThere(info.tablePos.x - 1.6, info.tablePos.z + .3);
   s.face(info.tablePos.x, info.tablePos.z);
   if (dish) dish.group.parent?.remove(dish.group);
   dish = createDish(T, choice.id); dish.group.scale.setScalar(2.2); dish.group.position.set(info.tablePos.x - .55, .95, info.tablePos.z + .1); info.table.parent.add(dish.group);
@@ -315,15 +328,15 @@ GAME.brush = async () => {
   if (busy) return;
   busy = true; engine.setInput(false); ui.setActions([]);
   const info = engine.info;
-  await new Promise(r => engine.walkTo(info.sinkPos.x, info.sinkPos.z + .6, r, .3));
+  await walkThere(info.sinkPos.x, info.sinkPos.z + .6);
   engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
   if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n),
     onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 900) });
-  $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden');
+  $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden'); brushingNow = true;
   toothGame.start();
   $('teethBack').onclick = () => stopBrushing();
 };
-function stopBrushing() { toothGame?.stop(); $('teethWrap').classList.add('hidden'); $('hud').classList.remove('hidden'); hush(); engine.setInput(true); busy = false; engine.refreshNear(); }
+function stopBrushing() { brushingNow = false; toothGame?.stop(); $('teethWrap').classList.add('hidden'); $('hud').classList.remove('hidden'); hush(); engine.setInput(true); busy = false; engine.refreshNear(); }
 async function brushed() {
   stopBrushing();
   SAVE.totalBrush++;
@@ -361,9 +374,10 @@ GAME.bed = async () => {
   const info = engine.info, s = engine.sofia;
   if (!isEvening()) {
     busy = true; engine.setInput(false); ui.setActions([]);
-    await new Promise(r => engine.walkTo(info.bedPos.x, info.bedPos.z + 2.4, r, .3));
+    await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
     s.pos.set(info.bedPos.x, 0, info.bedPos.z + .6); s.heading = 0;
-    for (let i = 0; i < 6; i++) { s.act('hop', .5); sfx.boing(); s.inner.position.y = .7; await wait(500); }
+    s.pos.y = .78;
+    for (let i = 0; i < 6; i++) { s.act('hop', .5); sfx.boing(); await wait(500); }
     s.pos.set(info.bedPos.x, 0, info.bedPos.z + 2.4);
     ui.talk(s, { text: 'Det var gøy! Men jeg er ikke trøtt ennå.', ms: 2600 });
     engine.setInput(true); busy = false; engine.refreshNear(); return;
@@ -373,7 +387,7 @@ GAME.bed = async () => {
 async function sleep() {
   busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]);
   const info = engine.info, s = engine.sofia;
-  await new Promise(r => engine.walkTo(info.bedPos.x, info.bedPos.z + 2.4, r, .3));
+  await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
   const forgot = !SAVE.brushedEvening;
   s.pos.set(info.bedPos.x, .55, info.bedPos.z - .1); s.heading = Math.PI; s.act('sleep', 5);
   music.effect?.('lullaby'); say('God natt, Sofia. Sov godt!');
@@ -417,12 +431,13 @@ function hud() {
   const key = SAVE.party.join(',') + SAVE.party.map(id => SAVE.friends[id].hearts).join('');
   if (key !== lastHud) {
     lastHud = key; const p = $('party'); p.innerHTML = '';
-    for (const id of SAVE.party) { const f = el('button', 'face', FRIENDS[id].emoji + `<small>${'❤️'.repeat(0)}${SAVE.friends[id].hearts}</small>`); f.onclick = () => partyMenu(friendActor(id)); p.appendChild(f); }
+    for (const id of SAVE.party) { const f = el('button', 'face', FRIENDS[id].emoji + `<small>${SAVE.friends[id].hearts}</small>`); f.onclick = () => partyMenu(friendActor(id)); p.appendChild(f); }
   }
 }
 
 // ---------- the bag menu and the grown-ups' settings ----------
 $('menuBtn').onclick = () => {
+  if (busy || mg.active || sleeping) return;
   sfx.tap(); let tab = 'venner';
   ui.panel('SEKKEN', body => {
     const render = () => {
@@ -465,7 +480,7 @@ $('grownClose').onclick = closeGrown;
 // ---------- each frame ----------
 let hudT = 0;
 engine.on('frame', (dt, time) => {
-  if (!paused && !sleeping && !document.hidden) {
+  if (!paused && !sleeping && !brushingNow && !document.hidden) {
     const was = SAVE.t;
     SAVE.t = Math.min(1.15, SAVE.t + dt / (SAVE.settings.dayMinutes * 60));
     if (Math.floor(was * 400) !== Math.floor(SAVE.t * 400)) persist();
@@ -494,7 +509,7 @@ function dayEvents(was) {
   const t = SAVE.t;
   if (was < .1 && t >= .1 && !SAVE.brushedMorning && !saidMorning) { saidMorning = true; ui.hint('🪥 Husk å pusse tennene før klokka 10!', 5000); }
   if (was < MORNING_DEADLINE && t >= MORNING_DEADLINE && !SAVE.brushedMorning) loseStreak('Du glemte å pusse tennene i morges!');
-  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: place.id === 'hjem' ? 'Gå inn, puss tennene og legg deg.' : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
+  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: inside ? 'Puss tennene og legg deg.' : place.id === 'hjem' ? 'Gå inn, puss tennene og legg deg.' : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
   if (was < 1 && t >= 1 && !saidNight) { saidNight = true; ui.toast('🌙 Nå er det natt. Alle sover. Kjør hjem og legg deg!', 5000); say('Nå er det natt. Alle sover. Kjør hjem og legg deg!'); for (const n of engine.npcs) n.actor.act('sleep', 4); }
 }
 
@@ -515,7 +530,7 @@ function begin() {
 }
 $('loading').textContent = '';
 $('startBtn').onclick = async () => {
-  unlockAudio(); if (SAVE.settings.music) music.play(); music.preloadHorns?.();
+  unlockAudio(); unlockVoice(); if (SAVE.settings.music) music.play(); music.preloadHorns?.();
   $('start').classList.add('hidden'); $('hud').classList.remove('hidden');
   paused = false; begin(); hud();
   if (SAVE.day === 1 && SAVE.t < .02 && !SAVE.visits.hjem) {
