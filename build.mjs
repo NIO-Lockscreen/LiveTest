@@ -21,8 +21,8 @@ const MODULES = [
   'models/teeth.js', 'models/music.js', 'models/food.js', 'models/peg.js', 'models/dream.js',
   // The game.
   'game/util.js', 'game/save.js', 'game/words.js', 'game/audio.js', 'game/look.js', 'game/props.js', 'game/actors.js',
-  'game/engine.js', 'game/ui.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/home.js', 'game/places.js',
-  'game/drive.js', 'game/main.js',
+  'game/engine.js', 'game/ui.js', 'game/interact.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/home.js', 'game/meal.js',
+  'game/interiors.js', 'game/places.js', 'game/drive.js', 'game/main.js',
 ];
 
 function wrapThree(code) {

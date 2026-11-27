@@ -10,36 +10,62 @@ Spillet er satt sammen av klosser fra de andre Sofia-spillene:
 |---|---|
 | Bilen (NIO ET5), alle «Kjør som»-figurene (katt, hund, and, gris, rakett, enhjørning, brannbil, ballong, T-rex, edderkopp), taxi, KIWI-lakk, bilfargene, regnbuespor, såpebobler, tut, svevebil | Sofiatur (`car-model.js`, `rides.js`, `spider.js`, `rainbow-trail.js`, `bubbles.js`) |
 | Sofia, Ludvig, den lille gule kyllingen, anda, kjempeanda i Lianvannet, nisseluen i desember | Sofiatur (`girl.js`, `boy.js`, `duck-runner.js`, `duck.js`, `santa-hat.js`) |
-| Drømmeboblen ved leggetid, tannpussleken (med de nye tennene som vokser hver ekte dag), PEG-sekken, maten på bordet, bakgrunnsmusikken og tutelydene | Sofiatur / SofiaSpace (`dream.js`, `teeth.js`, `peg.js`, `food.js`, `music.js`, `src/sounds/`) |
+| Drømmeboblen ved leggetid, tannpussleken (med de nye tennene som vokser hver ekte dag), PEG-sekken og slangen, maten på bordet, bakgrunnsmusikken og tutelydene | Sofiatur / SofiaSpace (`dream.js`, `teeth.js`, `peg.js`, `food.js`, `music.js`, `src/sounds/`) |
 | Ordlistene med emoji, bokstaver som ofte forveksles, ord som ligner (HUS/MUS) | Ordreisen (Sofialite) |
 | Planetene og «Fly til …» | SofiaSpace (planetspillet) |
 | Stedene: hjemme i Herlofsons veg, KIWI, Skjermvegen barnehage, Ludvig i Bøckmans veg 102, Lianvannet, Dalgård ishall | Sofiatur |
 
-Modellene er kopiert uendret fra Sofiatur (`src/models/`); bare `import`/`export` pakkes om når spillet bygges.
+Modellene er kopiert fra Sofiatur (`src/models/`); bare `import`/`export` pakkes om når spillet bygges. Én endring: tannpussleken (`teeth.js`)
+kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene er de gamle, så bilspillet og romspillet pusser som før.
 
 ## Slik spiller man
 
-- **Trykk på bakken** for å gå (eller hold og dra). **Trykk på en ting eller en venn** for å gå dit og bruke den. Når Sofia står nær noe, kommer en stor knapp med et ord (GÅ INN, KJØR, PUSS TENNER …). Ordene står også over tingene: lesing i forbifarten.
+- **Trykk på bakken** for å gå (eller hold og dra). **Trykk på en ting eller en venn** for å gå dit og bruke den. Når Sofia står nær noe, kommer en stor knapp med et ord (GÅ INN, KJØR, PUSS TENNER …), og en myk gul flekk under tingen. Ordene står også over tingene: lesing i forbifarten.
+- **Trykk er romslige**: et trykk treffer selve tingen (treet, benken, huset), ikke et punkt på skjermen, og bommer hun litt, teller den nærmeste tingen. Et trykk leses først når fingeren løftes, så et drag som starter på et tre blir en gåtur, ikke en risting. En ring på bakken viser hvor hun går.
+- **Alt har en animasjon**: dørene svinger opp (eller glir til side på KIWI og ishallen), garasjeporten ruller opp, bilen hopper når hun setter seg inn, ting spretter når de brukes, og Sofia rekker ut hånden.
+- **Nesten alt kan trykkes på**, også det som ikke har en knapp: trær (bladene drysser, epletreet slipper et eple), busker (en sommerfugl flyr ut), blomster (hun lukter), benker, sofaer og stoler (hun setter seg; trykk på bakken for å reise seg), steiner, lykter, baller (de triller), vannet (det spruter), dyrene (BÆÆ, MØØ, KAKAKA), lekene, xylofonen og gitaren (toner), og mye mer. Ordet for tingen spretter opp over den (TRE, BENK, SAU …). Ingen stjerner for dette: stjernene er for lesing og skriving.
+- **Alle steder har et inne**: GÅ INN ved døra. Se tabellen under.
 - **Bilen**: sett deg i den, så kommer listen over steder. Så en kort kjøretur der vennene løper etter bilen, og et veiskilt som sier hvor dere skal.
 - **Vennene** (KYLLINGEN, LUDVIG, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
-- **Ludvig kan bli med hjem og spise**: etter «Ludvig sier» spør han om han kan bli med. Hjemme ved bordet velger Sofia mat fra menyen (ord, uten bilder) og spiser med skje eller med PEG-sekken, begge like vanlig som i de andre spillene.
+- **Ludvig kan bli med hjem og spise**: etter «Ludvig sier» spør han om han kan bli med. Se «Mat og PEG» under.
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet. Finner hun den, blir den med henne overalt.
 - **Grisen** bor på Bondegården og vil gjerne være med på tur.
 
 ## Stedene
 
-| Sted | Åpner | Lek | Låser opp |
-|---|---|---|---|
-| 🏠 Hjem | alltid | Postkassen: dagens brev (lese og svare) | Garasjen: alt fra bilturen |
-| 🛒 KIWI | alltid | Handlelista: lese ord, finne varene | KIWI-lakk (første besøk) |
-| 🏫 Barnehagen | alltid | Skriv ordet (tastatur) · huske, sklie | Tut → katt → regnbuespor → hund → brannbil, én for hver runde med stjerner |
-| 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · trampoline | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
-| 🦆 Lianvannet | alltid | Ordfiske | Kyllingen · anda · andebilen (etter to runder) |
-| 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Grisen blir med · grisebilen (3 ❤️) |
-| ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge | Enhjørningen |
-| 🚀 Rakettbasen | 25 ⭐ | Fly til …: les navnet, velg planeten | Raketten |
+| Sted | Åpner | Lek | Inne | Låser opp |
+|---|---|---|---|---|
+| 🏠 Hjem | alltid | Postkassen: dagens brev (lese og svare) | Seng, tannbørste, bordet (SPISE) og PEG-sekken, bamse, speil, plante | Garasjen: alt fra bilturen |
+| 🛒 KIWI | alltid | Handlelista: lese ord, finne varene (inne, ved hylla) | Brød, meierikjøleskap med glassdør, frukt og grønt, kassa med Mons, handlevogner | KIWI-lakk (første besøk) |
+| 🏫 Barnehagen | alltid | Skriv ordet (tastatur, ute eller på tavla inne) · huske, sklie, sandkasse | Tavla, klosser som velter, xylofon, bøker, jakker, bamse, maling | Tut → katt → regnbuespor → hund → brannbil, én for hver runde med stjerner |
+| 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · trampoline | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
+| 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · andebilen (etter to runder) |
+| 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Låven: ku, hest, høner og egg, høy, stige | Grisen blir med · grisebilen (3 ❤️) |
+| ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
+| 🚀 Rakettbasen | 25 ⭐ | Fly til …: les navnet, velg planeten | Kontrollrommet: den røde knappen (3, 2, 1 …), skjermer, globus, romdrakt, teleskop, FLY | Raketten |
+
+Om natta er alt stengt unntatt hjemme, også dørene.
+
+**KIWI** er tegnet etter KIWI Dalgård ved ishallen: en lang, lav butikk kledd med solceller på veggene og taket, et KIWI-grønt bånd med logoen
+(KIWI i grønt og «mini pris» i hvitt på en mørk plate, samme logo som på KIWI-bilen i Sofiatur), glassfront med skyvedører som glir opp,
+plakater (FRUKT, BRØD, MELK), grønt tak over inngangen, vognskur og logostolpen ved veien.
+
+**Kjøreturen ender på stedet**: veien går rett inn til stedets egne bygninger (tegnet av den samme koden som stedet), og bilen stopper akkurat
+der den står parkert når hun kommer fram. Kameraet svinger rundt og viser stedet, og navnet spretter opp stort.
 
 Alt som har en pris, kan også kjøpes for stjerner i garasjen, så stjernene alltid er verdt noe.
+
+## Mat og PEG
+
+Som i de andre spillene sitter Sofia ved bordet når hun spiser. Hjemme er det et rundt bord med fire stoler. Hennes stol står bakerst, så ansiktet
+hennes vises, og vennene som er med, tar de andre stolene (Ludvig spiser det samme, kjæledyrene får en skål). Kameraet glir inn over bordet.
+
+- **SPISE** (bordet): hun setter seg, leser menyen (bare ord: PIZZA, BURGER, SUSHI, EGG) og får maten servert. Hvert trykk er én bit: hånden tar et
+  stykke (eller skjea med egg), fører det til munnen, og hun tygger. Fem biter, så «Takk for maten!».
+- **PEG** (sekken ved stolen hennes) er et eget måltid, ikke en måte å spise maten fra bordet på: hun setter seg, slangen går fra sekken rundt
+  til knappen på magen, lampa på pumpa blinker gult til hun trykker START, så er den grønn og maten renner i slangen, og den piper når den er ferdig.
+
+Begge gir vennene ved bordet et hjerte (én gang om dagen).
 
 ## Lesing og skriving uten gjetting
 
@@ -56,7 +82,7 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 ## Døgnet og tannpuss-streaken
 
 - Dagen går fra 07:00 til 21:00 på 10 minutter (kan endres for voksne). Kl. 19:30 kommer «Det er kveld». Kl. 21:00 er det natt: alle sover, stedene er stengt, og bare HJEM er åpent i bilen.
-- **Tannpuss morgen og kveld** (Sofiaturs tannpusslek). Morgenpussen må gjøres før klokka 10, kveldspussen teller fra 18:00 og må gjøres før hun legger seg. Hver puss som teller, øker streaken (🪥 øverst, og stjerner på tannpusskartet på veggen hjemme). Knappen blinker når det er tid for tannpuss.
+- **Tannpuss morgen og kveld** (Sofiaturs tannpusslek, men raskere: hver tann blir ren omtrent fire ganger så fort, børsten når tennene ved siden av også, og smilet til slutt er kort. Alle tennene må fortsatt pusses, også de bakerste). Morgenpussen må gjøres før klokka 10, kveldspussen teller fra 18:00 og må gjøres før hun legger seg. Hver puss som teller, øker streaken (🪥 øverst, og stjerner på tannpusskartet på veggen hjemme). Knappen blinker når det er tid for tannpuss.
 - **Premier**: 10 på rad gir T-rexen (store, rene tenner), 20 gir ballongen, 30 svevebilen, deretter 10 ⭐ for hver tiende. Fra 10 på rad har hun krone 👑 på streaken.
 - **Glemmer hun det**, er tapet tydelig: streaken går til 0 med en trist melodi og et eget kort, kronen forsvinner, og en liten grønn bakterie 🦠 følger etter henne overalt til hun pusser tennene igjen.
 - Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Ludvig går hjem for å sove; kjæledyrene sover over.
@@ -76,9 +102,9 @@ Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) set
 - `src/shell.html`: siden og stilene.
 - `src/vendor/three.min.js`: Three.js 0.170 (MIT, `THREE-LICENSE.txt`).
 - `src/models/`: modellene fra Sofiatur.
-- `src/game/`: spillet. `engine.js` (verden, kamera, gange), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt), `actors.js` (figurene og følget), `ui.js` (bobler, knapper, kort), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js` og `places.js` (stedene), `drive.js` (bilen og kjøreturen), `main.js` (døgnet, streaken, venner, garasjen).
+- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (bilen og kjøreturen), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene, at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, et måltid ved bordet og et PEG-måltid, at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.

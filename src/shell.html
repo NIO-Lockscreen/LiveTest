@@ -68,6 +68,9 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .bubble .choices button.no{background:#e7dccb;color:var(--ink);box-shadow:0 4px 0 #c9b9a1;}
 .emote{position:absolute;transform:translate(-50%,-100%);font-size:40px;pointer-events:none;animation:emote 1.6s ease-out forwards;}
 @keyframes emote{0%{transform:translate(-50%,-60%) scale(.3);opacity:0;}20%{transform:translate(-50%,-100%) scale(1.15);opacity:1;}80%{opacity:1;}100%{transform:translate(-50%,-160%) scale(1);opacity:0;}}
+.wordpop{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:#fff;border-radius:16px;padding:6px 16px;font-size:30px;font-weight:900;letter-spacing:3px;
+  box-shadow:0 6px 0 #e6d6b8,0 8px 18px rgba(70,45,20,.2);white-space:nowrap;animation:wordpop 1.9s ease-out forwards;}
+@keyframes wordpop{0%{transform:translate(-50%,-70%) scale(.4);opacity:0;}15%{transform:translate(-50%,-100%) scale(1.12);opacity:1;}25%{transform:translate(-50%,-100%) scale(1);}80%{opacity:1;}100%{transform:translate(-50%,-135%) scale(1);opacity:0;}}
 .signlabel{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:rgba(255,248,232,.95);border-radius:14px;padding:4px 12px;font-size:20px;font-weight:900;letter-spacing:2px;box-shadow:0 4px 10px rgba(70,45,20,.2);white-space:nowrap;}
 
 /* ---------- panels / overlays ---------- */
@@ -154,6 +157,10 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 #banner .t{font-size:34px;font-weight:900;letter-spacing:2px;margin:6px 0;}
 #banner .s{font-size:22px;font-weight:700;color:var(--ink2);margin-bottom:16px;}
 @keyframes wobble{0%,100%{transform:rotate(-6deg) scale(1);}50%{transform:rotate(6deg) scale(1.08);}}
+#arrive{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.4);z-index:26;pointer-events:none;opacity:0;font-size:min(11vw,72px);font-weight:900;letter-spacing:6px;color:#fff;
+  text-shadow:0 5px 0 rgba(70,45,20,.35),0 10px 30px rgba(0,0,0,.25);white-space:nowrap;}
+#arrive.on{animation:arrive 3s cubic-bezier(.2,1.4,.4,1) forwards;}
+@keyframes arrive{0%{opacity:0;transform:translate(-50%,-50%) scale(.4);}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08);}25%{transform:translate(-50%,-50%) scale(1);}80%{opacity:1;}100%{opacity:0;transform:translate(-50%,-60%) scale(1);}}
 #night{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity 2s;background:radial-gradient(ellipse at 45% 45%,rgba(20,16,60,0) 35%,rgba(14,12,44,.62) 100%);}
 #night.on{opacity:1;}
 #fade{position:fixed;inset:0;background:#1a1430;opacity:0;pointer-events:none;z-index:50;transition:opacity .45s;}
@@ -232,6 +239,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
   <div id="grownBody"></div>
 </div></div>
 
+<div id="arrive"></div>
 <canvas id="confetti"></canvas>
 <div id="night"></div>
 <div id="fade"></div>

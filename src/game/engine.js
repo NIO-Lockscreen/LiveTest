@@ -4,7 +4,13 @@
 // A place is { id, name, interior, build(ctx) } (places.js, home.js). build() adds its scenery to ctx.group and returns
 // { spawn:{x,z,heading}, bounds:{x0,x1,z0,z1}, car:{x,z,heading}?, camera:{dist,height}?, update(dt,time)? }.
 // Through ctx it adds colliders (circles and boxes Sofia cannot walk through), things to use (interactables: a word and a button
-// that shows when she is near), and the friends and animals who live there (npcs).
+// that shows when she is near), props (everything else she can tap: trees, flowers, benches, toys … no button, just a tap), and the
+// friends and animals who live there (npcs).
+//
+// Tapping is forgiving for small fingers: a tap hits the real 3D shape of a thing, a prop or a friend (a ray through the scene), and only
+// when it misses them all does the nearest thing on screen count, and only then is it a walk. A tap is read when the finger lifts, so a
+// drag that starts on a tree is a walk, not a shake. Every use has an animation: the thing bounces, swings or opens (poke), and Sofia
+// reaches out to it.
 import { clamp, lerp, turnToward } from './util.js';
 
 export function createEngine({ canvas }) {
@@ -23,12 +29,12 @@ export function createEngine({ canvas }) {
   function actor(id) { if (!actors[id]) { actors[id] = new Actor(T, id); } return actors[id]; }
 
   let level = null, levelInfo = null, levelGroup = null;
-  let colliders = [], boxes = [], interactables = [], npcs = [], bounds = { x0: -30, x1: 30, z0: -30, z1: 30 };
+  let colliders = [], boxes = [], interactables = [], props = [], npcs = [], bounds = { x0: -30, x1: 30, z0: -30, z1: 30 };
   let target = null, onArrive = null, holding = false, stuckT = 0, walkSpeed = 3.2;
   let frameShift = { k: 1, z: 0 };
   let leader = null, leaderOpts = {}, leaderStill = () => true;
   let input = true, camDist = 11, camHeight = 8.2, camTarget = new T.Vector3(), camOverride = null;
-  const listeners = { tapActor: () => { }, near: () => { }, frame: () => { } };
+  const listeners = { tapActor: () => { }, near: () => { }, frame: () => { }, prop: () => { } };
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -50,7 +56,7 @@ export function createEngine({ canvas }) {
       kit.forget?.(levelGroup);
     }
     for (const n of npcs) scene.remove(n.actor.group);
-    colliders = []; boxes = []; interactables = []; npcs = []; camOverride = null;
+    colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#';
   }
   function load(def, opts = {}) {
     clear();
@@ -59,14 +65,16 @@ export function createEngine({ canvas }) {
       T, kit, group: levelGroup, scene, sofia, engine: api,
       collide: (x, z, r) => colliders.push({ x, z, r }),
       wall: (x0, z0, x1, z1) => boxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
-      thing: it => { interactables.push({ r: 1.8, h: 1.2, ...it }); return it; },
+      thing: it => addThing(it),
+      // A prop: something to tap that has no button (a tree, a bench, a toy). kind says what happens (interact.js); word is shown over it.
+      prop: (obj, kind, o = {}) => addProp(obj, kind, o),
       npc: (id, x, z, o = {}) => { const a = o.actor || actor(id); a.pos.set(x, 0, z); a.heading = o.heading ?? 0; a.speed = 0; scene.add(a.group); const n = { id, actor: a, home: { x, z }, wander: o.wander ?? 2.5, talk: o.talk, next: 2 + Math.random() * 3, goal: null, still: !!o.still, name: o.name, follow: o.follow }; npcs.push(n); return n; },
     };
     level = def; levelInfo = def.build(ctx) || {};
     bounds = levelInfo.bounds || bounds;
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
     look.setInterior(!!def.interior);
-    const sp = opts.spawn || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
+    const sp = opts.spawn || (opts.at && levelInfo[opts.at]) || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
     sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null;
     party.reset(sofia.pos, sofia.heading);
     camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); placeCamera(1);
@@ -100,35 +108,136 @@ export function createEngine({ canvas }) {
   function groundAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; }
   const tmp = new T.Vector3();
   function screen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x + 1) / 2 * innerWidth, y: (1 - tmp.y) / 2 * innerHeight, behind: tmp.z > 1 }; }
+  // Things, props and actors that can be tapped. Each root object carries userData.pick, so a ray hit on any of its meshes finds it.
+  function tag(obj, entry) { if (obj) obj.userData.pick = entry; }
+  function addThing(it) { const t = { r: 1.8, h: 1.2, ...it }; interactables.push(t); tag(t.obj, { thing: t }); nearKey = '#'; return t; }
+  const wp = new T.Vector3();
+  function addProp(obj, kind, o = {}) {
+    if (!obj) return null;
+    obj.getWorldPosition(wp);
+    const p = { kind, obj, x: o.x ?? wp.x, z: o.z ?? wp.z, r: o.r ?? 1.4, h: o.h ?? 1, word: o.word || '', ...o };
+    props.push(p); tag(obj, { prop: p }); return p;
+  }
+  const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   function pickAt(cx, cy) {
-    let best = null, bestD = Math.min(innerWidth, innerHeight) * .075;
+    // 1. The real shapes: the nearest thing, prop or friend under the finger.
+    ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const roots = [];
+    for (const n of npcs) if (n.talk) { tag(n.actor.group, { npc: n }); roots.push(n.actor.group); }
+    for (const m of party.members) { tag(m.group, { member: m }); roots.push(m.group); }
+    for (const it of interactables) if (it.obj && !(it.when && !it.when())) roots.push(it.obj);
+    for (const p of props) roots.push(p.obj);
+    for (const h of ray.intersectObjects(roots, true)) {
+      if (h.object.isSprite || !shown(h.object)) continue;
+      let o = h.object; while (o && !o.userData.pick) o = o.parent;
+      if (o) return { ...o.userData.pick, point: h.point };
+    }
+    // 2. Missed: the nearest thing or friend on screen, within a finger's width or so.
+    let best = null, bestD = Math.min(innerWidth, innerHeight) * .085;
     for (const n of npcs) { if (!n.talk) continue; const s = screen(n.actor.pos.x, n.actor.h * .55, n.actor.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { npc: n }; } }
     for (const m of party.members) { const s = screen(m.pos.x, m.h * .55, m.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { member: m }; } }
     for (const it of interactables) { if (it.when && !it.when()) continue; const s = screen(it.x, it.h * .6, it.z), d = Math.hypot(s.x - cx, s.y - cy) * .9; if (d < bestD * 1.25) { bestD = d; best = { thing: it }; } }
-    return best;
+    if (best) return best;
+    // 3. Close to a prop on screen (a finger just beside the bench): that counts too, but only quite close, so walking past is still a walk.
+    let bp = null, bpD = Math.min(innerWidth, innerHeight) * .04;
+    for (const p of props) { if (p.spread) continue; const s = screen(p.x, Math.min(p.h, 2) * .4, p.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bpD) { bpD = d; bp = { prop: p }; } }
+    return bp;
   }
-  let downAt = null;
+  // Go to something and use it (or use it at once when she is already there).
+  function approach(x, z, r, then) {
+    const d = Math.hypot(sofia.pos.x - x, sofia.pos.z - z);
+    if (d <= r) { then(); return; }
+    const k = Math.max(0, (d - r * .6) / d); walkTo(sofia.pos.x + (x - sofia.pos.x) * k, sofia.pos.z + (z - sofia.pos.z) * k, then, .3);
+  }
+  function activate(p) {
+    if (p.thing) { const it = p.thing; mark(it.x, it.z, 'thing'); approach(it.x, it.z, it.r, () => use(it)); }
+    else if (p.prop) { const q = p.prop.spread && p.point ? { ...p.prop, x: p.point.x, z: p.point.z } : p.prop; mark(q.x, q.z, 'thing'); approach(q.x, q.z, q.r, () => { if (q.face !== false) sofia.face(q.x, q.z); listeners.prop(q); }); }
+    else if (p.npc) { const a = p.npc.actor, d = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z); const go = () => { sofia.face(a.pos.x, a.pos.z); a.face(sofia.pos.x, sofia.pos.z); listeners.tapActor(p.npc); }; if (d < 2.4) go(); else { const k = (d - 1.6) / d; walkTo(sofia.pos.x + (a.pos.x - sofia.pos.x) * k, sofia.pos.z + (a.pos.z - sofia.pos.z) * k, go, .3); } }
+    else if (p.member) listeners.tapActor({ member: p.member, actor: p.member, id: p.member.id });
+  }
+  // Using a thing: she turns to it and reaches out, it bounces (or its door opens), then its action runs.
+  function use(it) {
+    if (it.when && !it.when()) return;
+    if (Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
+    if (it.gesture !== false && !sofia.busy) sofia.act(it.gesture || 'reach', .5);
+    if (it.obj && it.anim !== false) poke(it.obj, it.anim || 'squash');
+    if (it.door) poke(it.door, 'open');
+    if (it.slide) poke(it.slide, 'slideOpen');
+    for (const [o, k, opt] of it.pokes || []) poke(o, k, opt);
+    it.action?.();
+  }
+  let downAt = null, pending = null;
   canvas.addEventListener('pointerdown', e => {
     if (!input) return; e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
     downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
-    const p = pickAt(e.clientX, e.clientY);
-    if (p) {
-      holding = false;
-      if (p.thing) { const it = p.thing, d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r) { it.action?.(); return; } const k = (d - it.r * .6) / d; walkTo(sofia.pos.x + (it.x - sofia.pos.x) * k, sofia.pos.z + (it.z - sofia.pos.z) * k, () => it.action?.(), .3); }
-      else if (p.npc) { const a = p.npc.actor, d = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z); const go = () => { sofia.face(a.pos.x, a.pos.z); a.face(sofia.pos.x, sofia.pos.z); listeners.tapActor(p.npc); }; if (d < 2.4) go(); else { const k = (d - 1.6) / d; walkTo(sofia.pos.x + (a.pos.x - sofia.pos.x) * k, sofia.pos.z + (a.pos.z - sofia.pos.z) * k, go, .3); } }
-      else if (p.member) listeners.tapActor({ member: p.member, actor: p.member, id: p.member.id });
-      return;
-    }
-    const g = groundAt(e.clientX, e.clientY); if (g) { holding = true; walkTo(g.x, g.z); }
+    pending = pickAt(e.clientX, e.clientY);
+    if (pending) { holding = false; return; } // decided when the finger lifts
+    const g = groundAt(e.clientX, e.clientY); if (g) { holding = true; walkTo(g.x, g.z); mark(g.x, g.z, 'walk'); }
   });
-  canvas.addEventListener('pointermove', e => { if (!input || !holding) return; const g = groundAt(e.clientX, e.clientY); if (g) walkTo(g.x, g.z); });
-  const up = () => { holding = false; };
+  canvas.addEventListener('pointermove', e => {
+    if (!input) return;
+    if (pending && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 18) { pending = null; holding = true; } // a drag: walk
+    if (!holding) return; const g = groundAt(e.clientX, e.clientY); if (g) walkTo(g.x, g.z);
+  });
+  const up = e => {
+    holding = false;
+    if (pending && input && e.type === 'pointerup') activate(pending);
+    pending = null;
+  };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   // Keyboard too (arrows / WASD), for a PC.
   const keys = new Set();
   addEventListener('keydown', e => { if (/^Arrow|^[wasd]$/i.test(e.key)) { keys.add(e.key.toLowerCase()); } });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+  // ---- Animations for using things (poke) ----
+  // squash: a springy bounce; wobble: a sway; shake: a tree's rustle; hop: a jump; spin: round once; open: a door on its hinge
+  // (rotation.y, out and back); slideOpen: sliding glass doors (children apart and back); roll: a garage door (up and back down).
+  const pokes = new Map(), DUR = { squash: .7, wobble: 1, shake: .9, hop: .8, spin: .9, open: 1.9, slideOpen: 1.9, roll: 2.4, nod: .7 };
+  function poke(obj, kind = 'squash', o = {}) {
+    if (!obj) return;
+    let a = pokes.get(obj);
+    if (a) restore(obj, a.base);
+    else a = { base: { p: obj.position.clone(), r: obj.rotation.clone(), s: obj.scale.clone(), kids: obj.children.map(c => c.position.clone()) } };
+    Object.assign(a, { kind, t: 0, dur: o.dur ?? DUR[kind] ?? .8, amp: o.amp ?? 1, fn: o.fn || null });
+    pokes.set(obj, a);
+  }
+  function restore(obj, b) { obj.position.copy(b.p); obj.rotation.copy(b.r); obj.scale.copy(b.s); obj.children.forEach((c, i) => b.kids[i] && c.position.copy(b.kids[i])); }
+  const env = (k, i = .18, o = .3) => Math.min(1, k / i, (1 - k) / o); // out, hold, back
+  function stepPokes(dt) {
+    for (const [obj, a] of pokes) {
+      a.t += dt; const k = Math.min(1, a.t / a.dur), d = 1 - k, b = a.base, A = a.amp;
+      restore(obj, b);
+      if (a.kind === 'squash') { const q = Math.sin(k * Math.PI * 3) * .16 * d * A; obj.scale.set(b.s.x * (1 + q * .6), b.s.y * (1 - q), b.s.z * (1 + q * .6)); }
+      else if (a.kind === 'wobble') obj.rotation.z = b.r.z + Math.sin(k * Math.PI * 5) * .14 * d * A;
+      else if (a.kind === 'shake') { obj.rotation.z = b.r.z + Math.sin(a.t * 38) * .07 * d * A; obj.rotation.x = b.r.x + Math.cos(a.t * 31) * .05 * d * A; }
+      else if (a.kind === 'hop') obj.position.y = b.p.y + Math.abs(Math.sin(k * Math.PI * 2)) * .35 * d * A;
+      else if (a.kind === 'spin') obj.rotation.y = b.r.y + (k * k * (3 - 2 * k)) * Math.PI * 2;
+      else if (a.kind === 'nod') obj.rotation.x = b.r.x - Math.sin(k * Math.PI * 2) * .15 * A;
+      else if (a.kind === 'open') obj.rotation.y = b.r.y - 1.35 * env(k) * A;
+      else if (a.kind === 'slideOpen') obj.children.forEach((c, i) => { if (b.kids[i]) c.position.x = b.kids[i].x + Math.sign(b.kids[i].x || (i ? 1 : -1)) * .8 * env(k) * A; });
+      else if (a.kind === 'roll') obj.position.y = b.p.y + 2 * env(k, .25, .3) * A;
+      a.fn?.(obj, k, a.t, b);
+      if (k >= 1) { restore(obj, b); pokes.delete(obj); }
+    }
+  }
+  // ---- Marks on the ground: a ring where she is going, and a soft glow under what is near enough to use ----
+  const markGeo = new T.RingGeometry(.3, .42, 32), marks = [];
+  function mark(x, z, kind = 'walk') {
+    const m = new T.Mesh(markGeo, new T.MeshBasicMaterial({ color: kind === 'walk' ? '#ffffff' : '#ffd34d', transparent: true, opacity: .9, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, .06, z); m.renderOrder = 2; scene.add(m); marks.push({ m, t: 0, big: kind === 'walk' ? 1 : 1.8 });
+  }
+  function stepMarks(dt) {
+    for (let i = marks.length - 1; i >= 0; i--) { const k = marks[i]; k.t += dt; const e = k.t / .55; k.m.scale.setScalar(k.big * (.6 + e * 1.2)); k.m.material.opacity = .9 * (1 - e); if (e >= 1) { scene.remove(k.m); k.m.material.dispose(); marks.splice(i, 1); } }
+  }
+  const glows = [0, 1].map(() => { const m = new T.Mesh(new T.CircleGeometry(1, 32), new T.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); return m; });
+  function stepGlows(time) {
+    glows.forEach((g, i) => {
+      const it = input ? nearList[i] : null; g.visible = !!it; if (!it) return;
+      const r = it.glow ?? Math.min(1.3, it.r * .5); g.position.set(it.x, .045, it.z); g.scale.setScalar(r * (1 + Math.sin(time * 4 + i) * .06)); g.material.opacity = .32 + Math.sin(time * 4 + i) * .08;
+    });
+  }
 
   function placeCamera(k) {
     if (camOverride) return;
@@ -196,13 +305,15 @@ export function createEngine({ canvas }) {
       a.update(dt, time);
     }
     levelInfo?.update?.(dt, time);
-    // What is near enough to use?
+    stepPokes(dt); stepMarks(dt);
+    // What is near enough to use? A thing already shown stays a little longer as she walks away, so the buttons do not flicker.
     const near = [];
-    for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r) near.push([d, it]); }
+    for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
     near.sort((a, b) => a[0] - b[0]); nearList = near.slice(0, 2).map(x => x[1]);
     const key = nearList.map(i => i.id + ':' + (typeof i.label === 'function' ? i.label() : i.label)).join('|');
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.
+    stepGlows(time);
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
     const L = look.update(dayT, camOverride ? camera.position : sofia.pos);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
@@ -226,8 +337,9 @@ export function createEngine({ canvas }) {
     resetCamera() { camOverride = null; camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); },
     on(name, fn) { listeners[name] = fn; },
     addCollider(x, z, r) { colliders.push({ x, z, r }); },
-    addThing(it) { interactables.push({ r: 1.8, h: 1.2, ...it }); nearKey = '#'; return it; },
+    addThing, addProp, use, poke, mark, get props() { return props; },
     removeThing(id) { interactables = interactables.filter(i => i.id !== id); nearKey = '#'; },
+    removeProp(p) { props = props.filter(x => x !== p); },
     removeNpc(id) { const n = npcs.find(x => x.id === id); if (n) { scene.remove(n.actor.group); npcs = npcs.filter(x => x !== n); } return n; },
     addNpc(id, x, z, o) { const a = o.actor || actor(id); a.pos.set(x, 0, z); scene.add(a.group); const n = { id, actor: a, home: { x, z }, wander: o.wander ?? 2.5, talk: o.talk, next: 2, goal: null, still: !!o.still }; npcs.push(n); return n; },
     refreshNear() { nearKey = '#'; },

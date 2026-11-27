@@ -46,10 +46,18 @@ export function createUI(engine) {
     const e = { who, node }; emotes.add(e); position(e);
     setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
   }
+  // A word that pops up over a prop she has just used (TRE, BENK …), rises a little and fades: reading in passing.
+  function word(who, text, ms = 1900) {
+    for (const e of [...emotes]) if (e.word && e.who.pos?.x === who.pos?.x && e.who.pos?.z === who.pos?.z) { emotes.delete(e); e.node.remove(); }
+    const node = el('div', 'wordpop', text); bubbles.appendChild(node);
+    const e = { who, node, word: true }; emotes.add(e); position(e);
+    setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
+  }
   // Floating word labels over the things near Sofia (POSTKASSE, SENG, BIL …): reading in passing.
   const labels = new Map();
   function tickLabels() {
     const s = engine.sofia.pos, seen = new Set();
+    if (!engine.input) { for (const [, n] of labels) n.remove(); labels.clear(); return; } // none in a close-up (a meal, a drive)
     for (const it of engine.things) {
       if (!it.sign || (it.when && !it.when())) continue;
       const d = Math.hypot(s.x - it.x, s.z - it.z); if (d > 7.5) continue;
@@ -76,6 +84,8 @@ export function createUI(engine) {
   function hint(text, ms = 4000) { hintEl.textContent = text; hintEl.classList.remove('hidden'); clearTimeout(hintTimer); if (ms) hintTimer = setTimeout(() => hintEl.classList.add('hidden'), ms); }
   function hideHint() { hintEl.classList.add('hidden'); }
 
+  // The name of the place, big, when the car gets there.
+  function arrive(text, ms = 3000) { const a = $('arrive'); a.textContent = text; a.classList.remove('on'); void a.offsetWidth; a.classList.add('on'); clearTimeout(arrive.t); arrive.t = setTimeout(() => a.classList.remove('on'), ms); }
   function toast(text, ms = 2600) { const t = el('div', '', text); $('toast').appendChild(t); setTimeout(() => t.remove(), ms); }
   // The big card for something new (an unlock, a new friend, a streak prize).
   function banner({ icon = '🎉', title = '', text = '', ok = 'JA! 👍', speak = null, sound = 'fanfare' }) {
@@ -108,5 +118,5 @@ export function createUI(engine) {
   }
   async function fade(fn) { $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); $('fade').classList.remove('on'); await wait(300); }
 
-  return { talk, closeTalk, emote, tick, setActions, hint, hideHint, toast, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
+  return { talk, closeTalk, emote, word, tick, setActions, hint, hideHint, toast, arrive, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
 }

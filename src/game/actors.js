@@ -3,9 +3,10 @@
 // at their own scale so they step at the right pace. Everyone can hop, spin, dance, sit, wave, laugh, bow and sleep (act()).
 import { clamp, lerp, turnToward } from './util.js';
 
+// hip: the height of the hips in the model's own units (where a person bends to sit); mouth: where a bite goes (model units, from girl.js and boy.js).
 const DEFS = {
-  sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person' },
-  ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person' },
+  sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person', hip: .42, mouth: [0, .867, -.13] },
+  ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person', hip: .46, mouth: [0, .94, -.13] },
   kylling: { make: T => createDucklingModel(T), scale: 1.75, h: 1, kind: 'bird' },
   anda: { make: T => createDuckRunnerModel(T), scale: 1.25, h: 1.25, kind: 'bird' },
   gris: { make: T => createPig(T), scale: .29, h: .85, kind: 'ride', colour: PIG_SKIN },
@@ -30,8 +31,13 @@ export class Actor {
     this.lookAt = null;
   }
   face(x, z, k = 1) { const want = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); this.heading = turnToward(this.heading, want, k); }
-  // act('hop' | 'spin' | 'dance' | 'sit' | 'wave' | 'laugh' | 'bow' | 'sleep' | 'run' | 'clap' | 'shake' | 'fall', seconds)
-  act(name, dur) { const d = dur ?? { hop: .9, spin: 1, dance: 2.4, sit: 2.2, wave: 1.8, laugh: 1.8, bow: 1.4, sleep: 2.6, run: 2, clap: 1.8, shake: .8, fall: 1.6, nod: .8 }[name] ?? 1.5; this.action = name; this.actT = 0; this.actDur = d; return d; }
+  // act('hop' | 'spin' | 'dance' | 'sit' | 'wave' | 'laugh' | 'bow' | 'sleep' | 'run' | 'clap' | 'shake' | 'fall' | 'reach' | 'sniff', seconds)
+  act(name, dur) { const d = dur ?? { hop: .9, spin: 1, dance: 2.4, sit: 2.2, wave: 1.8, laugh: 1.8, bow: 1.4, sleep: 2.6, run: 2, clap: 1.8, shake: .8, fall: 1.6, nod: .8, reach: .5, sniff: 1.2 }[name] ?? 1.5; this.action = name; this.actT = 0; this.actDur = d; return d; }
+  // Sitting on a chair or a bench whose seat is at height y (world). Persons bend at the hips with their legs forward; animals sit on the seat.
+  sit(y = .55) { this.seat = y; this.speed = 0; }
+  stand() { this.seat = null; this.arm = null; }
+  // The right arm held out towards a point in the model's own frame (to the dish, to the mouth): arm = { to: [x, y, z], k: 0..1 }.
+  get mouth() { return this.def.mouth; }
   get busy() { return !!this.action; }
   update(dt, time) {
     const T = this.T, inner = this.inner;
@@ -47,6 +53,7 @@ export class Actor {
       else if (a === 'laugh') { inner.position.y = Math.abs(Math.sin(time * 14)) * .08; inner.rotation.x = -.12 * Math.sin(k * Math.PI); this.model.setLaugh?.(true); }
       else if (a === 'clap') { wave = Math.abs(Math.sin(time * 10)); inner.position.y = Math.abs(Math.sin(time * 10)) * .04; }
       else if (a === 'bow') inner.rotation.x = -Math.sin(k * Math.PI) * .55;
+      else if (a === 'sniff') inner.rotation.x = -Math.sin(k * Math.PI) * .4;
       else if (a === 'nod') inner.rotation.x = -Math.sin(k * Math.PI * 2) * .18;
       else if (a === 'shake') inner.rotation.y = Math.sin(k * Math.PI * 4) * .45;
       else if (a === 'run') speed = 4;
@@ -57,10 +64,19 @@ export class Actor {
     // Lying in bed, on her back, head to the headboard (with heading π): eyes closed, a slow breath.
     if (this.pose === 'lie') { inner.rotation.set(Math.PI / 2, 0, 0); inner.position.set(0, .22 + Math.sin(time * 1.6) * .008, 0); speed = 0; wave = 0; }
     if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
+    if (this.seat != null) { speed = 0; inner.scale.y = 1; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
     this.group.rotation.y = this.heading;
     const s = this.def.scale;
     if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);
     else this.model.update(dt, speed / s, time, wave);
+    // Poses on top of the model's own walk: legs forward on a chair, arms reaching out, a hand on its way to the mouth.
+    const M = this.model;
+    if (M.legs && M.arms && this.def.kind === 'person') {
+      if (this.seat != null) { for (const l of M.legs) { l.rotation.x = 1.35; l.rotation.z = 0; } if (!wave) for (const a of M.arms) a.rotation.x = .45; }
+      if (this.action === 'reach') { const e = Math.sin(clamp(this.actT / this.actDur) * Math.PI); for (const a of M.arms) { a.rotation.x = lerp(a.rotation.x, 1.25, e); a.rotation.z *= 1 - e; } }
+      if (this.arm) { const a = M.arms[1], [x, y, z] = this.arm.to, k = clamp(this.arm.k), sx = a.position.x, sy = a.position.y, sz = a.position.z;
+        const dx = lerp(0, x - sx, k), dy = lerp(-1, y - sy, k), dz = lerp(-.45, z - sz, k); aimArm(a, dx, dy, dz); }
+    }
   }
 }
 const smoothK = k => k * k * (3 - 2 * k);
@@ -80,15 +96,20 @@ export function createGerm(T) {
 
 // The followers: friends walk in Sofia's footsteps, each a little further behind, as in the car game where Ludvig and the duckling run after the car.
 export function createParty(T, scene) {
-  const trail = []; let members = [];
+  const trail = []; let members = [], held = false;
   function record(p) { const last = trail[0]; if (!last || Math.hypot(p.x - last.x, p.z - last.z) > .12) { trail.unshift({ x: p.x, z: p.z }); if (trail.length > 400) trail.pop(); } }
   function pointBehind(dist) { let acc = 0; for (let i = 1; i < trail.length; i++) { acc += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z); if (acc >= dist) return trail[i]; } return trail[trail.length - 1]; }
   return {
     get members() { return members; },
     set(list) { members = list; },
+    // Held: the friends stay where they are put (on their chairs at the table), only breathing and moving their arms.
+    hold(on) { held = !!on; if (!on) { trail.length = 0; } },
+    get held() { return held; },
     reset(p, heading = 0) { trail.length = 0; for (let i = 0; i < 60; i++) trail.push({ x: p.x + Math.sin(heading) * i * .12, z: p.z + Math.cos(heading) * i * .12 }); members.forEach((m, i) => { const side = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2) * .9); m.pos.set(p.x + Math.cos(heading) * side + Math.sin(heading) * .5, 0, p.z - Math.sin(heading) * side + Math.cos(heading) * .5); m.heading = heading; }); },
     // opts.lead: extra room behind the leader (the car is long); opts.maxSpeed: how fast they may run (after the car: fast).
     update(dt, time, sofia, still, { lead = 0, maxSpeed = 5.5 } = {}) {
+      if (held) { for (const m of members) { m.speed = 0; m.update(dt, time); } return; }
+      if (!trail.length) this.reset(sofia.pos, sofia.heading || 0);
       record(sofia.pos);
       members.forEach((m, i) => {
         const gap = lead + 1.25 + i * 1.1, q = pointBehind(gap);

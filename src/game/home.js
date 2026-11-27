@@ -1,84 +1,121 @@
 // Home: Herlofsons veg 3A, as the car game draws it (dark brown timber, a charcoal gable roof, white trims, a garage, a stone wall and
 // a planted slope), with the car in the drive, the mailbox by the road, and Pusen the cat. Inside: the bed, the bathroom basin with
-// the toothbrush, the kitchen table, and the tooth-brushing chart on the wall that fills with stars as the streak grows.
+// the toothbrush, the kitchen table with four chairs (Sofia sits at it to eat, as in the other games), her PEG backpack beside her chair
+// (PEG is its own meal, not a way to eat the food on the table), and the tooth-brushing chart on the wall that fills with stars.
 import { el, clamp, wait, pick } from './util.js';
+
+// The house and the garage (also seen at the end of the drive home).
+function homeFacade(kit, T, g) {
+  const H = kit.house(g, { x: 0, z: -6.2, w: 9, d: 6.5, h: 3.4, wall: '#5a3d2b', roof: '#585d66', trim: '#fbf7ee', door: '#2a2f33', windows: 2, roofH: 2.1 });
+  const garage = kit.house(g, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 2.8, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2 });
+  garage.hinge.visible = false;
+  // The garage door rolls up (poke 'roll'): a grey door with ribs.
+  const gd = new T.Group(); gd.position.set(7.2, 0, -3.35); g.add(gd);
+  kit.box(3.4, 2.3, .1, '#8d9399', 0, 0, 0, gd); for (let i = 0; i < 6; i++) kit.box(3.4, .04, .12, '#71777d', 0, .3 + i * .36, .02, gd);
+  kit.box(3.5, 2.35, .05, '#2b2f33', 7.2, 0, -3.42, g);
+  return { H, garage, gd };
+}
 
 export const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
+  carSpot: { x: 6.5, z: 2.2 }, view: { x: 2, z: -6 },
+  landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' }); kit.mailbox(g, -3.2, 9.3, 0); for (const [x, z] of [[-10, 8.3], [-4, 8.2]]) kit.flowers(g, x, z, 7, 1.1, x); },
   build(ctx) {
-    const { T, kit, group } = ctx;
+    const { T, kit, group } = ctx, D = decorate(ctx);
     kit.ground(group, { w: 140, d: 140, color: '#86c266', color2: '#a2d27b', seed: 3 });
     // The road in front, the drive up to the garage, and a path to the door.
     kit.path(group, [[-60, 13], [60, 13]], { w: 6, color: '#70757a' });
     kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' });
     kit.path(group, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3' });
-    const H = kit.house(group, { x: 0, z: -6.2, w: 9, d: 6.5, h: 3.4, wall: '#5a3d2b', roof: '#585d66', trim: '#fbf7ee', door: '#2a2f33', windows: 2, roofH: 2.1 });
-    ctx.wall(-4.5, -9.45, 4.5, -2.95);
-    // The garage beside the house, with a grey door that rolls up.
-    const garage = kit.house(group, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 2.8, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2 });
-    kit.box(3.4, 2.3, .1, '#8d9399', 7.2, 0, -3.35, group); for (let i = 0; i < 6; i++) kit.box(3.4, .04, .12, '#71777d', 7.2, .3 + i * .36, -3.33, group);
-    ctx.wall(4.9, -9.4, 9.5, -3.3); void garage;
+    const { H, garage, gd } = homeFacade(kit, T, group);
+    ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
     // The stone wall along the road, with the planted slope above it.
-    for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, group); }
+    const stones = new T.Group(); group.add(stones);
+    for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, stones); }
     ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6);
-    for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) kit.flowers(group, x, z, 7, 1.1, x);
-    kit.bush(group, -12, 7.5, 1.2); kit.bush(group, 12.5, 7.8, 1); kit.bush(group, -5.8, -2.4, .9, '#4e9a46');
-    // Garden: an apple tree, a bench, flowers by the door.
-    kit.tree(group, -9, 1, { kind: 'apple', s: 1.25 }); ctx.collide(-9, 1, .6);
-    kit.bench(group, -6.5, 3.5, .4); ctx.collide(-6.5, 3.5, 1);
-    kit.flowers(group, -2.4, -2.2, 6, .6, 2); kit.flowers(group, 2.4, -2.2, 6, .6, 5);
+    for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) D.flowers(x, z, 7, 1.1, x);
+    D.bush(-12, 7.5, 1.2); D.bush(12.5, 7.8, 1); D.bush(-5.8, -2.4, .9, '#4e9a46');
+    // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
+    D.tree(-9, 1, { kind: 'apple', s: 1.25 }); ctx.collide(-9, 1, .6);
+    D.bench(-6.5, 3.5, .4);
+    D.flowers(-2.4, -2.2, 6, .6, 2); D.flowers(2.4, -2.2, 6, .6, 5);
+    const ball = kit.ball(.32, '#ff7aa8', -3, .32, 5, group); kit.ball(.325, '#ffffff', -3, .32, 5, group).scale.set(.33, .33, .1); ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // Trees round the edge (spruce and birch, as on Byåsen).
-    for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; kit.tree(group, x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
-    for (const z of [-8, -3, 2, 6]) { kit.tree(group, -15.5, z, { kind: 'spruce', s: 1.4 }); kit.tree(group, 15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
-    kit.lampPost(group, -13, 4); kit.lampPost(group, 12.6, 0);
+    for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; D.tree(x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
+    for (const z of [-8, -3, 2, 6]) { D.tree(-15.5, z, { kind: 'spruce', s: 1.4 }); D.tree(15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
+    D.lamp(-13, 4); D.lamp(12.6, 0);
     // The mailbox by the road; its flag is up when there is a letter.
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
-    ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', action: () => GAME.mailbox() });
-    ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', action: () => GAME.goInside() });
-    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', action: () => GAME.garage() });
+    ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
+    ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
+    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], action: () => setTimeout(() => GAME.garage(), 500) });
+    ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
     if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: 0, z: -1.6, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
+      spawn: { x: 0, z: -1.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
       update(dt, time) { mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2; },
     };
   },
 };
 
+// A chair for the table: a seat, four legs and a back. Local: the one sitting faces −z (as the models do), the back is at +z.
+export function chair(kit, T, parent, x, z, heading, colour = '#f48fb1') {
+  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = heading; parent.add(g);
+  kit.box(.62, .08, .62, colour, 0, .47, 0, g);
+  for (const [lx, lz] of [[-.26, -.26], [.26, -.26], [-.26, .26], [.26, .26]]) kit.box(.06, .47, .06, '#a0683f', lx, 0, lz, g);
+  kit.box(.62, .62, .07, colour, 0, .55, .28, g); kit.box(.07, .62, .07, '#a0683f', -.28, .55, .28, g); kit.box(.07, .62, .07, '#a0683f', .28, .55, .28, g);
+  return g;
+}
+
 // Inside the house. One cosy room seen from the front, the front wall left out (as a doll's house).
 export const HOUSE = {
-  id: 'huset', name: 'HJEMME', interior: true,
+  id: 'huset', name: 'HJEMME', interior: true, outer: 'hjem',
   build(ctx) {
     const { T, kit, group } = ctx;
     const W = 14, D = 9;
     kit.box(W, .1, D, kit.mat('#c99a6b', { rough: .8 }), 0, -.1, 0, group);
     for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, '#b5875a', x, 0, 0, group);
     kit.box(W, 4, .2, '#f6e7d2', 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, '#f3dcc6', -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, '#f3dcc6', W / 2, 0, -D * .225, group);
-    kit.box(.2, 1.1, D * .45, '#f3dcc6', -W / 2, 0, D * .275, group); kit.box(.2, 1.1, D * .45, '#f3dcc6', W / 2, 0, D * .275, group);
+    // The front of the side walls is low (a doll's house); on the left a door out, on its hinge.
+    kit.box(.2, 1.1, 1.95, '#f3dcc6', -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, '#f3dcc6', -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, '#f3dcc6', W / 2, 0, D * .275, group);
+    kit.box(.26, 2.3, .14, '#fbf7ee', -W / 2, 0, 2.38, group); kit.box(.26, 2.3, .14, '#fbf7ee', -W / 2, 0, 3.62, group); kit.box(.26, .16, 1.38, '#fbf7ee', -W / 2, 2.25, 3, group);
+    const exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
+    kit.box(1.1, 2.2, .1, '#8a5a3b', .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor); kit.box(.7, .5, .02, '#a87452', .55, 1.3, .06, exitDoor);
     kit.box(W, .3, .25, '#fbf7ee', 0, 0, -D / 2 + .12, group);
     ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
     // The window, showing the sky outside (its colour follows the day).
     const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' });
-    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, group); const win = kit.mesh(new T.PlaneGeometry(2.3, 1.5), sky, 0, 2.3, -D / 2 + .18, 1, 1, 1, group, false);
-    kit.box(.08, 1.5, .1, '#fbf7ee', 0, 1.55, -D / 2 + .2, group);
-    const moon = kit.mesh(kit.G.sph, new T.MeshBasicMaterial({ color: '#fff6cc' }), .6, 2.6, -D / 2 + .2, .16, .16, .02, group, false);
-    // The bed, back left: a frame, mattress, a pink duvet and a pillow.
+    const winG = new T.Group(); group.add(winG);
+    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, winG); kit.mesh(new T.PlaneGeometry(2.3, 1.5), sky, 0, 2.3, -D / 2 + .18, 1, 1, 1, winG, false);
+    kit.box(.08, 1.5, .1, '#fbf7ee', 0, 1.55, -D / 2 + .2, winG);
+    const moon = kit.mesh(kit.G.sph, new T.MeshBasicMaterial({ color: '#fff6cc' }), .6, 2.6, -D / 2 + .2, .16, .16, .02, winG, false);
+    ctx.prop(winG, 'custom', { word: 'VINDU', x: 0, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.engine.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : ctx.engine.look.last?.h >= 18 ? '🌇' : pick(['☀️', '🐦', '☁️'])); } });
+    // The bed, back left: a frame, mattress, a pink duvet, a pillow and her teddy.
     const bed = new T.Group(); bed.position.set(-4.6, 0, -2.9); group.add(bed);
     kit.box(2.2, .45, 3.4, '#a0683f', 0, 0, 0, bed); kit.box(2.3, 1.3, .2, '#a0683f', 0, 0, -1.7, bed); kit.box(2.1, .3, 3.2, '#ffffff', 0, .45, 0, bed);
     const duvet = kit.box(2.14, .22, 2.2, '#f48fb1', 0, .72, .5, bed); kit.box(1.3, .25, .7, '#fffdf6', 0, .78, -1.15, bed);
+    const teddy = new T.Group(); teddy.position.set(-5.4, .95, -3.8); group.add(teddy);
+    kit.ball(.22, '#c98a4e', 0, .2, 0, teddy); kit.ball(.16, '#c98a4e', 0, .5, 0, teddy); for (const sx of [-1, 1]) { kit.ball(.06, '#c98a4e', sx * .12, .64, 0, teddy); kit.ball(.07, '#c98a4e', sx * .2, .25, .05, teddy); }
+    kit.ball(.05, '#f0d2b0', 0, .47, .14, teddy);
+    ctx.prop(teddy, 'toy', { word: 'BAMSE', x: -5, z: -2.2, h: 1.6, r: 2, anim: 'hop', icon: '❤️' });
     ctx.wall(-5.8, -4.6, -3.4, -1.1);
-    ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', action: () => GAME.bed() });
+    ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', obj: bed, anim: false, gesture: false, action: () => GAME.bed() });
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
     kit.box(2.8, .05, 2.4, '#d8eef5', 4.9, 0, -3.1, group);
-    kit.box(1.4, .9, .8, '#fbf7ee', 4.9, 0, -4, group); kit.box(1.1, .12, .6, '#e6f3f7', 4.9, .9, -4, group);
-    kit.box(1.3, 1.3, .06, '#fbf7ee', 4.9, 1.65, -4.4, group); kit.box(1.1, 1.1, .07, kit.mat('#dff3fb', { rough: .05 }), 4.9, 1.75, -4.38, group);
-    kit.cyl(.12, .3, '#7fd1c7', 5.4, 1, -4, group); kit.cyl(.025, .45, '#f48fb1', 5.38, 1.1, -4, group); kit.cyl(.03, .35, '#ffd34d', 5.45, 1.1, -3.98, group);
+    const basin = new T.Group(); group.add(basin);
+    kit.box(1.4, .9, .8, '#fbf7ee', 4.9, 0, -4, basin); kit.box(1.1, .12, .6, '#e6f3f7', 4.9, .9, -4, basin);
+    kit.cyl(.12, .3, '#7fd1c7', 5.4, 1, -4, basin); kit.cyl(.025, .45, '#f48fb1', 5.38, 1.1, -4, basin); kit.cyl(.03, .35, '#ffd34d', 5.45, 1.1, -3.98, basin);
+    const mirror = new T.Group(); group.add(mirror);
+    kit.box(1.3, 1.3, .06, '#fbf7ee', 4.9, 1.65, -4.4, mirror); kit.box(1.1, 1.1, .07, kit.mat('#dff3fb', { rough: .05 }), 4.9, 1.75, -4.38, mirror);
     ctx.wall(4, -4.6, 5.8, -3.5);
-    ctx.thing({ id: 'brush', x: 4.9, z: -2.8, r: 2, h: 1.6, sign: 'TANNBØRSTE', emoji: '🪥', label: 'PUSS TENNER', cls: 'mint', action: () => GAME.brush() });
+    ctx.thing({ id: 'brush', x: 4.9, z: -2.8, r: 2, h: 1.6, sign: 'TANNBØRSTE', emoji: '🪥', label: 'PUSS TENNER', cls: 'mint', obj: basin, anim: false, gesture: false, action: () => GAME.brush() });
+    ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 4.9, z: -3.2, h: 2.4, r: 1.8, use: (p, fx) => { const s = ctx.engine.sofia; s.face(4.9, -5); s.act('wave', 1.4); setTimeout(() => fx.emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, pick(['😊', '😄', '🥰'])), 400); sfx.sparkle(); } });
     // The tooth-brushing chart on the back wall: one star for each brushing in the streak (ten places).
     const chartC = document.createElement('canvas'); chartC.width = 512; chartC.height = 256; const chartT = new T.CanvasTexture(chartC); chartT.colorSpace = T.SRGBColorSpace;
     const chart = kit.mesh(new T.PlaneGeometry(2.4, 1.2), new T.MeshBasicMaterial({ map: chartT }), 2.6, 2.4, -D / 2 + .13, 1, 1, 1, group, false);
+    ctx.prop(chart, 'custom', { word: 'TANNPUSS', x: 2.6, z: -D / 2 + 1, h: 2.8, r: 2, use: (p, fx) => { ctx.engine.poke(chart, 'squash', { amp: .4 }); sfx.star(); GAME.ui.toast(`🪥 ${SAVE.streak} på rad${SAVE.streak >= 10 ? ' 👑' : ''}`); } });
     let chartKey = '';
     function drawChart() {
       const n = SAVE.streak, key = n + '|' + SAVE.germ; if (key === chartKey) return; chartKey = key;
@@ -90,26 +127,36 @@ export const HOUSE = {
       if (SAVE.germ) { q.font = '50px sans-serif'; q.fillText('🦠', 60, 56); }
       chartT.needsUpdate = true;
     }
-    // The kitchen table, front right, with three chairs, and Sofia's PEG backpack by her chair.
-    const table = new T.Group(); table.position.set(2.4, 0, .6); group.add(table);
-    kit.cyl(1.2, .08, '#e9c89a', 0, .85, 0, table); kit.cyl(.12, .85, '#a0683f', 0, 0, 0, table);
-    for (const [cx, cz] of [[-1.6, .3], [1.6, .3], [0, 1.6]]) { kit.box(.7, .5, .7, '#f48fb1', cx, 0, cz, table); kit.box(.7, .7, .1, '#f48fb1', cx, .5, cz + (cz > 1 ? .35 : 0), table); }
-    ctx.collide(2.4, .6, 1.3);
-    const peg = createPegBag(T); peg.bag.scale.setScalar(1.35); peg.bag.position.set(4.6, 0, 1.5); peg.bag.rotation.y = -.6; group.add(peg.bag); peg.bag.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    ctx.thing({ id: 'table', x: 2.4, z: 2.4, r: 2.2, h: 1.3, sign: 'BORD', emoji: '🍽️', label: 'SPISE', cls: 'sun', action: () => GAME.meal() });
-    // A rug, a plant and a toy shelf with the car.
+    // The kitchen table, front right: round, with four chairs. Sofia's is at the back, facing the room (and the camera), so her face shows
+    // while she eats; the friends sit at the sides and the front. Her PEG backpack stands beside her chair.
+    const TX = 2.6, TZ = 1.25, TOP = .85;
+    const table = new T.Group(); table.position.set(TX, 0, TZ); group.add(table);
+    kit.cyl(1.15, .08, '#e9c89a', 0, TOP - .08, 0, table); kit.cyl(1.17, .03, '#d9b483', 0, TOP - .11, 0, table); kit.cyl(.12, TOP - .08, '#a0683f', 0, 0, 0, table); kit.cyl(.5, .05, '#a0683f', 0, 0, 0, table);
+    const seats = [{ x: TX, z: TZ - 1.4, heading: Math.PI }, { x: TX - 1.4, z: TZ, heading: -Math.PI / 2 }, { x: TX + 1.4, z: TZ, heading: Math.PI / 2 }, { x: TX, z: TZ + 1.4, heading: 0 }];
+    const chairs = seats.map((c, i) => chair(kit, T, group, c.x, c.z, c.heading, ['#f48fb1', '#7fc7ff', '#ffd34d', '#7fd26b'][i]));
+    ctx.collide(TX, TZ, 1.25); for (const c of seats) ctx.collide(c.x, c.z, .35);
+    const peg = createPegBag(T); peg.bag.scale.setScalar(1.6); peg.bag.position.set(seats[0].x + .85, 0, seats[0].z + .15); peg.bag.rotation.y = .5; group.add(peg.bag); peg.bag.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    ctx.collide(peg.bag.position.x, peg.bag.position.z, .3);
+    ctx.thing({ id: 'table', x: TX, z: TZ + .3, r: 2.3, h: 1.3, sign: 'BORD', emoji: '🍽️', label: 'SPISE', cls: 'sun', obj: table, anim: false, gesture: false, glow: 1.4, action: () => GAME.meal() });
+    ctx.thing({ id: 'peg', x: peg.bag.position.x + .2, z: peg.bag.position.z + .3, r: 1.5, h: 1.2, sign: 'PEG', emoji: '🎒', label: 'PEG', cls: 'pink', obj: peg.bag, gesture: false, glow: .7, action: () => GAME.peg() });
+    // A rug, a plant, a toy shelf with balls, a ceiling lamp.
     const rug = kit.mesh(kit.G.disc, kit.mat('#b98cf0', { rough: 1 }), -1.6, .015, .8, 2, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
-    kit.cyl(.35, .6, '#d9784a', -6.2, 0, 2.8, group); kit.mesh(kit.G.ico, kit.mat('#4e9a46', { flat: true }), -6.2, 1.1, 2.8, .6, .7, .6, group);
+    ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.9, use: () => { const s = ctx.engine.sofia; s.act('spin', 1); sfx.whoosh(); } });
+    const plant = new T.Group(); plant.position.set(-6.2, 0, 2.8); group.add(plant);
+    kit.cyl(.35, .6, '#d9784a', 0, 0, 0, plant); kit.mesh(kit.G.ico, kit.mat('#4e9a46', { flat: true }), 0, 1.1, 0, .6, .7, .6, plant);
+    ctx.prop(plant, 'custom', { word: 'PLANTE', h: 1.6, r: 1.6, use: (p, fx) => { ctx.engine.sofia.act('reach', .6); ctx.engine.poke(plant, 'squash'); for (let i = 0; i < 6; i++) fx.bit('drop', '#7fc7ff', -6.2 + Math.random() * .4 - .2, 1.6, 2.8, { vy: -1, vx: 0, vz: 0, size: .04, life: .6, g: -6, geom: 'ball', spin: 0 }); fx.emote(p, '💧'); sfx.splash(); } });
+    ctx.collide(-6.2, 2.8, .5);
     kit.box(2.4, 1.1, .6, '#a0683f', -1.4, 0, -4.1, group); kit.box(2.2, .06, .5, '#c48a5a', -1.4, .55, -4.05, group);
-    for (let i = 0; i < 4; i++) kit.ball(.16, ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b'][i], -2.2 + i * .5, 1.27, -4.1, group);
+    ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b'].forEach((c, i) => { const b = kit.ball(.16, c, -2.2 + i * .5, 1.27, -4.1, group); ctx.prop(b, 'toy', { word: 'BALL', x: -2.2 + i * .5, z: -3.3, h: 1.5, r: 1.6, anim: 'hop' }); });
     ctx.wall(-2.7, -4.6, -.1, -3.7);
+    const lampG = new T.Group(); group.add(lampG);
+    kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
     // The front door, front left.
-    kit.box(1.4, .05, .9, '#8a5a3b', -5.2, 0, 4.2, group);
-    ctx.thing({ id: 'out', x: -5.2, z: 3.8, r: 1.8, h: 1, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', action: () => GAME.goOutside() });
+    ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: -5.2, z: 2.6, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
-      bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: 2.4, z: .6 }, table, peg,
+      spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
+      bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
@@ -117,3 +164,4 @@ export const HOUSE = {
     };
   },
 };
+HOME.inside = HOUSE;

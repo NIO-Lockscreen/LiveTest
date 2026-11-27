@@ -91,9 +91,10 @@ export function createKit(T) {
     const r = mesh(prism, roof, 0, h, 0, w + .7, roofH, d + .7, g); r.rotation.y = Math.PI / 2; r.scale.set(d + .8, roofH, w + .6);
     box(w + .1, .18, d + .1, trim, 0, h - .18, 0, g);
     for (const s of [-1, 1]) box(.14, h, .14, trim, s * (w / 2), 0, d / 2, g);
-    // door, with a step and a little lamp over it
-    box(1.1, 2.05, .12, door, 0, 0, d / 2 + .02, g); box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
-    ball(.05, '#d9b45a', .38, 1.05, d / 2 + .1, g);
+    // door (on its hinge, so it can swing open), with a step and a little lamp over it
+    const hinge = new T.Group(); hinge.position.set(-.55, 0, d / 2 + .02); g.add(hinge);
+    box(1.1, 2.05, .12, door, .55, 0, 0, hinge); ball(.05, '#d9b45a', .93, 1.05, .08, hinge);
+    box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
     box(1.8, .16, .9, '#b9a58a', 0, 0, d / 2 + .45, g);
     const light = ball(.13, mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.35, d / 2 + .2, g);
     const glass = mat('#9ccbe6', { rough: .2, emissive: '#ffcf7a' });
@@ -101,19 +102,90 @@ export function createKit(T) {
     for (const wx of xs) { box(1.15, 1.05, .1, trim, wx, 1.05, d / 2 + .02, g); box(.95, .85, .12, glass, wx, 1.15, d / 2 + .03, g); box(.06, .85, .14, trim, wx, 1.15, d / 2 + .04, g); }
     for (const s of [-1, 1]) { box(.1, 1.05, 1.15, trim, s * (w / 2 + .02), 1.05, 0, g); box(.12, .85, .95, glass, s * (w / 2 + .03), 1.15, 0, g); }
     if (chimney) box(.6, 1.6, .6, '#8a5f4a', w * .25, h + roofH * .35, -d * .15, g);
-    return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light };
+    return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light, hinge };
   }
   // A shop or public building: a flat roof, big glass front and a sign with its name.
-  function building(parent, { x = 0, z = 0, rot = 0, w = 12, d = 8, h = 4.2, wall = '#f3efe6', roof = '#5a6066', accent = '#63a83a', name = '', fg = '#ffffff', glassW = .6 } = {}) {
+  function building(parent, { x = 0, z = 0, rot = 0, w = 12, d = 8, h = 4.2, wall = '#f3efe6', roof = '#5a6066', accent = '#63a83a', name = '', fg = '#ffffff', glassW = .6, doorX = 0 } = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     box(w, h, d, wall, 0, 0, 0, g); box(w + .5, .35, d + .5, roof, 0, h, 0, g);
     box(w + .3, .5, .3, accent, 0, h - .5, d / 2 + .05, g);
     const glass = mat('#a9d6ea', { rough: .3, emissive: '#ffe3a8' });
     box(w * glassW, h * .5, .1, glass, 0, .1, d / 2 + .03, g);
-    box(1.6, 2.2, .12, mat('#bfe3f2', { rough: .1, emissive: '#ffe3a8' }), 0, 0, d / 2 + .05, g);
+    // sliding glass doors: two panes that slide apart (poke 'slideOpen')
+    const slide = new T.Group(); slide.position.set(doorX, 0, d / 2 + .06); g.add(slide);
+    box(1.75, 2.3, .06, mat('#4a5257', { rough: .5 }), doorX, 0, d / 2 + .02, g);
+    for (const sx of [-.4, .4]) box(.78, 2.2, .06, mat('#bfe3f2', { rough: .1, emissive: '#ffe3a8' }), sx, 0, 0, slide);
     if (name) { const sw = Math.min(w * .8, name.length * .75 + 1.6), s = new T.Mesh(new T.PlaneGeometry(sw, sw * 150 / 512), new T.MeshStandardMaterial({ map: textTexture(name, { bg: accent, fg, w: 512, h: 150, radius: 24 }), roughness: .7 }));
       s.position.set(0, h - .2, d / 2 + .25); g.add(s); }
-    return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.4).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)) };
+    return { group: g, slide, door: new T.Vector3(doorX, 0, d / 2 + 1.4).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)) };
+  }
+
+  // The KIWI logo, drawn as on the KIWI car in Sofiatur (car-model.js): KIWI in KIWI green and «mini pris» in white, on a charcoal plate.
+  // (A new texture each time: a place's textures are thrown away when she leaves it.)
+  function kiwiLogo() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const q = c.getContext('2d'); q.scale(2, 2);
+    q.fillStyle = '#1f2424'; q.beginPath(); q.roundRect ? q.roundRect(6, 10, 500, 140, 34) : q.rect(6, 10, 500, 140); q.fill();
+    q.fillStyle = '#8dc63f'; q.font = '900 104px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('KIWI', 210, 84);
+    q.fillStyle = '#ffffff'; q.font = 'bold 32px Arial'; q.fillText('mini', 420, 62); q.fillText('pris', 420, 104);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  // A logo plate w wide (both sides when two), lit so it reads at night as well.
+  function kiwiSign(parent, w, x, y, z, { rot = 0, two = false } = {}) {
+    const m = new T.MeshBasicMaterial({ map: kiwiLogo(), transparent: true }), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rot; parent.add(g);
+    const f = new T.Mesh(new T.PlaneGeometry(w, w * 150 / 512), m); f.position.z = .01; g.add(f);
+    if (two) { const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -.01; g.add(b); }
+    return g;
+  }
+  // Solar cells (KIWI Dalgård, "the country's greenest shop", has them on its walls and roof): dark blue cells with silver lines.
+  function cells() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d');
+    q.fillStyle = '#1c2a44'; q.fillRect(0, 0, 128, 128); q.fillStyle = '#25385a'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) q.fillRect(i * 32 + 3, j * 32 + 3, 26, 26);
+    q.strokeStyle = '#9aa7b8'; q.lineWidth = 3; q.strokeRect(1.5, 1.5, 125, 125);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+  }
+  function cellPanel(parent, w, h, x, y, z, rotY = 0) {
+    const t = cells(); t.repeat.set(Math.max(1, Math.round(w / 1.1)), Math.max(1, Math.round(h / 1.1)));
+    const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: .35, metalness: .3 }));
+    p.position.set(x, y, z); p.rotation.y = rotY; p.receiveShadow = true; parent.add(p); return p;
+  }
+  // A text poster or price sign (yellow, as in the shop windows).
+  function poster(parent, text, w, h, x, y, z, { bg = '#ffd34d', fg = '#1f2424', rot = 0 } = {}) {
+    const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: textTexture(text, { bg, fg, w: 512, h: Math.round(512 * h / w), radius: 18 }), roughness: .8 }));
+    p.position.set(x, y, z); p.rotation.y = rot; parent.add(p); return p;
+  }
+  // The KIWI shop, after KIWI Dalgård by the ice rink in Trondheim: a long low box clad in solar cells, a KIWI-green band along the top with
+  // the logo, a glass front with sliding doors and posters, a green canopy over the door, solar panels on the roof, a trolley shelter,
+  // and the tall logo pylon by the road. Local: the front faces +z, the middle of the front is x = 0.
+  function kiwiStore(parent, { x = 0, z = 0, rot = 0, w = 15, d = 8, h = 4.6, pylon = [8.5, 9.4] } = {}) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+    const green = '#5fae36';
+    box(w, h, d, '#26303c', 0, 0, 0, g);
+    cellPanel(g, w, h - 1.1, 0, (h - 1.1) / 2, d / 2 + .02); cellPanel(g, d, h - 1.1, -w / 2 - .02, (h - 1.1) / 2, 0, -Math.PI / 2); cellPanel(g, d, h - 1.1, w / 2 + .02, (h - 1.1) / 2, 0, Math.PI / 2);
+    box(w + .2, 1.1, d + .2, green, 0, h - 1.1, 0, g); box(w + .5, .2, d + .5, '#3a4048', 0, h, 0, g);
+    kiwiSign(g, 6.2, -2.5, h - .55, d / 2 + .14);
+    // the glass front, with white mullions, two posters and the sliding doors under a green canopy
+    const glass = mat('#a9d6ea', { rough: .2, emissive: '#ffe3a8' });
+    box(8.6, 2.7, .1, glass, 1.6, .05, d / 2 + .05, g);
+    for (let i = 0; i <= 6; i++) box(.1, 2.75, .14, '#f4f1ea', 1.6 - 4.3 + i * 8.6 / 6, .05, d / 2 + .08, g);
+    box(8.7, .12, .16, '#f4f1ea', 1.6, 2.75, d / 2 + .08, g);
+    poster(g, 'FRUKT', 1.25, .85, -1.25, 1.45, d / 2 + .16); poster(g, 'BRØD', 1.25, .85, 4.45, 1.45, d / 2 + .16); poster(g, 'MELK', 1.25, .85, 5.9, 1.45, d / 2 + .16, { bg: '#ffffff' });
+    const slide = new T.Group(); slide.position.set(1.6, 0, d / 2 + .2); g.add(slide);
+    for (const sx of [-.45, .45]) box(.88, 2.4, .06, mat('#c7e8f5', { rough: .1, emissive: '#ffe3a8' }), sx, 0, 0, slide);
+    box(2, 2.55, .08, '#4a5257', 1.6, 0, d / 2 + .12, g);
+    box(3.6, .16, 1.8, green, 1.6, 2.95, d / 2 + .9, g); for (const sx of [-1.65, 1.65]) cyl(.06, 2.95, '#d7dcdf', 1.6 + sx, 0, d / 2 + 1.7, g);
+    poster(g, 'INNGANG', 2, .45, 1.6, 2.78, d / 2 + 1.81, { bg: green, fg: '#ffffff' });
+    // the roof: rows of tilted solar panels
+    for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) { const p = box(w / 2 - 1, .06, 1.3, mat('#1c2a44', { rough: .3, metal: .4 }), sx * (w / 4), h + .35, -d / 2 + 1.2 + i * 1.8, g); p.rotation.x = -.3; }
+    // the trolley shelter, green-roofed, with a row of trolleys
+    const sh = new T.Group(); sh.position.set(-w / 2 + 1.3, 0, d / 2 + 2.1); g.add(sh);
+    box(2.6, .1, 1.6, green, 0, 2.1, 0, sh); for (const [sx, sz] of [[-1.2, -.7], [1.2, -.7], [-1.2, .7], [1.2, .7]]) cyl(.05, 2.1, '#d7dcdf', sx, 0, sz, sh);
+    const trolleys = [];
+    for (let i = 0; i < 4; i++) { const t = new T.Group(); t.position.set(-.8 + i * .45, 0, 0); sh.add(t); box(.8, .5, .55, mat('#b7c0c7', { metal: .5, rough: .4 }), 0, .45, 0, t); box(.05, .45, .5, green, .42, .85, 0, t); for (const wx of [-.3, .3]) ball(.07, '#333', wx, .07, 0, t); trolleys.push(t); }
+    // the pylon by the road: two grey posts and the logo on both sides, high up
+    let py = null;
+    if (pylon) { py = new T.Group(); py.position.set(pylon[0] - x, 0, pylon[1] - z); g.add(py); py.rotation.y = -rot;
+      for (const sx of [-.9, .9]) box(.25, 5.2, .25, '#3a4048', sx, 0, 0, py); box(2.6, .95, .3, '#1f2424', 0, 4.55, 0, py); kiwiSign(py, 2.5, 0, 5.02, .16); kiwiSign(py, 2.5, 0, 5.02, -.16, { rot: Math.PI }); }
+    return { group: g, slide, shelter: sh, trolleys, pylon: py, door: new T.Vector3(1.6, 0, d / 2 + 1.6).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)) };
   }
 
   // Trees: round leafy ones, birches and spruces (Byåsen has all three). Low-poly, flat-shaded leaves.
@@ -136,9 +208,9 @@ export function createKit(T) {
   function bush(parent, x, z, s = 1, color = '#5fae4c') { const g = new T.Group(); g.position.set(x, 0, z); parent.add(g); for (let i = 0; i < 3; i++) mesh(G.ico, mat(color, { flat: true }), (i - 1) * .45 * s, .45 * s, (i % 2) * .2 * s, .6 * s, .55 * s, .6 * s, g); return g; }
   const flowerCols = ['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0', '#ff8a5c', '#7fc7ff'];
   function flowers(parent, x, z, n = 8, spread = 1.4, seed = 1) {
-    const r = seeded(seed + Math.floor(x * 31 + z * 17)), g = new T.Group(); parent.add(g);
+    const r = seeded(seed + Math.floor(x * 31 + z * 17)), g = new T.Group(); g.position.set(x, 0, z); parent.add(g);
     for (let i = 0; i < n; i++) {
-      const fx = x + (r() - .5) * spread * 2, fz = z + (r() - .5) * spread * 2;
+      const fx = (r() - .5) * spread * 2, fz = (r() - .5) * spread * 2;
       cyl(.02, .32, '#4c8a3a', fx, 0, fz, g); const c = flowerCols[Math.floor(r() * flowerCols.length)];
       for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ball(.07, c, fx + Math.cos(a) * .08, .36, fz + Math.sin(a) * .08, g); }
       ball(.05, '#ffcc33', fx, .38, fz, g);
@@ -178,5 +250,6 @@ export function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex };
+  return { T, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+    kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }

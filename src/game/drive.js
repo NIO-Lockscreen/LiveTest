@@ -4,7 +4,9 @@
 // It is put together as in Sofiatur's world.js, so it looks and moves the same.
 //
 // The drive: sitting in the car opens the list of places; then a short drive along a winding road through the town,
-// the friends running after the car as they do in the car game, and a sign that says where she is going.
+// the friends running after the car as they do in the car game, and a sign that says where she is going. The road ends at the place
+// itself: its buildings stand at the end of the road (each place's landmark, drawn by the same code as the place), placed so that the car
+// stops exactly where it will then stand parked. The camera swings round to show the place, its name pops up, and in we go.
 import { clamp, lerp, smooth, wait, el, pick } from './util.js';
 
 export function createVehicle(T, scene) {
@@ -78,21 +80,39 @@ export const ROAD_PLACE = {
     kit.path(group, samples, { w: 7, color: '#6f7378', y: .02 });
     kit.path(group, samples, { w: .25, color: '#f4f0e0', y: .03 });
     const len = curve.getLength(), rows = Math.floor(len / 11);
+    // The place at the end of the road, turned so that its parking spot is where the road ends, facing along it.
+    const end = curve.getPointAt(1), et = curve.getTangentAt(1), eh = Math.atan2(-et.x, -et.z), def = ROAD_PLACE.destDef;
+    const lm = new T.Group(); lm.rotation.y = eh; group.add(lm);
+    const cs = def?.carSpot || { x: -11.5, z: 5.2 }, off = new T.Vector3(cs.x, 0, cs.z).applyAxisAngle(new T.Vector3(0, 1, 0), eh);
+    lm.position.set(end.x - off.x, 0, end.z - off.z);
+    if (def?.landmark) {
+      kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: .025 });
+      if (def.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: .03 });
+      for (let i = 0; i < 12; i++) kit.tree(lm, -15 + i * 2.7, -13 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .12 });
+      def.landmark(kit, T, lm);
+    }
+    // Nothing else is built on the place, nor right by the last stretch of road (where the camera comes close).
+    const lmc = lm.position, clear = (x, z) => Math.hypot(x - lmc.x, z - lmc.z) > 26 && Math.hypot(x - end.x, z - end.z) > 22;
     const colours = ['#6b4a35', '#f2efe6', '#c9573f', '#e8d7a6', '#7a96b8', '#fbf7ee', '#9a6a4a'];
     for (let i = 1; i < rows; i++) {
       const u = i / rows, p = curve.getPointAt(u), t = curve.getTangentAt(u), n = new T.Vector3(t.z, 0, -t.x);
       for (const s of [-1, 1]) {
         const off = s * (9 + (i % 3) * 1.5), x = p.x + n.x * off, z = p.z + n.z * off;
+        if (!clear(x, z)) continue;
         if (i % 2 === 0) kit.house(group, { x, z, rot: Math.atan2(-n.x * s, -n.z * s), w: 6 + (i % 2), d: 5, wall: colours[(i * 3 + (s > 0 ? 1 : 0)) % colours.length], roof: i % 3 ? '#3b3f44' : '#7a3f32', windows: 2 });
         else kit.tree(group, x, z, { kind: i % 4 === 1 ? 'spruce' : i % 4 === 3 ? 'birch' : 'round', s: 1.2 });
         if (i % 3 === 0) kit.lampPost(group, p.x + n.x * s * 4.4, p.z + n.z * s * 4.4);
       }
-      if (i % 2) kit.tree(group, p.x + n.x * 20, p.z + n.z * 20, { kind: 'spruce', s: 1.6 });
+      if (i % 2 && clear(p.x + n.x * 20, p.z + n.z * 20)) kit.tree(group, p.x + n.x * 20, p.z + n.z * 20, { kind: 'spruce', s: 1.6 });
     }
     // A sign by the road with the place's name and an arrow: reading on the way.
-    const sp = curve.getPointAt(.8), st = curve.getTangentAt(.8), sn = new T.Vector3(st.z, 0, -st.x);
+    const sp = curve.getPointAt(.62), st = curve.getTangentAt(.62), sn = new T.Vector3(st.z, 0, -st.x);
     if (ROAD_PLACE.dest) kit.sign(`${ROAD_PLACE.dest} →`, sp.x - sn.x * 5.5, sp.z - sn.z * 5.5, { rot: Math.atan2(-st.x, -st.z) + Math.PI, w: 4.6, h: 1.2, post: 1.7, bg: '#2f6f56', fg: '#ffffff', parent: group });
-    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len };
+    // Where the camera ends up: back from the parked car and up, looking at the place's buildings (place-local, turned to the world).
+    const view = def?.view || { x: 0, z: -5 }, w = (x, y, z) => lm.localToWorld(new T.Vector3(x, y, z));
+    lm.updateMatrixWorld(true);
+    const arrive = { at: w(cs.x + (view.x - cs.x) * .35, 9, cs.z + 9.5), look: w(view.x, 1.5, view.z) };
+    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len, arrive };
   },
 };
 
@@ -122,10 +142,10 @@ export function travelMenu({ ui, places, here, night, onPick, onCancel }) {
 // Drive along the road for a few seconds, then call arrive(). The friends run behind the car; a sign shows where we are going.
 export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   const T = engine.T;
-  ROAD_PLACE.dest = place.name;
+  ROAD_PLACE.dest = place.name; ROAD_PLACE.destDef = place;
   document.getElementById('placeName').textContent = '🚗 ' + place.name;
   const info = engine.load(ROAD_PLACE);
-  const { curve, len } = info;
+  const { curve, len, arrive } = info;
   engine.sofia.group.visible = false;
   vehicle.setVisible(true);
   const start = curve.getPointAt(0), dir = curve.getTangentAt(0);
@@ -139,16 +159,26 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   if (has('horn')) ui.setActions([{ emoji: '📯', label: 'TUT', cls: 'pink', fn: () => onHorn?.() }]); else ui.setActions([]);
   return new Promise(resolve => {
     const t0 = performance.now(); // real time, so the drive takes as long on a slow machine as on a fast one
+    let parked = -1, parkedAt = 0; const camFrom = new T.Vector3(), lookFrom = new T.Vector3(), lookNow = new T.Vector3();
     engine.setCamera((camera, dt, time) => {
       const t = (performance.now() - t0) / 1000, k = clamp(t / DUR), e2 = k < .15 ? (k / .15) ** 2 * .075 : k > .85 ? 1 - ((1 - k) / .15) ** 2 * .075 : .075 + (k - .15) / .7 * .85;
       const ns = clamp(e2) * len; v = (ns - s) / Math.max(dt, 1e-3); s = ns;
       const u = clamp(s / len, 0, .999), p = curve.getPointAt(u), tg = curve.getTangentAt(u);
-      vehicle.update(dt, time, p, tg, v);
+      vehicle.update(dt, time, p, tg, parked >= 0 ? 0 : v);
       ghost.pos.copy(p);
-      const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
-      camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
-      look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
-      if (k >= 1) { engine.setCamera(null); engine.setLeader(null); resolve(); }
+      if (parked < 0) {
+        const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
+        camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
+        look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
+        if (k >= 1) { // there: the car is parked, the camera swings round to the place, and its name pops up
+          parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look);
+          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.sparkle(); vehicle.hop();
+        }
+      } else {
+        parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.5));
+        camera.position.lerpVectors(camFrom, arrive.at, e); lookNow.lerpVectors(lookFrom, arrive.look, e); camera.lookAt(lookNow);
+        if (parked >= 2.4) { engine.setCamera(null); engine.setLeader(null); resolve(); }
+      }
     });
   });
 }

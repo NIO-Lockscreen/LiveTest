@@ -24,6 +24,55 @@ server.listen(0, async () => {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(700); await shot('02-' + id);
     }
     check(errors.length === 0, 'every place loads without errors');
+    // Every place has an inside and a landmark for the end of the drive, and every inside loads.
+    check(await S(() => window.sofiaby.places.every(p => p.inside && p.landmark)), 'every place has an inside and a landmark');
+    for (const id of ['kiwi', 'barnehage', 'ludvig', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
+      await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id).inside); }, id); await page.waitForTimeout(500); await shot('02-inne-' + id);
+    }
+    check(errors.length === 0, 'every inside loads without errors');
+    // Nearly everything can be tapped: use every prop in every place and every inside, and nothing may go wrong.
+    const used = await S(async () => {
+      const s = window.sofiaby, levels = [...s.places, ...s.places.map(p => p.inside)]; let n = 0;
+      for (const L of levels) { s.enterPlace(L); for (const p of [...s.engine.props]) { s.interact.use(p); n++; await new Promise(r => setTimeout(r, 40)); } await new Promise(r => setTimeout(r, 400)); s.interact.standUp(); s.engine.setInput(true); }
+      return n;
+    });
+    await page.waitForTimeout(1500);
+    check(used > 150 && errors.length === 0, `${used} props used in every place and inside, without errors`);
+    // The door: it opens, in she goes; GÅ UT and she is back outside, in front of the door.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ludvig')); }); await page.waitForTimeout(500);
+    await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'door')); });
+    await page.waitForFunction(() => window.sofiaby.engine.level.id === 'ludvig_inne', null, { timeout: 6000 }).catch(() => { });
+    check(await S(() => window.sofiaby.engine.level.id === 'ludvig_inne'), 'the door takes her inside Ludvig\'s house');
+    await page.waitForTimeout(600);
+    await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'out')); });
+    await page.waitForFunction(() => window.sofiaby.engine.level.id === 'ludvig', null, { timeout: 6000 }).catch(() => { });
+    check(await S(() => { const e = window.sofiaby.engine, d = e.things.find(t => t.id === 'door'); return e.level.id === 'ludvig' && Math.hypot(e.sofia.pos.x - d.x, e.sofia.pos.z - d.z) < 2; }), 'GÅ UT puts her outside, by the door');
+    // A real tap on a prop (the bench in the garden at home): she walks there, sits down, and its word pops up.
+    // (She starts a few steps away: a browser without a graphics card draws only a few frames a second, so long walks are slow here.)
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME, { x: -4, z: 4.6, heading: Math.PI }); }); await page.waitForTimeout(600);
+    const benchAt = await S(() => { const e = window.sofiaby.engine, b = e.props.find(p => p.word === 'BENK'), p = e.screen(b.x, .6, b.z); return [p.x, p.y]; });
+    await page.mouse.click(benchAt[0], benchAt[1]);
+    await page.waitForFunction(() => [...document.querySelectorAll('.wordpop')].some(w => w.textContent === 'BENK'), null, { timeout: 15000 }).catch(() => { });
+    check(await S(() => window.sofiaby.engine.sofia.seat != null), 'a tap on the bench: she walks there and sits down');
+    await shot('02b-bench');
+    // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
+    await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);
+    await S(() => window.sofiaby.GAME.meal());
+    await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 15000 });
+    check(await S(() => window.sofiaby.engine.sofia.seat != null), 'she sits down on her chair before the menu');
+    check(!(await page.textContent('#panelBody')).includes('PEG'), 'the menu is food only (PEG is its own meal)');
+    await page.click('#panelBody .card:nth-child(1)');
+    for (let i = 0; i < 5; i++) { await page.waitForSelector('#actions button', { timeout: 8000 }); if (i === 2) { await page.click('#actions button'); await page.waitForTimeout(500); await shot('08-meal'); await page.waitForTimeout(1200); } else { await page.click('#actions button'); await page.waitForTimeout(1700); } }
+    await page.waitForFunction(() => !window.sofiaby.meals.busy, null, { timeout: 15000 }).catch(() => { });
+    check(await S(() => { const s = window.sofiaby; return !s.meals.busy && s.engine.sofia.seat == null && s.SAVE.friends.ludvig.h_mat === s.SAVE.day; }), 'five bites at the table, then up again; Ludvig got a heart for the meal');
+    // PEG: from the backpack, on her chair: the tube on, START the pump, it beeps, and the tube comes off.
+    await S(() => window.sofiaby.GAME.peg());
+    await page.waitForFunction(() => [...document.querySelectorAll('#actions button')].some(b => b.textContent.includes('START')), null, { timeout: 15000 });
+    check(await S(() => window.sofiaby.engine.sofia.seat != null), 'PEG: she sits at her place and the pump waits for START');
+    await page.click('#actions button'); await page.waitForTimeout(2500); await shot('09-peg');
+    await page.waitForFunction(() => !window.sofiaby.meals.busy, null, { timeout: 20000 }).catch(() => { });
+    check(await S(() => !window.sofiaby.meals.busy && window.sofiaby.engine.input && window.sofiaby.engine.sofia.seat == null), 'PEG finishes and she can walk again');
+    await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.enterPlace(s.HOUSE); });
     // Fishing: catching two wrong fish gives no star for that task.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'lianvannet')); s.GAME.play('fiske'); }); await page.waitForTimeout(900);
     // Catch two wrong fish on purpose (the ones whose word does not go with the picture): that task must give no star.
@@ -47,7 +96,9 @@ server.listen(0, async () => {
     // A real keyboard: type the word for the picture, Enter for FERDIG; every letter must come out right.
     await S(() => window.sofiaby.GAME.play('skriv') && null); await page.waitForTimeout(900);
     const wpic = (await page.textContent('#mgBody .bigpic')).trim(), word = (await S(e => window.sofiaby.wordsFor(e), wpic))[0];
-    await page.keyboard.type(word.toLowerCase()); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+    // A key event for each letter (Playwright's keyboard has no keys for Æ, Ø and Å, so those are sent as the event a keyboard sends).
+    for (const ch of word.toLowerCase()) { if (/[a-z]/.test(ch)) await page.keyboard.press(ch); else await S(k => dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })), ch); }
+    await page.keyboard.press('Enter'); await page.waitForTimeout(400);
     check(await page.$$eval('#mgBody .slot.good', x => x.length) === word.length, `typing ${word} on the keyboard writes it`);
     await page.click('#mgClose'); await page.waitForTimeout(500);
     // Teeth: the morning brushing counts once; sleeping without the evening brushing breaks the streak and brings the germ.

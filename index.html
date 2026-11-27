@@ -68,6 +68,9 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .bubble .choices button.no{background:#e7dccb;color:var(--ink);box-shadow:0 4px 0 #c9b9a1;}
 .emote{position:absolute;transform:translate(-50%,-100%);font-size:40px;pointer-events:none;animation:emote 1.6s ease-out forwards;}
 @keyframes emote{0%{transform:translate(-50%,-60%) scale(.3);opacity:0;}20%{transform:translate(-50%,-100%) scale(1.15);opacity:1;}80%{opacity:1;}100%{transform:translate(-50%,-160%) scale(1);opacity:0;}}
+.wordpop{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:#fff;border-radius:16px;padding:6px 16px;font-size:30px;font-weight:900;letter-spacing:3px;
+  box-shadow:0 6px 0 #e6d6b8,0 8px 18px rgba(70,45,20,.2);white-space:nowrap;animation:wordpop 1.9s ease-out forwards;}
+@keyframes wordpop{0%{transform:translate(-50%,-70%) scale(.4);opacity:0;}15%{transform:translate(-50%,-100%) scale(1.12);opacity:1;}25%{transform:translate(-50%,-100%) scale(1);}80%{opacity:1;}100%{transform:translate(-50%,-135%) scale(1);opacity:0;}}
 .signlabel{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:rgba(255,248,232,.95);border-radius:14px;padding:4px 12px;font-size:20px;font-weight:900;letter-spacing:2px;box-shadow:0 4px 10px rgba(70,45,20,.2);white-space:nowrap;}
 
 /* ---------- panels / overlays ---------- */
@@ -154,6 +157,10 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 #banner .t{font-size:34px;font-weight:900;letter-spacing:2px;margin:6px 0;}
 #banner .s{font-size:22px;font-weight:700;color:var(--ink2);margin-bottom:16px;}
 @keyframes wobble{0%,100%{transform:rotate(-6deg) scale(1);}50%{transform:rotate(6deg) scale(1.08);}}
+#arrive{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.4);z-index:26;pointer-events:none;opacity:0;font-size:min(11vw,72px);font-weight:900;letter-spacing:6px;color:#fff;
+  text-shadow:0 5px 0 rgba(70,45,20,.35),0 10px 30px rgba(0,0,0,.25);white-space:nowrap;}
+#arrive.on{animation:arrive 3s cubic-bezier(.2,1.4,.4,1) forwards;}
+@keyframes arrive{0%{opacity:0;transform:translate(-50%,-50%) scale(.4);}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08);}25%{transform:translate(-50%,-50%) scale(1);}80%{opacity:1;}100%{opacity:0;transform:translate(-50%,-60%) scale(1);}}
 #night{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity 2s;background:radial-gradient(ellipse at 45% 45%,rgba(20,16,60,0) 35%,rgba(14,12,44,.62) 100%);}
 #night.on{opacity:1;}
 #fade{position:fixed;inset:0;background:#1a1430;opacity:0;pointer-events:none;z-index:50;transition:opacity .45s;}
@@ -232,6 +239,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
   <div id="grownBody"></div>
 </div></div>
 
+<div id="arrive"></div>
 <canvas id="confetti"></canvas>
 <div id="night"></div>
 <div id="fade"></div>
@@ -1499,7 +1507,7 @@ const __m_models_teeth_js=(function(){
 const NEW_TEETH={from:[2026,10,24],start:.05,perDay:.04/9,brush:.4};
 function newToothGrowth(date=new Date()){const days=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(...NEW_TEETH.from))/864e5);
  return Math.max(NEW_TEETH.start,Math.min(1,NEW_TEETH.start+days*NEW_TEETH.perDay));}
-function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()=>{},reduced=()=>false,insets=()=>({top:0,bottom:0}),skin='#f6d1a8',hair='#77523c',growth=()=>newToothGrowth()}={}){
+function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()=>{},reduced=()=>false,insets=()=>({top:0,bottom:0}),skin='#f6d1a8',hair='#77523c',growth=()=>newToothGrowth(),rate=.16,cap=.3,reach=.2,doneAfter=3.4}={}){
  // The eight teeth of each row that show from the front, from the viewer's left: first molar, canine, the two incisors, and the same again.
  // u: the middle of the tooth across the mouth (−1..1 of its half width); w: width (of the half width); h: height (of the half height).
  const ROW=[['molar',.724,.21],['canine',.517,.165],['lateral',.327,.176],['central',.114,.209]];
@@ -1508,7 +1516,9 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
  for(const row of ['up','down'])for(const side of [-1,1])for(const [kind,u,w] of ROW)teeth.push({row,kind,u:side*u,w,h:HEIGHT[row][kind],dirt:1,germ:null,clean:false,shine:-9,spots:[],isNew:row==='down'&&kind==='central',grow:1});
  teeth.sort((p,q)=>p.row===q.row?p.u-q.u:p.row==='up'?-1:1);
  // RATE: how much one tooth-width of brushing cleans; CAP: the most a tooth can be cleaned in a second (so it takes about four seconds of brushing each).
- const RATE=.16,CAP=.3,GERMS=['#7fcf5c','#a873e6','#f39a4a','#5cc6d8'];
+ // (27 November 2026, Sofiaby) rate, cap, reach and doneAfter can be set by the game around it: Sofiaby brushes twice a day and wants it quicker.
+ // The defaults are the old values, so the car game and the space game brush as before.
+ const RATE=rate,CAP=cap,REACH=reach,GERMS=['#7fcf5c','#a873e6','#f39a4a','#5cc6d8'];
  let step='idle',time=0,stepTime=0,seed=1,running=false,raf=0,last=0;
  let squeeze=-1,rinse=-1,smile=0,popped=0,lastTalk=-9,lastClean=0,hintTalk=-9,hint=null,half=false,missed=0,scrubSound=0,doneSent=false,brushOut=0;
  // The brush: where its head is, whether a finger holds it, how much toothpaste is on it, which way the handle points (side −1 left .. 1 right) and
@@ -1574,7 +1584,7 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
    if(squeeze>=1.05&&!brush.move&&!brush.up&&step==='paste'){brush.up=true;brush.move={from:{x:brush.x,y:brush.y},to:{x:l.cx,y:(topY(l,0)+botY(l,0))/2+l.b*.05},t:0,d:.4,lock:true};}
    if(squeeze>=1.5&&step==='paste'){squeeze=-1;setStep('brush');lastClean=time;talk('Sånn! Nå pusser vi. Dra tannbørsten over alle tennene, både oppe og nede.',true);}}
   // Brushing: every tooth under the bristles gets cleaner the further the brush moves, up to CAP a second. Foam comes as it moves.
-  if(step==='brush'){const tip=bristles(l),reach=l.a*.2,moved=brush.scrub;brush.scrub=0;let cleaned=0;
+  if(step==='brush'){const tip=bristles(l),reach=l.a*REACH,moved=brush.scrub;brush.scrub=0;let cleaned=0;
    if(moved>0&&brush.held)for(const t of teeth){if(t.clean||!counts(t))continue;const r=rect(l,t),dx=Math.max(r.x-tip.x,0,tip.x-r.x-r.w),dy=Math.max(r.y-tip.y,0,tip.y-r.y-r.h);if(Math.hypot(dx,dy)>reach)continue;
     const c=Math.min(moved/(t.w*l.a)*RATE,CAP*dt);t.dirt=Math.max(0,t.dirt-c);cleaned+=c;
     if(t.germ&&!t.germ.gone&&t.dirt<.45)popGerm(l,t);
@@ -1590,7 +1600,7 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   if(rinse>=0){rinse+=dt;if(rinse>.5)for(const f of foam)f.life=Math.max(f.life,f.max-.6);
    if(rinse>=1.9&&step==='rinse'){rinse=-1;setStep('done');sound('done');talk('Så rene og fine tenner! Du pusset kjempebra, Sofia!',true);for(const t of teeth)t.shine=time+rnd()*.6;}}
   if(step==='done'){smile=Math.min(1,smile+dt/.7);if(!calm&&Math.floor(time*3)!==Math.floor((time-dt)*3)){const t=teeth[Math.floor(rnd()*teeth.length)],p=centre(l,t);sparks.push({x:p.x,y:p.y,t:0,s:.5+rnd()*.4});}
-   if(stepTime>=3.4&&!doneSent){doneSent=true;onDone({teeth:total(),growth:g0()});}}
+   if(stepTime>=doneAfter&&!doneSent){doneSent=true;onDone({teeth:total(),growth:g0()});}}
   for(const f of foam){f.life+=dt;f.u+=f.du*dt;f.v+=f.dv*dt*(rinse>=0?-6:1);}for(let i=foam.length-1;i>=0;i--)if(foam[i].life>=foam[i].max)foam.splice(i,1);
   for(const s of sparks)s.t+=dt;for(let i=sparks.length-1;i>=0;i--)if(sparks[i].t>1)sparks.splice(i,1);
   for(const g of flying){g.t+=dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.vy-=l.a*.25*dt;}for(let i=flying.length-1;i>=0;i--)if(flying[i].t>1.6)flying.splice(i,1);}
@@ -2561,9 +2571,10 @@ function createKit(T) {
     const r = mesh(prism, roof, 0, h, 0, w + .7, roofH, d + .7, g); r.rotation.y = Math.PI / 2; r.scale.set(d + .8, roofH, w + .6);
     box(w + .1, .18, d + .1, trim, 0, h - .18, 0, g);
     for (const s of [-1, 1]) box(.14, h, .14, trim, s * (w / 2), 0, d / 2, g);
-    // door, with a step and a little lamp over it
-    box(1.1, 2.05, .12, door, 0, 0, d / 2 + .02, g); box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
-    ball(.05, '#d9b45a', .38, 1.05, d / 2 + .1, g);
+    // door (on its hinge, so it can swing open), with a step and a little lamp over it
+    const hinge = new T.Group(); hinge.position.set(-.55, 0, d / 2 + .02); g.add(hinge);
+    box(1.1, 2.05, .12, door, .55, 0, 0, hinge); ball(.05, '#d9b45a', .93, 1.05, .08, hinge);
+    box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
     box(1.8, .16, .9, '#b9a58a', 0, 0, d / 2 + .45, g);
     const light = ball(.13, mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.35, d / 2 + .2, g);
     const glass = mat('#9ccbe6', { rough: .2, emissive: '#ffcf7a' });
@@ -2571,19 +2582,90 @@ function createKit(T) {
     for (const wx of xs) { box(1.15, 1.05, .1, trim, wx, 1.05, d / 2 + .02, g); box(.95, .85, .12, glass, wx, 1.15, d / 2 + .03, g); box(.06, .85, .14, trim, wx, 1.15, d / 2 + .04, g); }
     for (const s of [-1, 1]) { box(.1, 1.05, 1.15, trim, s * (w / 2 + .02), 1.05, 0, g); box(.12, .85, .95, glass, s * (w / 2 + .03), 1.15, 0, g); }
     if (chimney) box(.6, 1.6, .6, '#8a5f4a', w * .25, h + roofH * .35, -d * .15, g);
-    return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light };
+    return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light, hinge };
   }
   // A shop or public building: a flat roof, big glass front and a sign with its name.
-  function building(parent, { x = 0, z = 0, rot = 0, w = 12, d = 8, h = 4.2, wall = '#f3efe6', roof = '#5a6066', accent = '#63a83a', name = '', fg = '#ffffff', glassW = .6 } = {}) {
+  function building(parent, { x = 0, z = 0, rot = 0, w = 12, d = 8, h = 4.2, wall = '#f3efe6', roof = '#5a6066', accent = '#63a83a', name = '', fg = '#ffffff', glassW = .6, doorX = 0 } = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     box(w, h, d, wall, 0, 0, 0, g); box(w + .5, .35, d + .5, roof, 0, h, 0, g);
     box(w + .3, .5, .3, accent, 0, h - .5, d / 2 + .05, g);
     const glass = mat('#a9d6ea', { rough: .3, emissive: '#ffe3a8' });
     box(w * glassW, h * .5, .1, glass, 0, .1, d / 2 + .03, g);
-    box(1.6, 2.2, .12, mat('#bfe3f2', { rough: .1, emissive: '#ffe3a8' }), 0, 0, d / 2 + .05, g);
+    // sliding glass doors: two panes that slide apart (poke 'slideOpen')
+    const slide = new T.Group(); slide.position.set(doorX, 0, d / 2 + .06); g.add(slide);
+    box(1.75, 2.3, .06, mat('#4a5257', { rough: .5 }), doorX, 0, d / 2 + .02, g);
+    for (const sx of [-.4, .4]) box(.78, 2.2, .06, mat('#bfe3f2', { rough: .1, emissive: '#ffe3a8' }), sx, 0, 0, slide);
     if (name) { const sw = Math.min(w * .8, name.length * .75 + 1.6), s = new T.Mesh(new T.PlaneGeometry(sw, sw * 150 / 512), new T.MeshStandardMaterial({ map: textTexture(name, { bg: accent, fg, w: 512, h: 150, radius: 24 }), roughness: .7 }));
       s.position.set(0, h - .2, d / 2 + .25); g.add(s); }
-    return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.4).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)) };
+    return { group: g, slide, door: new T.Vector3(doorX, 0, d / 2 + 1.4).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)) };
+  }
+
+  // The KIWI logo, drawn as on the KIWI car in Sofiatur (car-model.js): KIWI in KIWI green and «mini pris» in white, on a charcoal plate.
+  // (A new texture each time: a place's textures are thrown away when she leaves it.)
+  function kiwiLogo() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const q = c.getContext('2d'); q.scale(2, 2);
+    q.fillStyle = '#1f2424'; q.beginPath(); q.roundRect ? q.roundRect(6, 10, 500, 140, 34) : q.rect(6, 10, 500, 140); q.fill();
+    q.fillStyle = '#8dc63f'; q.font = '900 104px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('KIWI', 210, 84);
+    q.fillStyle = '#ffffff'; q.font = 'bold 32px Arial'; q.fillText('mini', 420, 62); q.fillText('pris', 420, 104);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  // A logo plate w wide (both sides when two), lit so it reads at night as well.
+  function kiwiSign(parent, w, x, y, z, { rot = 0, two = false } = {}) {
+    const m = new T.MeshBasicMaterial({ map: kiwiLogo(), transparent: true }), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rot; parent.add(g);
+    const f = new T.Mesh(new T.PlaneGeometry(w, w * 150 / 512), m); f.position.z = .01; g.add(f);
+    if (two) { const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -.01; g.add(b); }
+    return g;
+  }
+  // Solar cells (KIWI Dalgård, "the country's greenest shop", has them on its walls and roof): dark blue cells with silver lines.
+  function cells() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d');
+    q.fillStyle = '#1c2a44'; q.fillRect(0, 0, 128, 128); q.fillStyle = '#25385a'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) q.fillRect(i * 32 + 3, j * 32 + 3, 26, 26);
+    q.strokeStyle = '#9aa7b8'; q.lineWidth = 3; q.strokeRect(1.5, 1.5, 125, 125);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+  }
+  function cellPanel(parent, w, h, x, y, z, rotY = 0) {
+    const t = cells(); t.repeat.set(Math.max(1, Math.round(w / 1.1)), Math.max(1, Math.round(h / 1.1)));
+    const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: .35, metalness: .3 }));
+    p.position.set(x, y, z); p.rotation.y = rotY; p.receiveShadow = true; parent.add(p); return p;
+  }
+  // A text poster or price sign (yellow, as in the shop windows).
+  function poster(parent, text, w, h, x, y, z, { bg = '#ffd34d', fg = '#1f2424', rot = 0 } = {}) {
+    const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: textTexture(text, { bg, fg, w: 512, h: Math.round(512 * h / w), radius: 18 }), roughness: .8 }));
+    p.position.set(x, y, z); p.rotation.y = rot; parent.add(p); return p;
+  }
+  // The KIWI shop, after KIWI Dalgård by the ice rink in Trondheim: a long low box clad in solar cells, a KIWI-green band along the top with
+  // the logo, a glass front with sliding doors and posters, a green canopy over the door, solar panels on the roof, a trolley shelter,
+  // and the tall logo pylon by the road. Local: the front faces +z, the middle of the front is x = 0.
+  function kiwiStore(parent, { x = 0, z = 0, rot = 0, w = 15, d = 8, h = 4.6, pylon = [8.5, 9.4] } = {}) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+    const green = '#5fae36';
+    box(w, h, d, '#26303c', 0, 0, 0, g);
+    cellPanel(g, w, h - 1.1, 0, (h - 1.1) / 2, d / 2 + .02); cellPanel(g, d, h - 1.1, -w / 2 - .02, (h - 1.1) / 2, 0, -Math.PI / 2); cellPanel(g, d, h - 1.1, w / 2 + .02, (h - 1.1) / 2, 0, Math.PI / 2);
+    box(w + .2, 1.1, d + .2, green, 0, h - 1.1, 0, g); box(w + .5, .2, d + .5, '#3a4048', 0, h, 0, g);
+    kiwiSign(g, 6.2, -2.5, h - .55, d / 2 + .14);
+    // the glass front, with white mullions, two posters and the sliding doors under a green canopy
+    const glass = mat('#a9d6ea', { rough: .2, emissive: '#ffe3a8' });
+    box(8.6, 2.7, .1, glass, 1.6, .05, d / 2 + .05, g);
+    for (let i = 0; i <= 6; i++) box(.1, 2.75, .14, '#f4f1ea', 1.6 - 4.3 + i * 8.6 / 6, .05, d / 2 + .08, g);
+    box(8.7, .12, .16, '#f4f1ea', 1.6, 2.75, d / 2 + .08, g);
+    poster(g, 'FRUKT', 1.25, .85, -1.25, 1.45, d / 2 + .16); poster(g, 'BRØD', 1.25, .85, 4.45, 1.45, d / 2 + .16); poster(g, 'MELK', 1.25, .85, 5.9, 1.45, d / 2 + .16, { bg: '#ffffff' });
+    const slide = new T.Group(); slide.position.set(1.6, 0, d / 2 + .2); g.add(slide);
+    for (const sx of [-.45, .45]) box(.88, 2.4, .06, mat('#c7e8f5', { rough: .1, emissive: '#ffe3a8' }), sx, 0, 0, slide);
+    box(2, 2.55, .08, '#4a5257', 1.6, 0, d / 2 + .12, g);
+    box(3.6, .16, 1.8, green, 1.6, 2.95, d / 2 + .9, g); for (const sx of [-1.65, 1.65]) cyl(.06, 2.95, '#d7dcdf', 1.6 + sx, 0, d / 2 + 1.7, g);
+    poster(g, 'INNGANG', 2, .45, 1.6, 2.78, d / 2 + 1.81, { bg: green, fg: '#ffffff' });
+    // the roof: rows of tilted solar panels
+    for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) { const p = box(w / 2 - 1, .06, 1.3, mat('#1c2a44', { rough: .3, metal: .4 }), sx * (w / 4), h + .35, -d / 2 + 1.2 + i * 1.8, g); p.rotation.x = -.3; }
+    // the trolley shelter, green-roofed, with a row of trolleys
+    const sh = new T.Group(); sh.position.set(-w / 2 + 1.3, 0, d / 2 + 2.1); g.add(sh);
+    box(2.6, .1, 1.6, green, 0, 2.1, 0, sh); for (const [sx, sz] of [[-1.2, -.7], [1.2, -.7], [-1.2, .7], [1.2, .7]]) cyl(.05, 2.1, '#d7dcdf', sx, 0, sz, sh);
+    const trolleys = [];
+    for (let i = 0; i < 4; i++) { const t = new T.Group(); t.position.set(-.8 + i * .45, 0, 0); sh.add(t); box(.8, .5, .55, mat('#b7c0c7', { metal: .5, rough: .4 }), 0, .45, 0, t); box(.05, .45, .5, green, .42, .85, 0, t); for (const wx of [-.3, .3]) ball(.07, '#333', wx, .07, 0, t); trolleys.push(t); }
+    // the pylon by the road: two grey posts and the logo on both sides, high up
+    let py = null;
+    if (pylon) { py = new T.Group(); py.position.set(pylon[0] - x, 0, pylon[1] - z); g.add(py); py.rotation.y = -rot;
+      for (const sx of [-.9, .9]) box(.25, 5.2, .25, '#3a4048', sx, 0, 0, py); box(2.6, .95, .3, '#1f2424', 0, 4.55, 0, py); kiwiSign(py, 2.5, 0, 5.02, .16); kiwiSign(py, 2.5, 0, 5.02, -.16, { rot: Math.PI }); }
+    return { group: g, slide, shelter: sh, trolleys, pylon: py, door: new T.Vector3(1.6, 0, d / 2 + 1.6).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)) };
   }
 
   // Trees: round leafy ones, birches and spruces (Byåsen has all three). Low-poly, flat-shaded leaves.
@@ -2606,9 +2688,9 @@ function createKit(T) {
   function bush(parent, x, z, s = 1, color = '#5fae4c') { const g = new T.Group(); g.position.set(x, 0, z); parent.add(g); for (let i = 0; i < 3; i++) mesh(G.ico, mat(color, { flat: true }), (i - 1) * .45 * s, .45 * s, (i % 2) * .2 * s, .6 * s, .55 * s, .6 * s, g); return g; }
   const flowerCols = ['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0', '#ff8a5c', '#7fc7ff'];
   function flowers(parent, x, z, n = 8, spread = 1.4, seed = 1) {
-    const r = seeded(seed + Math.floor(x * 31 + z * 17)), g = new T.Group(); parent.add(g);
+    const r = seeded(seed + Math.floor(x * 31 + z * 17)), g = new T.Group(); g.position.set(x, 0, z); parent.add(g);
     for (let i = 0; i < n; i++) {
-      const fx = x + (r() - .5) * spread * 2, fz = z + (r() - .5) * spread * 2;
+      const fx = (r() - .5) * spread * 2, fz = (r() - .5) * spread * 2;
       cyl(.02, .32, '#4c8a3a', fx, 0, fz, g); const c = flowerCols[Math.floor(r() * flowerCols.length)];
       for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ball(.07, c, fx + Math.cos(a) * .08, .36, fz + Math.sin(a) * .08, g); }
       ball(.05, '#ffcc33', fx, .38, fz, g);
@@ -2648,7 +2730,8 @@ function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex };
+  return { T, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+    kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }
 
 return{createKit};})();
@@ -2660,9 +2743,10 @@ const __m_game_actors_js=(function(){
 // at their own scale so they step at the right pace. Everyone can hop, spin, dance, sit, wave, laugh, bow and sleep (act()).
 
 
+// hip: the height of the hips in the model's own units (where a person bends to sit); mouth: where a bite goes (model units, from girl.js and boy.js).
 const DEFS = {
-  sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person' },
-  ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person' },
+  sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person', hip: .42, mouth: [0, .867, -.13] },
+  ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person', hip: .46, mouth: [0, .94, -.13] },
   kylling: { make: T => createDucklingModel(T), scale: 1.75, h: 1, kind: 'bird' },
   anda: { make: T => createDuckRunnerModel(T), scale: 1.25, h: 1.25, kind: 'bird' },
   gris: { make: T => createPig(T), scale: .29, h: .85, kind: 'ride', colour: PIG_SKIN },
@@ -2687,8 +2771,13 @@ class Actor {
     this.lookAt = null;
   }
   face(x, z, k = 1) { const want = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); this.heading = turnToward(this.heading, want, k); }
-  // act('hop' | 'spin' | 'dance' | 'sit' | 'wave' | 'laugh' | 'bow' | 'sleep' | 'run' | 'clap' | 'shake' | 'fall', seconds)
-  act(name, dur) { const d = dur ?? { hop: .9, spin: 1, dance: 2.4, sit: 2.2, wave: 1.8, laugh: 1.8, bow: 1.4, sleep: 2.6, run: 2, clap: 1.8, shake: .8, fall: 1.6, nod: .8 }[name] ?? 1.5; this.action = name; this.actT = 0; this.actDur = d; return d; }
+  // act('hop' | 'spin' | 'dance' | 'sit' | 'wave' | 'laugh' | 'bow' | 'sleep' | 'run' | 'clap' | 'shake' | 'fall' | 'reach' | 'sniff', seconds)
+  act(name, dur) { const d = dur ?? { hop: .9, spin: 1, dance: 2.4, sit: 2.2, wave: 1.8, laugh: 1.8, bow: 1.4, sleep: 2.6, run: 2, clap: 1.8, shake: .8, fall: 1.6, nod: .8, reach: .5, sniff: 1.2 }[name] ?? 1.5; this.action = name; this.actT = 0; this.actDur = d; return d; }
+  // Sitting on a chair or a bench whose seat is at height y (world). Persons bend at the hips with their legs forward; animals sit on the seat.
+  sit(y = .55) { this.seat = y; this.speed = 0; }
+  stand() { this.seat = null; this.arm = null; }
+  // The right arm held out towards a point in the model's own frame (to the dish, to the mouth): arm = { to: [x, y, z], k: 0..1 }.
+  get mouth() { return this.def.mouth; }
   get busy() { return !!this.action; }
   update(dt, time) {
     const T = this.T, inner = this.inner;
@@ -2704,6 +2793,7 @@ class Actor {
       else if (a === 'laugh') { inner.position.y = Math.abs(Math.sin(time * 14)) * .08; inner.rotation.x = -.12 * Math.sin(k * Math.PI); this.model.setLaugh?.(true); }
       else if (a === 'clap') { wave = Math.abs(Math.sin(time * 10)); inner.position.y = Math.abs(Math.sin(time * 10)) * .04; }
       else if (a === 'bow') inner.rotation.x = -Math.sin(k * Math.PI) * .55;
+      else if (a === 'sniff') inner.rotation.x = -Math.sin(k * Math.PI) * .4;
       else if (a === 'nod') inner.rotation.x = -Math.sin(k * Math.PI * 2) * .18;
       else if (a === 'shake') inner.rotation.y = Math.sin(k * Math.PI * 4) * .45;
       else if (a === 'run') speed = 4;
@@ -2714,10 +2804,19 @@ class Actor {
     // Lying in bed, on her back, head to the headboard (with heading π): eyes closed, a slow breath.
     if (this.pose === 'lie') { inner.rotation.set(Math.PI / 2, 0, 0); inner.position.set(0, .22 + Math.sin(time * 1.6) * .008, 0); speed = 0; wave = 0; }
     if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
+    if (this.seat != null) { speed = 0; inner.scale.y = 1; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
     this.group.rotation.y = this.heading;
     const s = this.def.scale;
     if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);
     else this.model.update(dt, speed / s, time, wave);
+    // Poses on top of the model's own walk: legs forward on a chair, arms reaching out, a hand on its way to the mouth.
+    const M = this.model;
+    if (M.legs && M.arms && this.def.kind === 'person') {
+      if (this.seat != null) { for (const l of M.legs) { l.rotation.x = 1.35; l.rotation.z = 0; } if (!wave) for (const a of M.arms) a.rotation.x = .45; }
+      if (this.action === 'reach') { const e = Math.sin(clamp(this.actT / this.actDur) * Math.PI); for (const a of M.arms) { a.rotation.x = lerp(a.rotation.x, 1.25, e); a.rotation.z *= 1 - e; } }
+      if (this.arm) { const a = M.arms[1], [x, y, z] = this.arm.to, k = clamp(this.arm.k), sx = a.position.x, sy = a.position.y, sz = a.position.z;
+        const dx = lerp(0, x - sx, k), dy = lerp(-1, y - sy, k), dz = lerp(-.45, z - sz, k); aimArm(a, dx, dy, dz); }
+    }
   }
 }
 const smoothK = k => k * k * (3 - 2 * k);
@@ -2737,15 +2836,20 @@ function createGerm(T) {
 
 // The followers: friends walk in Sofia's footsteps, each a little further behind, as in the car game where Ludvig and the duckling run after the car.
 function createParty(T, scene) {
-  const trail = []; let members = [];
+  const trail = []; let members = [], held = false;
   function record(p) { const last = trail[0]; if (!last || Math.hypot(p.x - last.x, p.z - last.z) > .12) { trail.unshift({ x: p.x, z: p.z }); if (trail.length > 400) trail.pop(); } }
   function pointBehind(dist) { let acc = 0; for (let i = 1; i < trail.length; i++) { acc += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z); if (acc >= dist) return trail[i]; } return trail[trail.length - 1]; }
   return {
     get members() { return members; },
     set(list) { members = list; },
+    // Held: the friends stay where they are put (on their chairs at the table), only breathing and moving their arms.
+    hold(on) { held = !!on; if (!on) { trail.length = 0; } },
+    get held() { return held; },
     reset(p, heading = 0) { trail.length = 0; for (let i = 0; i < 60; i++) trail.push({ x: p.x + Math.sin(heading) * i * .12, z: p.z + Math.cos(heading) * i * .12 }); members.forEach((m, i) => { const side = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2) * .9); m.pos.set(p.x + Math.cos(heading) * side + Math.sin(heading) * .5, 0, p.z - Math.sin(heading) * side + Math.cos(heading) * .5); m.heading = heading; }); },
     // opts.lead: extra room behind the leader (the car is long); opts.maxSpeed: how fast they may run (after the car: fast).
     update(dt, time, sofia, still, { lead = 0, maxSpeed = 5.5 } = {}) {
+      if (held) { for (const m of members) { m.speed = 0; m.update(dt, time); } return; }
+      if (!trail.length) this.reset(sofia.pos, sofia.heading || 0);
       record(sofia.pos);
       members.forEach((m, i) => {
         const gap = lead + 1.25 + i * 1.1, q = pointBehind(gap);
@@ -2772,7 +2876,13 @@ const __m_game_engine_js=(function(){
 // A place is { id, name, interior, build(ctx) } (places.js, home.js). build() adds its scenery to ctx.group and returns
 // { spawn:{x,z,heading}, bounds:{x0,x1,z0,z1}, car:{x,z,heading}?, camera:{dist,height}?, update(dt,time)? }.
 // Through ctx it adds colliders (circles and boxes Sofia cannot walk through), things to use (interactables: a word and a button
-// that shows when she is near), and the friends and animals who live there (npcs).
+// that shows when she is near), props (everything else she can tap: trees, flowers, benches, toys … no button, just a tap), and the
+// friends and animals who live there (npcs).
+//
+// Tapping is forgiving for small fingers: a tap hits the real 3D shape of a thing, a prop or a friend (a ray through the scene), and only
+// when it misses them all does the nearest thing on screen count, and only then is it a walk. A tap is read when the finger lifts, so a
+// drag that starts on a tree is a walk, not a shake. Every use has an animation: the thing bounces, swings or opens (poke), and Sofia
+// reaches out to it.
 
 
 function createEngine({ canvas }) {
@@ -2791,12 +2901,12 @@ function createEngine({ canvas }) {
   function actor(id) { if (!actors[id]) { actors[id] = new Actor(T, id); } return actors[id]; }
 
   let level = null, levelInfo = null, levelGroup = null;
-  let colliders = [], boxes = [], interactables = [], npcs = [], bounds = { x0: -30, x1: 30, z0: -30, z1: 30 };
+  let colliders = [], boxes = [], interactables = [], props = [], npcs = [], bounds = { x0: -30, x1: 30, z0: -30, z1: 30 };
   let target = null, onArrive = null, holding = false, stuckT = 0, walkSpeed = 3.2;
   let frameShift = { k: 1, z: 0 };
   let leader = null, leaderOpts = {}, leaderStill = () => true;
   let input = true, camDist = 11, camHeight = 8.2, camTarget = new T.Vector3(), camOverride = null;
-  const listeners = { tapActor: () => { }, near: () => { }, frame: () => { } };
+  const listeners = { tapActor: () => { }, near: () => { }, frame: () => { }, prop: () => { } };
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -2818,7 +2928,7 @@ function createEngine({ canvas }) {
       kit.forget?.(levelGroup);
     }
     for (const n of npcs) scene.remove(n.actor.group);
-    colliders = []; boxes = []; interactables = []; npcs = []; camOverride = null;
+    colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#';
   }
   function load(def, opts = {}) {
     clear();
@@ -2827,14 +2937,16 @@ function createEngine({ canvas }) {
       T, kit, group: levelGroup, scene, sofia, engine: api,
       collide: (x, z, r) => colliders.push({ x, z, r }),
       wall: (x0, z0, x1, z1) => boxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
-      thing: it => { interactables.push({ r: 1.8, h: 1.2, ...it }); return it; },
+      thing: it => addThing(it),
+      // A prop: something to tap that has no button (a tree, a bench, a toy). kind says what happens (interact.js); word is shown over it.
+      prop: (obj, kind, o = {}) => addProp(obj, kind, o),
       npc: (id, x, z, o = {}) => { const a = o.actor || actor(id); a.pos.set(x, 0, z); a.heading = o.heading ?? 0; a.speed = 0; scene.add(a.group); const n = { id, actor: a, home: { x, z }, wander: o.wander ?? 2.5, talk: o.talk, next: 2 + Math.random() * 3, goal: null, still: !!o.still, name: o.name, follow: o.follow }; npcs.push(n); return n; },
     };
     level = def; levelInfo = def.build(ctx) || {};
     bounds = levelInfo.bounds || bounds;
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
     look.setInterior(!!def.interior);
-    const sp = opts.spawn || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
+    const sp = opts.spawn || (opts.at && levelInfo[opts.at]) || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
     sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null;
     party.reset(sofia.pos, sofia.heading);
     camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); placeCamera(1);
@@ -2868,35 +2980,136 @@ function createEngine({ canvas }) {
   function groundAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; }
   const tmp = new T.Vector3();
   function screen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x + 1) / 2 * innerWidth, y: (1 - tmp.y) / 2 * innerHeight, behind: tmp.z > 1 }; }
+  // Things, props and actors that can be tapped. Each root object carries userData.pick, so a ray hit on any of its meshes finds it.
+  function tag(obj, entry) { if (obj) obj.userData.pick = entry; }
+  function addThing(it) { const t = { r: 1.8, h: 1.2, ...it }; interactables.push(t); tag(t.obj, { thing: t }); nearKey = '#'; return t; }
+  const wp = new T.Vector3();
+  function addProp(obj, kind, o = {}) {
+    if (!obj) return null;
+    obj.getWorldPosition(wp);
+    const p = { kind, obj, x: o.x ?? wp.x, z: o.z ?? wp.z, r: o.r ?? 1.4, h: o.h ?? 1, word: o.word || '', ...o };
+    props.push(p); tag(obj, { prop: p }); return p;
+  }
+  const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   function pickAt(cx, cy) {
-    let best = null, bestD = Math.min(innerWidth, innerHeight) * .075;
+    // 1. The real shapes: the nearest thing, prop or friend under the finger.
+    ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const roots = [];
+    for (const n of npcs) if (n.talk) { tag(n.actor.group, { npc: n }); roots.push(n.actor.group); }
+    for (const m of party.members) { tag(m.group, { member: m }); roots.push(m.group); }
+    for (const it of interactables) if (it.obj && !(it.when && !it.when())) roots.push(it.obj);
+    for (const p of props) roots.push(p.obj);
+    for (const h of ray.intersectObjects(roots, true)) {
+      if (h.object.isSprite || !shown(h.object)) continue;
+      let o = h.object; while (o && !o.userData.pick) o = o.parent;
+      if (o) return { ...o.userData.pick, point: h.point };
+    }
+    // 2. Missed: the nearest thing or friend on screen, within a finger's width or so.
+    let best = null, bestD = Math.min(innerWidth, innerHeight) * .085;
     for (const n of npcs) { if (!n.talk) continue; const s = screen(n.actor.pos.x, n.actor.h * .55, n.actor.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { npc: n }; } }
     for (const m of party.members) { const s = screen(m.pos.x, m.h * .55, m.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { member: m }; } }
     for (const it of interactables) { if (it.when && !it.when()) continue; const s = screen(it.x, it.h * .6, it.z), d = Math.hypot(s.x - cx, s.y - cy) * .9; if (d < bestD * 1.25) { bestD = d; best = { thing: it }; } }
-    return best;
+    if (best) return best;
+    // 3. Close to a prop on screen (a finger just beside the bench): that counts too, but only quite close, so walking past is still a walk.
+    let bp = null, bpD = Math.min(innerWidth, innerHeight) * .04;
+    for (const p of props) { if (p.spread) continue; const s = screen(p.x, Math.min(p.h, 2) * .4, p.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bpD) { bpD = d; bp = { prop: p }; } }
+    return bp;
   }
-  let downAt = null;
+  // Go to something and use it (or use it at once when she is already there).
+  function approach(x, z, r, then) {
+    const d = Math.hypot(sofia.pos.x - x, sofia.pos.z - z);
+    if (d <= r) { then(); return; }
+    const k = Math.max(0, (d - r * .6) / d); walkTo(sofia.pos.x + (x - sofia.pos.x) * k, sofia.pos.z + (z - sofia.pos.z) * k, then, .3);
+  }
+  function activate(p) {
+    if (p.thing) { const it = p.thing; mark(it.x, it.z, 'thing'); approach(it.x, it.z, it.r, () => use(it)); }
+    else if (p.prop) { const q = p.prop.spread && p.point ? { ...p.prop, x: p.point.x, z: p.point.z } : p.prop; mark(q.x, q.z, 'thing'); approach(q.x, q.z, q.r, () => { if (q.face !== false) sofia.face(q.x, q.z); listeners.prop(q); }); }
+    else if (p.npc) { const a = p.npc.actor, d = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z); const go = () => { sofia.face(a.pos.x, a.pos.z); a.face(sofia.pos.x, sofia.pos.z); listeners.tapActor(p.npc); }; if (d < 2.4) go(); else { const k = (d - 1.6) / d; walkTo(sofia.pos.x + (a.pos.x - sofia.pos.x) * k, sofia.pos.z + (a.pos.z - sofia.pos.z) * k, go, .3); } }
+    else if (p.member) listeners.tapActor({ member: p.member, actor: p.member, id: p.member.id });
+  }
+  // Using a thing: she turns to it and reaches out, it bounces (or its door opens), then its action runs.
+  function use(it) {
+    if (it.when && !it.when()) return;
+    if (Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
+    if (it.gesture !== false && !sofia.busy) sofia.act(it.gesture || 'reach', .5);
+    if (it.obj && it.anim !== false) poke(it.obj, it.anim || 'squash');
+    if (it.door) poke(it.door, 'open');
+    if (it.slide) poke(it.slide, 'slideOpen');
+    for (const [o, k, opt] of it.pokes || []) poke(o, k, opt);
+    it.action?.();
+  }
+  let downAt = null, pending = null;
   canvas.addEventListener('pointerdown', e => {
     if (!input) return; e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
     downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
-    const p = pickAt(e.clientX, e.clientY);
-    if (p) {
-      holding = false;
-      if (p.thing) { const it = p.thing, d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r) { it.action?.(); return; } const k = (d - it.r * .6) / d; walkTo(sofia.pos.x + (it.x - sofia.pos.x) * k, sofia.pos.z + (it.z - sofia.pos.z) * k, () => it.action?.(), .3); }
-      else if (p.npc) { const a = p.npc.actor, d = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z); const go = () => { sofia.face(a.pos.x, a.pos.z); a.face(sofia.pos.x, sofia.pos.z); listeners.tapActor(p.npc); }; if (d < 2.4) go(); else { const k = (d - 1.6) / d; walkTo(sofia.pos.x + (a.pos.x - sofia.pos.x) * k, sofia.pos.z + (a.pos.z - sofia.pos.z) * k, go, .3); } }
-      else if (p.member) listeners.tapActor({ member: p.member, actor: p.member, id: p.member.id });
-      return;
-    }
-    const g = groundAt(e.clientX, e.clientY); if (g) { holding = true; walkTo(g.x, g.z); }
+    pending = pickAt(e.clientX, e.clientY);
+    if (pending) { holding = false; return; } // decided when the finger lifts
+    const g = groundAt(e.clientX, e.clientY); if (g) { holding = true; walkTo(g.x, g.z); mark(g.x, g.z, 'walk'); }
   });
-  canvas.addEventListener('pointermove', e => { if (!input || !holding) return; const g = groundAt(e.clientX, e.clientY); if (g) walkTo(g.x, g.z); });
-  const up = () => { holding = false; };
+  canvas.addEventListener('pointermove', e => {
+    if (!input) return;
+    if (pending && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 18) { pending = null; holding = true; } // a drag: walk
+    if (!holding) return; const g = groundAt(e.clientX, e.clientY); if (g) walkTo(g.x, g.z);
+  });
+  const up = e => {
+    holding = false;
+    if (pending && input && e.type === 'pointerup') activate(pending);
+    pending = null;
+  };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   // Keyboard too (arrows / WASD), for a PC.
   const keys = new Set();
   addEventListener('keydown', e => { if (/^Arrow|^[wasd]$/i.test(e.key)) { keys.add(e.key.toLowerCase()); } });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+  // ---- Animations for using things (poke) ----
+  // squash: a springy bounce; wobble: a sway; shake: a tree's rustle; hop: a jump; spin: round once; open: a door on its hinge
+  // (rotation.y, out and back); slideOpen: sliding glass doors (children apart and back); roll: a garage door (up and back down).
+  const pokes = new Map(), DUR = { squash: .7, wobble: 1, shake: .9, hop: .8, spin: .9, open: 1.9, slideOpen: 1.9, roll: 2.4, nod: .7 };
+  function poke(obj, kind = 'squash', o = {}) {
+    if (!obj) return;
+    let a = pokes.get(obj);
+    if (a) restore(obj, a.base);
+    else a = { base: { p: obj.position.clone(), r: obj.rotation.clone(), s: obj.scale.clone(), kids: obj.children.map(c => c.position.clone()) } };
+    Object.assign(a, { kind, t: 0, dur: o.dur ?? DUR[kind] ?? .8, amp: o.amp ?? 1, fn: o.fn || null });
+    pokes.set(obj, a);
+  }
+  function restore(obj, b) { obj.position.copy(b.p); obj.rotation.copy(b.r); obj.scale.copy(b.s); obj.children.forEach((c, i) => b.kids[i] && c.position.copy(b.kids[i])); }
+  const env = (k, i = .18, o = .3) => Math.min(1, k / i, (1 - k) / o); // out, hold, back
+  function stepPokes(dt) {
+    for (const [obj, a] of pokes) {
+      a.t += dt; const k = Math.min(1, a.t / a.dur), d = 1 - k, b = a.base, A = a.amp;
+      restore(obj, b);
+      if (a.kind === 'squash') { const q = Math.sin(k * Math.PI * 3) * .16 * d * A; obj.scale.set(b.s.x * (1 + q * .6), b.s.y * (1 - q), b.s.z * (1 + q * .6)); }
+      else if (a.kind === 'wobble') obj.rotation.z = b.r.z + Math.sin(k * Math.PI * 5) * .14 * d * A;
+      else if (a.kind === 'shake') { obj.rotation.z = b.r.z + Math.sin(a.t * 38) * .07 * d * A; obj.rotation.x = b.r.x + Math.cos(a.t * 31) * .05 * d * A; }
+      else if (a.kind === 'hop') obj.position.y = b.p.y + Math.abs(Math.sin(k * Math.PI * 2)) * .35 * d * A;
+      else if (a.kind === 'spin') obj.rotation.y = b.r.y + (k * k * (3 - 2 * k)) * Math.PI * 2;
+      else if (a.kind === 'nod') obj.rotation.x = b.r.x - Math.sin(k * Math.PI * 2) * .15 * A;
+      else if (a.kind === 'open') obj.rotation.y = b.r.y - 1.35 * env(k) * A;
+      else if (a.kind === 'slideOpen') obj.children.forEach((c, i) => { if (b.kids[i]) c.position.x = b.kids[i].x + Math.sign(b.kids[i].x || (i ? 1 : -1)) * .8 * env(k) * A; });
+      else if (a.kind === 'roll') obj.position.y = b.p.y + 2 * env(k, .25, .3) * A;
+      a.fn?.(obj, k, a.t, b);
+      if (k >= 1) { restore(obj, b); pokes.delete(obj); }
+    }
+  }
+  // ---- Marks on the ground: a ring where she is going, and a soft glow under what is near enough to use ----
+  const markGeo = new T.RingGeometry(.3, .42, 32), marks = [];
+  function mark(x, z, kind = 'walk') {
+    const m = new T.Mesh(markGeo, new T.MeshBasicMaterial({ color: kind === 'walk' ? '#ffffff' : '#ffd34d', transparent: true, opacity: .9, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, .06, z); m.renderOrder = 2; scene.add(m); marks.push({ m, t: 0, big: kind === 'walk' ? 1 : 1.8 });
+  }
+  function stepMarks(dt) {
+    for (let i = marks.length - 1; i >= 0; i--) { const k = marks[i]; k.t += dt; const e = k.t / .55; k.m.scale.setScalar(k.big * (.6 + e * 1.2)); k.m.material.opacity = .9 * (1 - e); if (e >= 1) { scene.remove(k.m); k.m.material.dispose(); marks.splice(i, 1); } }
+  }
+  const glows = [0, 1].map(() => { const m = new T.Mesh(new T.CircleGeometry(1, 32), new T.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); return m; });
+  function stepGlows(time) {
+    glows.forEach((g, i) => {
+      const it = input ? nearList[i] : null; g.visible = !!it; if (!it) return;
+      const r = it.glow ?? Math.min(1.3, it.r * .5); g.position.set(it.x, .045, it.z); g.scale.setScalar(r * (1 + Math.sin(time * 4 + i) * .06)); g.material.opacity = .32 + Math.sin(time * 4 + i) * .08;
+    });
+  }
 
   function placeCamera(k) {
     if (camOverride) return;
@@ -2964,13 +3177,15 @@ function createEngine({ canvas }) {
       a.update(dt, time);
     }
     levelInfo?.update?.(dt, time);
-    // What is near enough to use?
+    stepPokes(dt); stepMarks(dt);
+    // What is near enough to use? A thing already shown stays a little longer as she walks away, so the buttons do not flicker.
     const near = [];
-    for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r) near.push([d, it]); }
+    for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
     near.sort((a, b) => a[0] - b[0]); nearList = near.slice(0, 2).map(x => x[1]);
     const key = nearList.map(i => i.id + ':' + (typeof i.label === 'function' ? i.label() : i.label)).join('|');
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.
+    stepGlows(time);
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
     const L = look.update(dayT, camOverride ? camera.position : sofia.pos);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
@@ -2994,8 +3209,9 @@ function createEngine({ canvas }) {
     resetCamera() { camOverride = null; camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); },
     on(name, fn) { listeners[name] = fn; },
     addCollider(x, z, r) { colliders.push({ x, z, r }); },
-    addThing(it) { interactables.push({ r: 1.8, h: 1.2, ...it }); nearKey = '#'; return it; },
+    addThing, addProp, use, poke, mark, get props() { return props; },
     removeThing(id) { interactables = interactables.filter(i => i.id !== id); nearKey = '#'; },
+    removeProp(p) { props = props.filter(x => x !== p); },
     removeNpc(id) { const n = npcs.find(x => x.id === id); if (n) { scene.remove(n.actor.group); npcs = npcs.filter(x => x !== n); } return n; },
     addNpc(id, x, z, o) { const a = o.actor || actor(id); a.pos.set(x, 0, z); scene.add(a.group); const n = { id, actor: a, home: { x, z }, wander: o.wander ?? 2.5, talk: o.talk, next: 2, goal: null, still: !!o.still }; npcs.push(n); return n; },
     refreshNear() { nearKey = '#'; },
@@ -3055,10 +3271,18 @@ function createUI(engine) {
     const e = { who, node }; emotes.add(e); position(e);
     setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
   }
+  // A word that pops up over a prop she has just used (TRE, BENK …), rises a little and fades: reading in passing.
+  function word(who, text, ms = 1900) {
+    for (const e of [...emotes]) if (e.word && e.who.pos?.x === who.pos?.x && e.who.pos?.z === who.pos?.z) { emotes.delete(e); e.node.remove(); }
+    const node = el('div', 'wordpop', text); bubbles.appendChild(node);
+    const e = { who, node, word: true }; emotes.add(e); position(e);
+    setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
+  }
   // Floating word labels over the things near Sofia (POSTKASSE, SENG, BIL …): reading in passing.
   const labels = new Map();
   function tickLabels() {
     const s = engine.sofia.pos, seen = new Set();
+    if (!engine.input) { for (const [, n] of labels) n.remove(); labels.clear(); return; } // none in a close-up (a meal, a drive)
     for (const it of engine.things) {
       if (!it.sign || (it.when && !it.when())) continue;
       const d = Math.hypot(s.x - it.x, s.z - it.z); if (d > 7.5) continue;
@@ -3085,6 +3309,8 @@ function createUI(engine) {
   function hint(text, ms = 4000) { hintEl.textContent = text; hintEl.classList.remove('hidden'); clearTimeout(hintTimer); if (ms) hintTimer = setTimeout(() => hintEl.classList.add('hidden'), ms); }
   function hideHint() { hintEl.classList.add('hidden'); }
 
+  // The name of the place, big, when the car gets there.
+  function arrive(text, ms = 3000) { const a = $('arrive'); a.textContent = text; a.classList.remove('on'); void a.offsetWidth; a.classList.add('on'); clearTimeout(arrive.t); arrive.t = setTimeout(() => a.classList.remove('on'), ms); }
   function toast(text, ms = 2600) { const t = el('div', '', text); $('toast').appendChild(t); setTimeout(() => t.remove(), ms); }
   // The big card for something new (an unlock, a new friend, a streak prize).
   function banner({ icon = '🎉', title = '', text = '', ok = 'JA! 👍', speak = null, sound = 'fanfare' }) {
@@ -3117,11 +3343,132 @@ function createUI(engine) {
   }
   async function fade(fn) { $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); $('fade').classList.remove('on'); await wait(300); }
 
-  return { talk, closeTalk, emote, tick, setActions, hint, hideHint, toast, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
+  return { talk, closeTalk, emote, word, tick, setActions, hint, hideHint, toast, arrive, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
 }
 
 return{createUI};})();
 const {createUI}=__m_game_ui_js;
+// ---- game/interact.js
+const __m_game_interact_js=(function(){
+// Props: nearly everything in the town can be tapped. A prop has no button and no star: it just does something, with an animation, a sound
+// and its word floating up over it (reading in passing: TRE, BENK, BLOMSTER …). Sofia walks to it, turns to it and reaches out (or sniffs,
+// sits, hops); the prop shakes, bounces or opens; and something small happens: leaves and apples fall, petals fly, the water splashes,
+// a sheep says bæ, the ball rolls away, music notes rise from the xylophone.
+//
+// A place adds a prop with ctx.prop(obj, kind, { word, … }) (engine.js). kind is one of KINDS below, or 'custom' with its own use(p, fx).
+
+
+function createInteract({ engine, ui }) {
+  const T = engine.T, s = engine.sofia, scene = engine.scene;
+  // ---- little effects: leaves, apples, petals, drops, notes, sand ----
+  const bits = [], geo = { leaf: new T.PlaneGeometry(.16, .1), ball: new T.SphereGeometry(1, 10, 8), box: new T.BoxGeometry(1, 1, 1) }, mats = new Map();
+  const mat = c => { if (!mats.has(c)) mats.set(c, new T.MeshStandardMaterial({ color: c, roughness: .8, side: T.DoubleSide })); return mats.get(c); };
+  function bit(kind, color, x, y, z, { vx = rnd(-1, 1), vy = rnd(0, 1), vz = rnd(-1, 1), size = 1, life = 1.6, g = -6, spin = 6, bounce = 0, geom = 'leaf' } = {}) {
+    const m = new T.Mesh(geo[geom], mat(color)); m.position.set(x, y, z); m.scale.setScalar(size); m.castShadow = geom === 'ball';
+    if (geom === 'leaf') m.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6));
+    scene.add(m); bits.push({ m, kind, vx, vy, vz, life, t: 0, g, spin, bounce, size }); return m;
+  }
+  function update(dt) {
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const b = bits[i], m = b.m; b.t += dt;
+      b.vy += b.g * dt; if (b.kind === 'leaf') { b.vy = Math.max(b.vy, -1.1); b.vx += Math.sin(b.t * 5) * dt * 2; }
+      m.position.x += b.vx * dt; m.position.y += b.vy * dt; m.position.z += b.vz * dt;
+      if (b.spin) { m.rotation.x += b.spin * dt; m.rotation.z += b.spin * .7 * dt; }
+      const floor = b.size * (b.kind === 'apple' ? 1 : .02);
+      if (m.position.y < floor) { m.position.y = floor; if (b.bounce && b.vy < -1) { b.vy = -b.vy * b.bounce; b.vx *= .6; b.vz *= .6; if (b.kind === 'apple') sfx.tap(); } else { b.vy = 0; b.vx *= .9; b.vz *= .9; b.spin *= .9; } }
+      const fade = clamp((b.life - b.t) / .4); m.scale.setScalar(b.size * (b.kind === 'apple' ? 1 : fade));
+      if (b.t >= b.life) { scene.remove(m); bits.splice(i, 1); }
+    }
+    // Sitting on a bench or a chair: a tap on the ground gets her up again.
+    if (sitting && engine.walking) standUp();
+  }
+  function clear() { for (const b of bits) scene.remove(b.m); bits.length = 0; sitting = null; }
+  const at = p => ({ pos: { x: p.x, y: 0, z: p.z }, h: p.h ?? 1 });
+  function word(p) { if (p.word) ui.word(at(p), p.word); }
+  function emote(p, icon, ms = 1500) { ui.emote(at(p), icon, ms); }
+
+  // ---- sitting down (benches, sofas, chairs) ----
+  let sitting = null;
+  function sitOn(p, { y = .5, heading = Math.PI, dx = 0, dz = 0, ms = 0 } = {}) {
+    engine.stop(); sitting = { x: s.pos.x, z: s.pos.z };
+    s.pos.set(p.x + dx, 0, p.z + dz); s.heading = heading; s.sit(y); ui.emote(s, pick(['😊', '😌', '🙂']), 1400);
+    if (ms) setTimeout(() => { if (sitting) standUp(); }, ms);
+  }
+  function standUp() { if (!sitting) return; s.stand(); sitting = null; }
+
+  // A sound of its own for each animal.
+  const animal = (p, text, pitch, icon) => { engine.poke(p.hopObj || p.obj, 'hop'); babble(text, pitch); ui.talk(at(p), { text, pitch, ms: 1500, read: false, sound: false }); if (icon) setTimeout(() => emote(p, icon), 500); };
+  const notes = p => { for (let i = 0; i < 3; i++) setTimeout(() => emote(p, pick(['🎵', '🎶']), 1300), i * 220); };
+
+  const KINDS = {
+    // Trees: the leaves rustle and a few fall; an apple tree drops an apple, and she picks it up.
+    tree(p) {
+      s.act('reach', .5); engine.poke(p.obj, 'shake'); sfx.whoosh();
+      const h = (p.h || 3) * .8, col = p.leaf || pick(['#5aa34a', '#6db552', '#8fc75a']);
+      for (let i = 0; i < 7; i++) bit('leaf', i % 3 ? col : '#c9d96a', p.x + rnd(-1, 1), h + rnd(0, 1), p.z + rnd(-1, 1), { vy: rnd(-.5, .5), life: 2.4, g: -2 });
+      if (p.apple) {
+        const ax = p.x + rnd(-.7, .7), az = p.z + rnd(.4, .9);
+        bit('apple', '#e03b3b', ax, h + .6, az, { vx: 0, vz: 0, vy: 0, size: .13, life: 2.2, g: -9.8, spin: 0, bounce: .45, geom: 'ball' });
+        setTimeout(() => { s.act('reach', .5); emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, '🍎'); babble('nam', 1.2); }, 1300);
+      } else if (Math.random() < .35) setTimeout(() => emote(p, pick(['🐿️', '🐦', '🦉'])), 500);
+    },
+    // Bushes: a rustle, and now and then a butterfly or a bird flies out.
+    bush(p) { s.act('reach', .5); engine.poke(p.obj, 'shake'); sfx.whoosh(); for (let i = 0; i < 4; i++) bit('leaf', '#5fae4c', p.x + rnd(-.6, .6), .8, p.z + rnd(-.4, .4), { vy: rnd(.5, 1.5), life: 1.6, g: -2 }); setTimeout(() => emote(p, pick(['🦋', '🐦', '🐞', '🦋'])), 400); },
+    // Flowers: she bends down to smell them, and a few petals fly up.
+    flowers(p) { s.act('sniff', 1.1); engine.poke(p.obj, 'wobble'); setTimeout(() => { sfx.sparkle(); emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, pick(['🌸', '😊', '🌼'])); }, 450); for (let i = 0; i < 6; i++) bit('leaf', pick(['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0']), p.x + rnd(-.4, .4), .4, p.z + rnd(-.4, .4), { vy: rnd(1, 2), life: 1.6, g: -1.5 }); },
+    // Benches, sofas and chairs: she sits down (a tap on the ground and she is up again).
+    bench(p) { sfx.pop(); sitOn(p, p.sit || {}); },
+    rock(p) { s.act('reach', .5); engine.poke(p.obj, 'wobble'); sfx.tap(); setTimeout(() => emote(p, pick(['🐞', '🐌', '🐜', '🪲'])), 300); },
+    lamp(p) { s.act('reach', .5); engine.poke(p.obj, 'wobble', { amp: .5 }); sfx.tap(); emote({ x: p.x, z: p.z, h: 3.3 }, '💡'); },
+    sign(p) { engine.poke(p.obj, 'wobble', { amp: .6 }); sfx.tap(); },
+    fence(p) { engine.poke(p.obj, 'wobble', { amp: .4 }); sfx.tap(); },
+    // A ball rolls away when she kicks it, and rolls back.
+    ball(p) {
+      s.act('hop', .5); sfx.boing(); const o = p.obj, from = o.position.clone(), dx = p.x - s.pos.x, dz = p.z - s.pos.z, d = Math.hypot(dx, dz) || 1, far = 2.2;
+      engine.poke(o, 'squash', { dur: 1.6, fn: (obj, k) => { const e = Math.sin(k * Math.PI); obj.position.set(from.x + dx / d * far * e, from.y + Math.abs(Math.sin(k * Math.PI * 3)) * .5 * (1 - k), from.z + dz / d * far * e); obj.rotation.x = k * 12; } });
+    },
+    // Water: a splash and ripples.
+    water(p) { s.act('reach', .5); sfx.splash(); const x = p.wx ?? p.x, z = p.wz ?? p.z; engine.mark(x, z, 'walk'); setTimeout(() => engine.mark(x, z, 'walk'), 200); for (let i = 0; i < 8; i++) bit('drop', '#bfe6ff', x + rnd(-.3, .3), .2, z + rnd(-.3, .3), { vy: rnd(2, 3.5), vx: rnd(-1, 1), vz: rnd(-1, 1), size: .05, life: .9, g: -9, geom: 'ball', spin: 0 }); emote(p, '💦'); },
+    sand(p) { s.act('sniff', .9); sfx.whoosh(); for (let i = 0; i < 8; i++) bit('sand', '#e9cf85', p.x + rnd(-.3, .3), .2, p.z + rnd(-.3, .3), { vy: rnd(1.5, 3), size: .05, life: 1, g: -9, geom: 'ball', spin: 0 }); setTimeout(() => emote(p, pick(['🏰', '⭐', '🐚'])), 600); },
+    hay(p) { s.act('hop', .8); sfx.boing(); engine.poke(p.obj, 'squash'); for (let i = 0; i < 8; i++) bit('leaf', '#e8c66a', p.x + rnd(-.5, .5), 1, p.z + rnd(-.5, .5), { vy: rnd(1, 2.5), life: 1.4, g: -4 }); },
+    sheep: p => animal(p, 'Bææææ!', .9, '🐑'),
+    hen: p => { animal(p, 'Kakaka!', 1.9); for (let i = 0; i < 3; i++) bit('leaf', '#fbf8f0', p.x, .5, p.z, { vy: rnd(1, 2), life: 1.2, g: -3 }); },
+    cow: p => animal(p, 'Møøøø!', .55, '🥛'),
+    horse: p => animal(p, 'Vrinsk!', .8, '🥕'),
+    duck: p => animal(p, 'Kvakk!', 1.3, '💛'),
+    fish: p => { engine.poke(p.obj, 'wobble'); sfx.splash(); emote(p, pick(['🐟', '🐠', '🫧'])); },
+    tractor(p) { engine.poke(p.obj, 'hop', { amp: .4 }); sfx.engine(); setTimeout(() => sfx.engine(), 300); emote(p, '🚜'); },
+    // Music: a note for each tap, up the scale.
+    music(p) { s.act('reach', .5); engine.poke(p.obj, 'squash', { amp: .4 }); p.n = ((p.n ?? -1) + 1) % 8; sfx.ladder(p.n); setTimeout(() => sfx.ladder(p.n + 2), 160); notes(p); },
+    toy(p) { s.act('reach', .5); engine.poke(p.obj, p.anim || 'spin'); sfx.pop(); if (p.icon) emote(p, p.icon); },
+    // Something to look at or touch: it bounces; an icon says what it is about.
+    thing(p) { if (p.gesture !== false) s.act(p.gesture || 'reach', .5); engine.poke(p.obj, p.anim || 'squash', { amp: p.amp ?? 1 }); (sfx[p.sound] || sfx.pop)(); if (p.icon) emote(p, p.icon); },
+  };
+  function use(p) {
+    if (sitting) standUp();
+    const k = p.use || KINDS[p.kind] || KINDS.thing;
+    k(p, api); word(p);
+  }
+  const api = { use, update, clear, bit, emote, sitOn, standUp, word, get sitting() { return !!sitting; } };
+  return api;
+}
+
+// Scenery that can be tapped: the kit's trees, bushes, flowers, benches, rocks and lamps, each made a prop with its word.
+const TREE_WORD = { spruce: 'GRAN', birch: 'BJØRK', apple: 'EPLETRE', round: 'TRE' };
+function decorate(ctx) {
+  const { kit, group } = ctx;
+  return {
+    tree(x, z, o = {}) { const g = kit.tree(group, x, z, o), k = o.kind || 'round'; ctx.prop(g, 'tree', { word: TREE_WORD[k], h: (k === 'spruce' ? 4.2 : 3.4) * (o.s || 1), apple: k === 'apple', leaf: k === 'spruce' ? '#3f7d4a' : null, r: 1.7 }); return g; },
+    bush(x, z, s = 1, c) { const g = kit.bush(group, x, z, s, c); ctx.prop(g, 'bush', { word: 'BUSK', h: s, r: 1.4 }); return g; },
+    flowers(x, z, n, spread, seed) { const g = kit.flowers(group, x, z, n, spread, seed); ctx.prop(g, 'flowers', { word: 'BLOMSTER', h: .5, r: 1.2 + (spread || 1) * .5 }); return g; },
+    bench(x, z, rot = 0) { const g = kit.bench(group, x, z, rot); ctx.collide(x, z, 1); ctx.prop(g, 'bench', { word: 'BENK', h: 1, r: 1.6, sit: { y: .5, heading: Math.PI + rot, dx: Math.sin(rot) * .05, dz: Math.cos(rot) * .05 } }); return g; },
+    rock(x, z, s = 1) { const m = kit.rock(group, x, z, s); ctx.prop(m, 'rock', { word: 'STEIN', h: .6 * s, r: 1.2 + s * .4 }); return m; },
+    lamp(x, z) { const g = kit.lampPost(group, x, z); ctx.prop(g, 'lamp', { word: 'LYKT', h: 3, r: 1.3 }); return g; },
+  };
+}
+
+return{createInteract,decorate};})();
+const {createInteract,decorate}=__m_game_interact_js;
 // ---- game/minigames.js
 const __m_game_minigames_js=(function(){
 // The word games' common frame: a panel over the world, a row of dots (one per task), stars, and the rules that make guessing pointless.
@@ -3599,85 +3946,122 @@ const {writeGame,createSkate}=__m_game_games_write_js;
 const __m_game_home_js=(function(){
 // Home: Herlofsons veg 3A, as the car game draws it (dark brown timber, a charcoal gable roof, white trims, a garage, a stone wall and
 // a planted slope), with the car in the drive, the mailbox by the road, and Pusen the cat. Inside: the bed, the bathroom basin with
-// the toothbrush, the kitchen table, and the tooth-brushing chart on the wall that fills with stars as the streak grows.
+// the toothbrush, the kitchen table with four chairs (Sofia sits at it to eat, as in the other games), her PEG backpack beside her chair
+// (PEG is its own meal, not a way to eat the food on the table), and the tooth-brushing chart on the wall that fills with stars.
 
+
+// The house and the garage (also seen at the end of the drive home).
+function homeFacade(kit, T, g) {
+  const H = kit.house(g, { x: 0, z: -6.2, w: 9, d: 6.5, h: 3.4, wall: '#5a3d2b', roof: '#585d66', trim: '#fbf7ee', door: '#2a2f33', windows: 2, roofH: 2.1 });
+  const garage = kit.house(g, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 2.8, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2 });
+  garage.hinge.visible = false;
+  // The garage door rolls up (poke 'roll'): a grey door with ribs.
+  const gd = new T.Group(); gd.position.set(7.2, 0, -3.35); g.add(gd);
+  kit.box(3.4, 2.3, .1, '#8d9399', 0, 0, 0, gd); for (let i = 0; i < 6; i++) kit.box(3.4, .04, .12, '#71777d', 0, .3 + i * .36, .02, gd);
+  kit.box(3.5, 2.35, .05, '#2b2f33', 7.2, 0, -3.42, g);
+  return { H, garage, gd };
+}
 
 const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
+  carSpot: { x: 6.5, z: 2.2 }, view: { x: 2, z: -6 },
+  landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' }); kit.mailbox(g, -3.2, 9.3, 0); for (const [x, z] of [[-10, 8.3], [-4, 8.2]]) kit.flowers(g, x, z, 7, 1.1, x); },
   build(ctx) {
-    const { T, kit, group } = ctx;
+    const { T, kit, group } = ctx, D = decorate(ctx);
     kit.ground(group, { w: 140, d: 140, color: '#86c266', color2: '#a2d27b', seed: 3 });
     // The road in front, the drive up to the garage, and a path to the door.
     kit.path(group, [[-60, 13], [60, 13]], { w: 6, color: '#70757a' });
     kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' });
     kit.path(group, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3' });
-    const H = kit.house(group, { x: 0, z: -6.2, w: 9, d: 6.5, h: 3.4, wall: '#5a3d2b', roof: '#585d66', trim: '#fbf7ee', door: '#2a2f33', windows: 2, roofH: 2.1 });
-    ctx.wall(-4.5, -9.45, 4.5, -2.95);
-    // The garage beside the house, with a grey door that rolls up.
-    const garage = kit.house(group, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 2.8, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2 });
-    kit.box(3.4, 2.3, .1, '#8d9399', 7.2, 0, -3.35, group); for (let i = 0; i < 6; i++) kit.box(3.4, .04, .12, '#71777d', 7.2, .3 + i * .36, -3.33, group);
-    ctx.wall(4.9, -9.4, 9.5, -3.3); void garage;
+    const { H, garage, gd } = homeFacade(kit, T, group);
+    ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
     // The stone wall along the road, with the planted slope above it.
-    for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, group); }
+    const stones = new T.Group(); group.add(stones);
+    for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, stones); }
     ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6);
-    for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) kit.flowers(group, x, z, 7, 1.1, x);
-    kit.bush(group, -12, 7.5, 1.2); kit.bush(group, 12.5, 7.8, 1); kit.bush(group, -5.8, -2.4, .9, '#4e9a46');
-    // Garden: an apple tree, a bench, flowers by the door.
-    kit.tree(group, -9, 1, { kind: 'apple', s: 1.25 }); ctx.collide(-9, 1, .6);
-    kit.bench(group, -6.5, 3.5, .4); ctx.collide(-6.5, 3.5, 1);
-    kit.flowers(group, -2.4, -2.2, 6, .6, 2); kit.flowers(group, 2.4, -2.2, 6, .6, 5);
+    for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) D.flowers(x, z, 7, 1.1, x);
+    D.bush(-12, 7.5, 1.2); D.bush(12.5, 7.8, 1); D.bush(-5.8, -2.4, .9, '#4e9a46');
+    // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
+    D.tree(-9, 1, { kind: 'apple', s: 1.25 }); ctx.collide(-9, 1, .6);
+    D.bench(-6.5, 3.5, .4);
+    D.flowers(-2.4, -2.2, 6, .6, 2); D.flowers(2.4, -2.2, 6, .6, 5);
+    const ball = kit.ball(.32, '#ff7aa8', -3, .32, 5, group); kit.ball(.325, '#ffffff', -3, .32, 5, group).scale.set(.33, .33, .1); ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // Trees round the edge (spruce and birch, as on Byåsen).
-    for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; kit.tree(group, x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
-    for (const z of [-8, -3, 2, 6]) { kit.tree(group, -15.5, z, { kind: 'spruce', s: 1.4 }); kit.tree(group, 15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
-    kit.lampPost(group, -13, 4); kit.lampPost(group, 12.6, 0);
+    for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; D.tree(x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
+    for (const z of [-8, -3, 2, 6]) { D.tree(-15.5, z, { kind: 'spruce', s: 1.4 }); D.tree(15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
+    D.lamp(-13, 4); D.lamp(12.6, 0);
     // The mailbox by the road; its flag is up when there is a letter.
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
-    ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', action: () => GAME.mailbox() });
-    ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', action: () => GAME.goInside() });
-    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', action: () => GAME.garage() });
+    ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
+    ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
+    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], action: () => setTimeout(() => GAME.garage(), 500) });
+    ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
     if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: 0, z: -1.6, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
+      spawn: { x: 0, z: -1.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
       update(dt, time) { mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2; },
     };
   },
 };
 
+// A chair for the table: a seat, four legs and a back. Local: the one sitting faces −z (as the models do), the back is at +z.
+function chair(kit, T, parent, x, z, heading, colour = '#f48fb1') {
+  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = heading; parent.add(g);
+  kit.box(.62, .08, .62, colour, 0, .47, 0, g);
+  for (const [lx, lz] of [[-.26, -.26], [.26, -.26], [-.26, .26], [.26, .26]]) kit.box(.06, .47, .06, '#a0683f', lx, 0, lz, g);
+  kit.box(.62, .62, .07, colour, 0, .55, .28, g); kit.box(.07, .62, .07, '#a0683f', -.28, .55, .28, g); kit.box(.07, .62, .07, '#a0683f', .28, .55, .28, g);
+  return g;
+}
+
 // Inside the house. One cosy room seen from the front, the front wall left out (as a doll's house).
 const HOUSE = {
-  id: 'huset', name: 'HJEMME', interior: true,
+  id: 'huset', name: 'HJEMME', interior: true, outer: 'hjem',
   build(ctx) {
     const { T, kit, group } = ctx;
     const W = 14, D = 9;
     kit.box(W, .1, D, kit.mat('#c99a6b', { rough: .8 }), 0, -.1, 0, group);
     for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, '#b5875a', x, 0, 0, group);
     kit.box(W, 4, .2, '#f6e7d2', 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, '#f3dcc6', -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, '#f3dcc6', W / 2, 0, -D * .225, group);
-    kit.box(.2, 1.1, D * .45, '#f3dcc6', -W / 2, 0, D * .275, group); kit.box(.2, 1.1, D * .45, '#f3dcc6', W / 2, 0, D * .275, group);
+    // The front of the side walls is low (a doll's house); on the left a door out, on its hinge.
+    kit.box(.2, 1.1, 1.95, '#f3dcc6', -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, '#f3dcc6', -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, '#f3dcc6', W / 2, 0, D * .275, group);
+    kit.box(.26, 2.3, .14, '#fbf7ee', -W / 2, 0, 2.38, group); kit.box(.26, 2.3, .14, '#fbf7ee', -W / 2, 0, 3.62, group); kit.box(.26, .16, 1.38, '#fbf7ee', -W / 2, 2.25, 3, group);
+    const exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
+    kit.box(1.1, 2.2, .1, '#8a5a3b', .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor); kit.box(.7, .5, .02, '#a87452', .55, 1.3, .06, exitDoor);
     kit.box(W, .3, .25, '#fbf7ee', 0, 0, -D / 2 + .12, group);
     ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
     // The window, showing the sky outside (its colour follows the day).
     const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' });
-    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, group); const win = kit.mesh(new T.PlaneGeometry(2.3, 1.5), sky, 0, 2.3, -D / 2 + .18, 1, 1, 1, group, false);
-    kit.box(.08, 1.5, .1, '#fbf7ee', 0, 1.55, -D / 2 + .2, group);
-    const moon = kit.mesh(kit.G.sph, new T.MeshBasicMaterial({ color: '#fff6cc' }), .6, 2.6, -D / 2 + .2, .16, .16, .02, group, false);
-    // The bed, back left: a frame, mattress, a pink duvet and a pillow.
+    const winG = new T.Group(); group.add(winG);
+    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, winG); kit.mesh(new T.PlaneGeometry(2.3, 1.5), sky, 0, 2.3, -D / 2 + .18, 1, 1, 1, winG, false);
+    kit.box(.08, 1.5, .1, '#fbf7ee', 0, 1.55, -D / 2 + .2, winG);
+    const moon = kit.mesh(kit.G.sph, new T.MeshBasicMaterial({ color: '#fff6cc' }), .6, 2.6, -D / 2 + .2, .16, .16, .02, winG, false);
+    ctx.prop(winG, 'custom', { word: 'VINDU', x: 0, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.engine.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : ctx.engine.look.last?.h >= 18 ? '🌇' : pick(['☀️', '🐦', '☁️'])); } });
+    // The bed, back left: a frame, mattress, a pink duvet, a pillow and her teddy.
     const bed = new T.Group(); bed.position.set(-4.6, 0, -2.9); group.add(bed);
     kit.box(2.2, .45, 3.4, '#a0683f', 0, 0, 0, bed); kit.box(2.3, 1.3, .2, '#a0683f', 0, 0, -1.7, bed); kit.box(2.1, .3, 3.2, '#ffffff', 0, .45, 0, bed);
     const duvet = kit.box(2.14, .22, 2.2, '#f48fb1', 0, .72, .5, bed); kit.box(1.3, .25, .7, '#fffdf6', 0, .78, -1.15, bed);
+    const teddy = new T.Group(); teddy.position.set(-5.4, .95, -3.8); group.add(teddy);
+    kit.ball(.22, '#c98a4e', 0, .2, 0, teddy); kit.ball(.16, '#c98a4e', 0, .5, 0, teddy); for (const sx of [-1, 1]) { kit.ball(.06, '#c98a4e', sx * .12, .64, 0, teddy); kit.ball(.07, '#c98a4e', sx * .2, .25, .05, teddy); }
+    kit.ball(.05, '#f0d2b0', 0, .47, .14, teddy);
+    ctx.prop(teddy, 'toy', { word: 'BAMSE', x: -5, z: -2.2, h: 1.6, r: 2, anim: 'hop', icon: '❤️' });
     ctx.wall(-5.8, -4.6, -3.4, -1.1);
-    ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', action: () => GAME.bed() });
+    ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', obj: bed, anim: false, gesture: false, action: () => GAME.bed() });
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
     kit.box(2.8, .05, 2.4, '#d8eef5', 4.9, 0, -3.1, group);
-    kit.box(1.4, .9, .8, '#fbf7ee', 4.9, 0, -4, group); kit.box(1.1, .12, .6, '#e6f3f7', 4.9, .9, -4, group);
-    kit.box(1.3, 1.3, .06, '#fbf7ee', 4.9, 1.65, -4.4, group); kit.box(1.1, 1.1, .07, kit.mat('#dff3fb', { rough: .05 }), 4.9, 1.75, -4.38, group);
-    kit.cyl(.12, .3, '#7fd1c7', 5.4, 1, -4, group); kit.cyl(.025, .45, '#f48fb1', 5.38, 1.1, -4, group); kit.cyl(.03, .35, '#ffd34d', 5.45, 1.1, -3.98, group);
+    const basin = new T.Group(); group.add(basin);
+    kit.box(1.4, .9, .8, '#fbf7ee', 4.9, 0, -4, basin); kit.box(1.1, .12, .6, '#e6f3f7', 4.9, .9, -4, basin);
+    kit.cyl(.12, .3, '#7fd1c7', 5.4, 1, -4, basin); kit.cyl(.025, .45, '#f48fb1', 5.38, 1.1, -4, basin); kit.cyl(.03, .35, '#ffd34d', 5.45, 1.1, -3.98, basin);
+    const mirror = new T.Group(); group.add(mirror);
+    kit.box(1.3, 1.3, .06, '#fbf7ee', 4.9, 1.65, -4.4, mirror); kit.box(1.1, 1.1, .07, kit.mat('#dff3fb', { rough: .05 }), 4.9, 1.75, -4.38, mirror);
     ctx.wall(4, -4.6, 5.8, -3.5);
-    ctx.thing({ id: 'brush', x: 4.9, z: -2.8, r: 2, h: 1.6, sign: 'TANNBØRSTE', emoji: '🪥', label: 'PUSS TENNER', cls: 'mint', action: () => GAME.brush() });
+    ctx.thing({ id: 'brush', x: 4.9, z: -2.8, r: 2, h: 1.6, sign: 'TANNBØRSTE', emoji: '🪥', label: 'PUSS TENNER', cls: 'mint', obj: basin, anim: false, gesture: false, action: () => GAME.brush() });
+    ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 4.9, z: -3.2, h: 2.4, r: 1.8, use: (p, fx) => { const s = ctx.engine.sofia; s.face(4.9, -5); s.act('wave', 1.4); setTimeout(() => fx.emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, pick(['😊', '😄', '🥰'])), 400); sfx.sparkle(); } });
     // The tooth-brushing chart on the back wall: one star for each brushing in the streak (ten places).
     const chartC = document.createElement('canvas'); chartC.width = 512; chartC.height = 256; const chartT = new T.CanvasTexture(chartC); chartT.colorSpace = T.SRGBColorSpace;
     const chart = kit.mesh(new T.PlaneGeometry(2.4, 1.2), new T.MeshBasicMaterial({ map: chartT }), 2.6, 2.4, -D / 2 + .13, 1, 1, 1, group, false);
+    ctx.prop(chart, 'custom', { word: 'TANNPUSS', x: 2.6, z: -D / 2 + 1, h: 2.8, r: 2, use: (p, fx) => { ctx.engine.poke(chart, 'squash', { amp: .4 }); sfx.star(); GAME.ui.toast(`🪥 ${SAVE.streak} på rad${SAVE.streak >= 10 ? ' 👑' : ''}`); } });
     let chartKey = '';
     function drawChart() {
       const n = SAVE.streak, key = n + '|' + SAVE.germ; if (key === chartKey) return; chartKey = key;
@@ -3689,26 +4073,36 @@ const HOUSE = {
       if (SAVE.germ) { q.font = '50px sans-serif'; q.fillText('🦠', 60, 56); }
       chartT.needsUpdate = true;
     }
-    // The kitchen table, front right, with three chairs, and Sofia's PEG backpack by her chair.
-    const table = new T.Group(); table.position.set(2.4, 0, .6); group.add(table);
-    kit.cyl(1.2, .08, '#e9c89a', 0, .85, 0, table); kit.cyl(.12, .85, '#a0683f', 0, 0, 0, table);
-    for (const [cx, cz] of [[-1.6, .3], [1.6, .3], [0, 1.6]]) { kit.box(.7, .5, .7, '#f48fb1', cx, 0, cz, table); kit.box(.7, .7, .1, '#f48fb1', cx, .5, cz + (cz > 1 ? .35 : 0), table); }
-    ctx.collide(2.4, .6, 1.3);
-    const peg = createPegBag(T); peg.bag.scale.setScalar(1.35); peg.bag.position.set(4.6, 0, 1.5); peg.bag.rotation.y = -.6; group.add(peg.bag); peg.bag.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    ctx.thing({ id: 'table', x: 2.4, z: 2.4, r: 2.2, h: 1.3, sign: 'BORD', emoji: '🍽️', label: 'SPISE', cls: 'sun', action: () => GAME.meal() });
-    // A rug, a plant and a toy shelf with the car.
+    // The kitchen table, front right: round, with four chairs. Sofia's is at the back, facing the room (and the camera), so her face shows
+    // while she eats; the friends sit at the sides and the front. Her PEG backpack stands beside her chair.
+    const TX = 2.6, TZ = 1.25, TOP = .85;
+    const table = new T.Group(); table.position.set(TX, 0, TZ); group.add(table);
+    kit.cyl(1.15, .08, '#e9c89a', 0, TOP - .08, 0, table); kit.cyl(1.17, .03, '#d9b483', 0, TOP - .11, 0, table); kit.cyl(.12, TOP - .08, '#a0683f', 0, 0, 0, table); kit.cyl(.5, .05, '#a0683f', 0, 0, 0, table);
+    const seats = [{ x: TX, z: TZ - 1.4, heading: Math.PI }, { x: TX - 1.4, z: TZ, heading: -Math.PI / 2 }, { x: TX + 1.4, z: TZ, heading: Math.PI / 2 }, { x: TX, z: TZ + 1.4, heading: 0 }];
+    const chairs = seats.map((c, i) => chair(kit, T, group, c.x, c.z, c.heading, ['#f48fb1', '#7fc7ff', '#ffd34d', '#7fd26b'][i]));
+    ctx.collide(TX, TZ, 1.25); for (const c of seats) ctx.collide(c.x, c.z, .35);
+    const peg = createPegBag(T); peg.bag.scale.setScalar(1.6); peg.bag.position.set(seats[0].x + .85, 0, seats[0].z + .15); peg.bag.rotation.y = .5; group.add(peg.bag); peg.bag.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    ctx.collide(peg.bag.position.x, peg.bag.position.z, .3);
+    ctx.thing({ id: 'table', x: TX, z: TZ + .3, r: 2.3, h: 1.3, sign: 'BORD', emoji: '🍽️', label: 'SPISE', cls: 'sun', obj: table, anim: false, gesture: false, glow: 1.4, action: () => GAME.meal() });
+    ctx.thing({ id: 'peg', x: peg.bag.position.x + .2, z: peg.bag.position.z + .3, r: 1.5, h: 1.2, sign: 'PEG', emoji: '🎒', label: 'PEG', cls: 'pink', obj: peg.bag, gesture: false, glow: .7, action: () => GAME.peg() });
+    // A rug, a plant, a toy shelf with balls, a ceiling lamp.
     const rug = kit.mesh(kit.G.disc, kit.mat('#b98cf0', { rough: 1 }), -1.6, .015, .8, 2, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
-    kit.cyl(.35, .6, '#d9784a', -6.2, 0, 2.8, group); kit.mesh(kit.G.ico, kit.mat('#4e9a46', { flat: true }), -6.2, 1.1, 2.8, .6, .7, .6, group);
+    ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.9, use: () => { const s = ctx.engine.sofia; s.act('spin', 1); sfx.whoosh(); } });
+    const plant = new T.Group(); plant.position.set(-6.2, 0, 2.8); group.add(plant);
+    kit.cyl(.35, .6, '#d9784a', 0, 0, 0, plant); kit.mesh(kit.G.ico, kit.mat('#4e9a46', { flat: true }), 0, 1.1, 0, .6, .7, .6, plant);
+    ctx.prop(plant, 'custom', { word: 'PLANTE', h: 1.6, r: 1.6, use: (p, fx) => { ctx.engine.sofia.act('reach', .6); ctx.engine.poke(plant, 'squash'); for (let i = 0; i < 6; i++) fx.bit('drop', '#7fc7ff', -6.2 + Math.random() * .4 - .2, 1.6, 2.8, { vy: -1, vx: 0, vz: 0, size: .04, life: .6, g: -6, geom: 'ball', spin: 0 }); fx.emote(p, '💧'); sfx.splash(); } });
+    ctx.collide(-6.2, 2.8, .5);
     kit.box(2.4, 1.1, .6, '#a0683f', -1.4, 0, -4.1, group); kit.box(2.2, .06, .5, '#c48a5a', -1.4, .55, -4.05, group);
-    for (let i = 0; i < 4; i++) kit.ball(.16, ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b'][i], -2.2 + i * .5, 1.27, -4.1, group);
+    ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b'].forEach((c, i) => { const b = kit.ball(.16, c, -2.2 + i * .5, 1.27, -4.1, group); ctx.prop(b, 'toy', { word: 'BALL', x: -2.2 + i * .5, z: -3.3, h: 1.5, r: 1.6, anim: 'hop' }); });
     ctx.wall(-2.7, -4.6, -.1, -3.7);
+    const lampG = new T.Group(); group.add(lampG);
+    kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
     // The front door, front left.
-    kit.box(1.4, .05, .9, '#8a5a3b', -5.2, 0, 4.2, group);
-    ctx.thing({ id: 'out', x: -5.2, z: 3.8, r: 1.8, h: 1, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', action: () => GAME.goOutside() });
+    ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: -5.2, z: 2.6, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
-      bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: 2.4, z: .6 }, table, peg,
+      spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
+      bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
@@ -3716,62 +4110,658 @@ const HOUSE = {
     };
   },
 };
+HOME.inside = HOUSE;
 
-return{HOME,HOUSE};})();
-const {HOME,HOUSE}=__m_game_home_js;
-// ---- game/places.js
-const __m_game_places_js=(function(){
-// The places to drive to. Each has a friend or two who live there, a game, something to visit, and something to unlock.
-// The names and the places are from Sofia's car game (Byåsen, Trondheim): KIWI, Skjermvegen barnehage, Ludvig at Bøckmans veg 102,
-// Lianvannet with the big duck, Dalgård ishall; and from her space game, the rocket. The farm is new: it is where the pig lives.
-// Places open one by one as she collects stars (need), so there is always somewhere new to look forward to.
+return{HOME,chair,HOUSE};})();
+const {HOME,chair,HOUSE}=__m_game_home_js;
+// ---- game/meal.js
+const __m_game_meal_js=(function(){
+// Meals at home, as in the other games: Sofia sits down on her own chair at the kitchen table, the friends with her take the other chairs,
+// and the camera comes in close over the table. Two kinds of meal, kept apart:
+//  - SPISE (the table): she reads the menu and picks a dish (pizza, burger, sushi or an egg, food.js). It is served in front of her, and each
+//    tap is one bite: her hand takes a piece, brings it to her mouth, and she chews. Ludvig eats the same with her; the pets get a bowl.
+//  - PEG (the backpack beside her chair): her tube food. The tube goes from the backpack round to the button on her tummy, the lamp on the
+//    pump blinks amber until she taps START, then it is green and the food runs down the tube, and it beeps when it is done (peg.js).
+//    Food from the table never goes through the PEG.
 
 
-// Common scenery: ground, the road along the front where the car parks, and trees round the edge.
-const KEEP = {}; // characters who live at a place but are not friends: made once
-function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12 } = {}) {
-  const { kit, group } = ctx;
-  kit.ground(group, { w: 160, d: 160, color, color2, seed });
-  kit.path(group, [[-70, 13], [70, 13]], { w: 6, color: '#70757a' });
-  kit.path(group, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096' });
-  for (let i = 0; i < 18; i++) { const x = x0 + i * ((x1 - x0) / 17); kit.tree(group, x + (i % 2) * .7, back - (i % 3) * .9, { kind: trees === 'spruce' || i % 3 === 0 ? 'spruce' : i % 3 === 1 ? 'round' : 'birch', s: 1.3 + (i % 4) * .15, seed: seed * 100 + i }); }
-  for (const z of [-8, -3, 2, 7]) { kit.tree(group, x0 - .8, z, { kind: 'spruce', s: 1.4, seed: seed + z }); kit.tree(group, x1 + .8, z + 1, { kind: z % 2 ? 'round' : 'spruce', s: 1.3, seed: seed - z }); }
-  kit.lampPost(group, x0 + 1.2, -2); kit.lampPost(group, x1 - 1.5, 4); kit.lampPost(group, -4, back + 3.5);
-  return { car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
+function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBusy }) {
+  const T = engine.T, s = engine.sofia, ease = k => k * k * (3 - 2 * k);
+  const tween = (ms, fn) => new Promise(res => { const t0 = performance.now(); const step = now => { const k = clamp((now - t0) / ms); fn(ease(k), k); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  const fwd = h => ({ x: -Math.sin(h), z: -Math.cos(h) });
+
+  // ---- sitting down and getting up ----
+  async function sitDown(a, seat, y = .55) {
+    const from = a.pos.clone(), h0 = a.heading, big = a.h > 1.6 && a.def.kind !== 'person';
+    const to = big ? { x: seat.x - fwd(seat.heading).x * .7, z: seat.z - fwd(seat.heading).z * .7 } : seat; // the unicorn stands beside her chair
+    await tween(450, k => { a.pos.set(from.x + (to.x - from.x) * k, Math.sin(k * Math.PI) * .35, from.z + (to.z - from.z) * k); a.heading = h0 + Math.atan2(Math.sin(seat.heading - h0), Math.cos(seat.heading - h0)) * k; });
+    a.pos.y = 0; a.heading = seat.heading; if (!big) a.sit(y);
+  }
+  function getUp(a, seat) { a.stand(); const f = fwd(seat.heading); a.pos.set(seat.x - f.z * .8, 0, seat.z + f.x * .8); }
+  // Everyone to the table: Sofia to her chair (the first), up to three friends to the others.
+  async function toTable(info) {
+    const seat = info.seats[0];
+    await walkThere(seat.x - .8, seat.z + .15);
+    const sits = [sitDown(s, seat)];
+    engine.party.hold(true);
+    SAVE.party.forEach((id, i) => { const a = friendActor(id); sits.push(wait(150 + i * 200).then(() => sitDown(a, info.seats[i + 1]))); });
+    await Promise.all(sits);
+  }
+  function leaveTable(info) {
+    getUp(s, info.seats[0]); s.arm = null; s.model.setLaugh?.(false);
+    SAVE.party.forEach((id, i) => { const a = friendActor(id); a.stand(); a.arm = null; a.model.setLaugh?.(false); getUp(a, info.seats[i + 1]); });
+    engine.party.hold(false); engine.setCamera(null); engine.resetCamera();
+  }
+  // The camera comes in over the table towards Sofia's face (she sits at the back, facing the room); for PEG it comes from her side,
+  // where the backpack stands, so the tube shows.
+  function closeUp(info, peg = false) {
+    const cam = engine.camera, from = cam.position.clone(), fromLook = cam.position.clone().add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(10));
+    const seat = info.seats[0], look = new T.Vector3();
+    const to = peg ? new T.Vector3(seat.x + 3, 3, seat.z + 2.1) : new T.Vector3(seat.x + .4, 3.6, seat.z + 4.6);
+    const toLook = peg ? new T.Vector3(seat.x + .45, .8, seat.z + .15) : new T.Vector3(seat.x, 1.05, seat.z + .5);
+    let k = 0;
+    engine.setCamera((c, dt) => { k = Math.min(1, k + dt / 1.4); const e = ease(k); c.position.lerpVectors(from, to, e); look.lerpVectors(fromLook, toLook, e); c.lookAt(look); });
+  }
+  // Wait for a tap anywhere on the screen or the big button.
+  function tapOrButton(actions) {
+    return new Promise(res => {
+      const canvas = engine.renderer.domElement, done = v => { canvas.removeEventListener('pointerdown', onTap); ui.setActions([]); res(v); };
+      const onTap = e => { e.preventDefault(); done(actions[0].value); };
+      setTimeout(() => canvas.addEventListener('pointerdown', onTap), 250);
+      ui.setActions(actions.map(a => ({ ...a, fn: () => done(a.value) })));
+    });
+  }
+
+  // ---- SPISE ----
+  let busy = false;
+  const parts = []; // dishes and bites to take away afterwards
+  function serve(info, id, seat, scale = 1.9) {
+    const d = createDish(T, id); const f = fwd(seat.heading);
+    d.group.position.set(seat.x + f.x * .55, info.tableTop + .005, seat.z + f.z * .55); d.group.rotation.y = seat.heading; info.table.parent.add(d.group); parts.push(d.group);
+    d.group.scale.setScalar(.01); tween(380, k => d.group.scale.setScalar(scale * (k + Math.sin(k * Math.PI) * .15)));
+    return d;
+  }
+  function bowl(info, seat) {
+    const g = new T.Group(), f = fwd(seat.heading); g.position.set(seat.x + f.x * .5, info.tableTop, seat.z + f.z * .5); info.table.parent.add(g); parts.push(g);
+    const k = engine.kit; k.cyl(.22, .12, '#7fc7ff', 0, 0, 0, g); for (let i = 0; i < 6; i++) k.ball(.05, '#c98a4e', Math.cos(i) * .1, .13, Math.sin(i) * .1, g);
+    g.scale.setScalar(.01); tween(380, e => g.scale.setScalar(e)); return g;
+  }
+  // What her hand holds on the way up: a piece of the dish, or the spoon with egg on it.
+  function handFood(a, id) {
+    let g;
+    if (id === 'egg') {
+      g = new T.Group(); const m = c => new T.MeshStandardMaterial({ color: c, roughness: .5 });
+      const handle = new T.Mesh(new T.CylinderGeometry(.007, .007, .11, 8), m('#d7dcdf')); handle.position.y = -.03; g.add(handle);
+      const bowlM = new T.Mesh(new T.SphereGeometry(1, 12, 8), m('#d7dcdf')); bowlM.scale.set(.024, .008, .018); bowlM.position.set(0, .03, -.01); g.add(bowlM);
+      const yolk = new T.Mesh(new T.SphereGeometry(1, 10, 8), m('#ffb81c')); yolk.scale.set(.016, .008, .012); yolk.position.set(0, .038, -.01); g.add(yolk);
+    } else { g = createBite(T, id); g.scale.setScalar(2.1); }
+    g.position.set(0, -.25, -.02); a.model.arms[1].add(g); return g;
+  }
+  // One bite: the hand goes to the dish, takes a piece, brings it to the mouth, and she chews.
+  async function bite(a, dishPt, id, onTake) {
+    const M = a.model, mouth = a.mouth; if (!M.arms) return;
+    a.arm = { to: [...dishPt], k: 0 };
+    await tween(330, k => { a.arm.k = k; });
+    const food = handFood(a, id); onTake?.();
+    const hold = () => { food.quaternion.copy(M.arms[1].quaternion).invert(); };
+    await tween(420, k => { a.arm.to = dishPt.map((v, i) => v + (mouth[i] - v) * k); hold(); });
+    for (let i = 0; i < 4; i++) { M.setLaugh?.(i % 2 === 0); if (i === 1) { sfx.pop(); food.scale.multiplyScalar(.5); } await wait(130); hold(); }
+    M.setLaugh?.(false); food.parent?.remove(food);
+    await tween(300, k => { a.arm.k = 1 - k; });
+    a.arm = null;
+  }
+  async function meal() {
+    if (busy) return;
+    const info = engine.info; if (!info.seats) return;
+    busy = true; setBusy(true); engine.setInput(false); ui.setActions([]); ui.closeTalk();
+    await toTable(info); closeUp(info);
+    await wait(500);
+    // The menu: words only, so she reads it.
+    const choice = await new Promise(res => ui.panel('HVA VIL DU SPISE?', (body, close) => {
+      body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Les menyen og velg!</div>'));
+      const g = el('div', 'grid'); body.appendChild(g);
+      for (const d of DISHES) { const c = el('button', 'card', `<span class="t" style="font-size:34px;padding:18px 0">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
+    }, () => res(null)));
+    engine.setInput(false);
+    if (!choice) { leaveTable(info); done(); return; }
+    // Served: her plate, Ludvig's plate, a bowl for each pet.
+    const seat = info.seats[0], mine = serve(info, choice.id, seat); sfx.sparkle();
+    const theirs = SAVE.party.map((id, i) => id === 'ludvig' ? { id, a: friendActor(id), dish: serve(info, choice.id, info.seats[i + 1]) } : { id, a: friendActor(id), bowl: friendActor(id).h > 1.6 ? null : bowl(info, info.seats[i + 1]) });
+    ui.talk(s, { text: `${choice.word.toUpperCase()}! Nam!`, ms: 1600 });
+    const pt = [.05, .59, -.34], N = 5;
+    for (let n = 0; n < N; n++) {
+      const label = choice.hand ? '✋ SPIS' : '🥄 SPIS';
+      await tapOrButton([{ emoji: '', label: `${label} (${N - n})`, cls: 'sun', value: 'eat' }]);
+      const left = 1 - (n + 1) / N;
+      const mineBite = bite(s, pt, choice.id, () => mine.set(left));
+      for (const f of theirs) {
+        if (f.dish) wait(350).then(() => bite(f.a, [.05, .62, -.34], choice.id, () => f.dish.set(left)));
+        else if (n % 2 === 0) { f.a.act('hop', .5); ui.emote(f.a, '😋', 1000); }
+      }
+      if (n === 0) babble('nam nam', 1.2);
+      await mineBite;
+    }
+    await wait(400);
+    sfx.right(); ui.confetti(25);
+    for (const p of parts.splice(0)) p.parent?.remove(p);
+    for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
+    if (SAVE.party.includes('ludvig')) await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Mmm! Takk for maten, Sofia!', pitch: 1.15, ms: 2200 });
+    else await ui.talk(s, { text: 'Takk for maten!', ms: 1600 });
+    leaveTable(info); done();
+  }
+
+  // ---- PEG ----
+  async function peg() {
+    if (busy) return;
+    const info = engine.info; if (!info.seats || !info.peg) return;
+    busy = true; setBusy(true); engine.setInput(false); ui.setActions([]); ui.closeTalk();
+    await toTable(info); closeUp(info, true);
+    const seat = info.seats[0], bag = info.peg, cx = seat.x, cz = seat.z;
+    // The tube, from the plug low on the bag's front, down along the floor and up round to the button on her tummy. (Drawn a little
+    // thicker than in the space game, so it shows from across the room.)
+    bag.bag.updateMatrixWorld(true);
+    const plug = bag.bag.localToWorld(new T.Vector3(-.135 * .62, .14 * .62, .12 * .62)), S = 2.4;
+    const holder = new T.Group(); holder.position.copy(plug); holder.scale.setScalar(S); info.table.parent.add(holder);
+    const W = (x, y, z) => new T.Vector3((x - plug.x) / S, (y - plug.y) / S, (z - plug.z) / S);
+    const curve = new T.CatmullRomCurve3([W(plug.x, plug.y, plug.z), W(plug.x - .05, .05, plug.z + .28), W(cx + .42, .3, cz + .52), W(cx + .24, .62, cz + .38), W(cx + .04, .85, cz + .17)]);
+    const tube = createPegTube(T, holder, curve);
+    let step = 'off', grow = 0, flow = false, t = 0;
+    const tick = (dt, time) => { t = time; tube.dress(grow, flow, time); bag.light.color.set(pumpLight(step, time)); };
+    let live = true; const loop = () => { if (!live) return; tick(0, performance.now() / 1000); requestAnimationFrame(loop); }; loop();
+    await ui.talk(s, { text: 'PEG-tid! Slangen på.', ms: 1700 });
+    await tween(1100, k => { grow = k; }); sfx.tap(); ui.emote(s, '✔️', 900);
+    step = 'ready';
+    ui.hint('Trykk på START for å starte pumpa', 0);
+    await tapOrButton([{ emoji: '▶️', label: 'START', cls: 'mint', value: 'go' }]);
+    ui.hideHint(); step = 'pump'; flow = true; sfx.pop();
+    ui.talk(s, { text: 'Pumpa går!', ms: 1400 });
+    // The pump runs for a while: a soft click now and then, and the friends keep her company.
+    const RUN = 6;
+    for (let i = 0; i < RUN; i++) {
+      ui.hint('🎒 ' + '🟩'.repeat(i + 1) + '⬜'.repeat(RUN - 1 - i), 0); sfx.step(); setTimeout(() => sfx.step(), 450);
+      if (i === 2) for (const id of SAVE.party) ui.emote(friendActor(id), pick(['😊', '🎵', '💛']), 1200);
+      if (i === 3) ui.emote(s, pick(['😊', '🎵']), 1200);
+      await wait(1000);
+    }
+    ui.hideHint(); step = 'beep'; flow = false;
+    [0, 220, 440].forEach(d => setTimeout(() => sfx.ladder(9), d));
+    await ui.talk(s, { text: 'Pip pip pip! Ferdig!', ms: 1500 });
+    await tween(800, k => { grow = 1 - k; });
+    step = 'off'; live = false; tube.dress(0, false, t); holder.parent?.remove(holder); bag.light.color.set(pumpLight('off', 0));
+    sfx.right();
+    for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
+    await ui.talk(s, { text: 'Mett og god!', ms: 1400 });
+    leaveTable(info); done();
+  }
+  function done() { busy = false; setBusy(false); engine.setInput(true); engine.refreshNear(); }
+  return { meal, peg, get busy() { return busy; } };
 }
 
-const KIWI = {
-  id: 'kiwi', name: 'KIWI', emoji: '🛒', blurb: 'Handle mat etter lista', need: 0,
+return{createMeals};})();
+const {createMeals}=__m_game_meal_js;
+// ---- game/interiors.js
+const __m_game_interiors_js=(function(){
+// Inside every place: each building has a door, and behind it a room seen as a doll's house (the front wall left out), as the house at home.
+// The rooms are full of things to tap (props, interact.js), and some have a game or a treat:
+//  KIWI: shelves, the dairy fridge, bread, fruit and vegetables, the till with Mons, and the shopping list game (HANDLE).
+//  The kindergarten: the blackboard (SKRIV), building blocks, a xylophone, books, coats, a teddy and paints.
+//  Ludvig's room: his bed, the sofa, the TV, Lego, a football, a guitar and a toy car going round its track.
+//  The kiosk by Lianvannet: ice cream, an aquarium, life jackets, a canoe and fishing rods.
+//  The barn: a cow, a horse, hens and their eggs, hay to jump in and the ladder to the hayloft.
+//  Dalgård ishall: the cloakroom and café, with hot chocolate, skates, lockers, trophies and the ice machine.
+//  The rocket base: the control room, with the big red button, screens, a globe, a space suit, a telescope and the planet game (FLY).
+
+
+const ease = k => k * k * (3 - 2 * k);
+const tween = (ms, fn) => new Promise(res => { const t0 = performance.now(); const step = now => { const k = clamp((now - t0) / ms); fn(ease(k), k); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+
+// The room: floor, back and side walls, a door out on the left (on its hinge), skirting, and windows that show the sky. Returns what the
+// engine needs (spawn, bounds, camera) and an update for the windows.
+function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null } = {}) {
+  const { T, kit, group } = ctx, W = 14, D = 9;
+  kit.box(W, .1, D, kit.mat(floor, { rough: .8 }), 0, -.1, 0, group);
+  const ln = lines || new T.Color(floor).multiplyScalar(.88).getStyle();
+  if (tiles) { for (let x = -W / 2 + 1; x < W / 2; x += 1) kit.box(.02, .012, D, ln, x, 0, 0, group); for (let z = -D / 2 + 1; z < D / 2; z += 1) kit.box(W, .012, .02, ln, 0, 0, z, group); }
+  else for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, ln, x, 0, 0, group);
+  kit.box(W, 4, .2, wall, 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, side, -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, side, W / 2, 0, -D * .225, group);
+  kit.box(.2, 1.1, 1.95, side, -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, side, -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, side, W / 2, 0, D * .275, group);
+  if (stripe) { kit.box(W, .35, .04, stripe, 0, 1.2, -D / 2 + .12, group); for (const s of [-1, 1]) kit.box(.04, .35, D * .55, stripe, s * (W / 2 - .12), 1.2, -D * .225, group); }
+  kit.box(.26, 2.3, .14, trim, -W / 2, 0, 2.38, group); kit.box(.26, 2.3, .14, trim, -W / 2, 0, 3.62, group); kit.box(.26, .16, 1.38, trim, -W / 2, 2.25, 3, group);
+  const exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
+  kit.box(1.1, 2.2, .1, doorCol, .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor);
+  kit.box(W, .3, .25, trim, 0, 0, -D / 2 + .12, group);
+  ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
+  ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
+  // Windows in the back wall, showing the sky of the hour.
+  const skies = [];
+  for (const [x, w = 2.2, h = 1.4] of windows) {
+    const g = new T.Group(); group.add(g); const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' }); skies.push(sky);
+    kit.box(w + .3, h + .3, .12, trim, x, 2.3 - h / 2 - .15, -D / 2 + .1, g); kit.mesh(new T.PlaneGeometry(w, h), sky, x, 2.3, -D / 2 + .18, 1, 1, 1, g, false); kit.box(.07, h, .1, trim, x, 2.3 - h / 2, -D / 2 + .2, g);
+    ctx.prop(g, 'custom', { word: 'VINDU', x, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : pick(['☀️', '🐦', '☁️'])); } });
+  }
+  const info = {
+    spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.1, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -1.5, x1: 1.5, z0: -.5, z1: .8 } },
+  };
+  return { W, D, info, tick: () => { const L = ctx.engine.look.last; if (L) for (const s of skies) s.color.set(L.top); } };
+}
+// Small furniture.
+function shelf(kit, parent, x, z, w, h, d, { col = '#a0683f', levels = 3, rot = 0 } = {}) {
+  const g = new kit.T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+  kit.box(w, .08, d, col, 0, 0, 0, g); kit.box(.08, h, d, col, -w / 2, 0, 0, g); kit.box(.08, h, d, col, w / 2, 0, 0, g); kit.box(w, h, .05, col, 0, 0, -d / 2, g);
+  for (let i = 1; i <= levels; i++) kit.box(w, .06, d, col, 0, i * h / (levels + .2), 0, g);
+  return g;
+}
+const COLS = ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b', '#ff8a5c', '#b98cf0', '#ffffff', '#e03b3b'];
+function products(kit, parent, w, h, levels, d, seed = 1, front = 1) {
+  let n = seed;
+  for (let i = 1; i <= levels; i++) for (let x = -w / 2 + .25; x < w / 2 - .15; x += .32) { n = (n * 7 + 3) % 97; const hh = .22 + (n % 4) * .05; kit.box(.24, hh, .22, COLS[n % COLS.length], x, (i - 1) * h / (levels + .2) + .06, front * (d / 2 - .15), parent); }
+}
+// A treat in her hand (an ice cream, a cup of hot chocolate): the arm brings it to her mouth twice, and it is gone.
+async function snack(ctx, make, icon) {
+  const s = ctx.sofia, M = s.model; if (!M.arms) return;
+  const g = make(ctx.T, ctx.kit); g.position.set(0, -.25, -.03); M.arms[1].add(g);
+  const mouth = s.mouth, low = [.08, .62, -.25];
+  s.arm = { to: low, k: 0 }; await tween(300, k => { s.arm.k = k; });
+  for (let i = 0; i < 2; i++) {
+    await tween(350, k => { s.arm.to = low.map((v, j) => v + (mouth[j] - v) * k); g.quaternion.copy(M.arms[1].quaternion).invert(); });
+    M.setLaugh?.(true); sfx.pop(); await wait(220); M.setLaugh?.(false); g.scale.multiplyScalar(.8);
+    await tween(300, k => { s.arm.to = mouth.map((v, j) => v + (low[j] - v) * k); g.quaternion.copy(M.arms[1].quaternion).invert(); });
+  }
+  ui().emote(s, icon, 1400); babble('nam', 1.2);
+  await tween(250, k => { s.arm.k = 1 - k; }); s.arm = null; g.parent?.remove(g);
+}
+const ui = () => GAME.ui;
+function iceCream(T) { const g = new T.Group(), m = c => new T.MeshStandardMaterial({ color: c, roughness: .6 }); const cone = new T.Mesh(new T.ConeGeometry(.035, .1, 10), m('#d9a35b')); cone.rotation.x = Math.PI; cone.position.y = .0; g.add(cone); const b = new T.Mesh(new T.SphereGeometry(.04, 12, 10), m(pick(['#ff9ec4', '#fff3d2', '#8fd3ff', '#7b4a2c']))); b.position.y = .06; g.add(b); return g; }
+function cup(T) { const g = new T.Group(), m = c => new T.MeshStandardMaterial({ color: c, roughness: .6 }); const c = new T.Mesh(new T.CylinderGeometry(.035, .03, .07, 12), m('#ffffff')); c.position.y = .03; g.add(c); const k = new T.Mesh(new T.CylinderGeometry(.031, .031, .005, 12), m('#7b4a2c')); k.position.y = .066; g.add(k); return g; }
+
+// ---------- KIWI ----------
+let monsInside = null; // Mons at the till: made once
+const KIWI_INSIDE = {
+  id: 'kiwi_inne', name: 'KIWI', interior: true, outer: 'kiwi', hello: 'Ta handlelista og finn varene!',
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 11 });
-    kit.path(group, [[-12, 4], [12, 4]], { w: 9, color: '#7d8287' });
-    for (let x = -10; x <= 10; x += 2.6) kit.box(.12, .02, 3, '#f4f0e0', x, .03, 4, group);
-    const shop = kit.building(group, { x: 1, z: -5.5, w: 15, d: 8, h: 4.4, wall: '#f4f1ea', accent: '#5fae36', name: 'KIWI' });
-    ctx.wall(-6.5, -9.5, 8.5, -1.5); void shop;
-    // Trolleys and a flower stand by the door.
-    for (let i = 0; i < 3; i++) { const g = new T.Group(); g.position.set(-5.5 + i * .5, 0, -.6); group.add(g); kit.box(.9, .6, .6, kit.mat('#b7c0c7', { metal: .5, rough: .4 }), 0, .45, 0, g); kit.box(.05, .5, .05, '#5fae36', .45, .9, 0, g); }
-    ctx.collide(-5, -.6, 1);
-    for (let i = 0; i < 4; i++) { kit.cyl(.35, .45, '#d9784a', 5.5 + i * .9, 0, -.6, group); kit.flowers(group, 5.5 + i * .9, -.6, 4, .2, i); }
-    ctx.wall(5, -1, 9, -.2);
-    ctx.thing({ id: 'shop', x: 1, z: -.6, r: 2.2, h: 3, sign: 'INNGANG', emoji: '🛒', label: 'HANDLE', cls: 'sun', when: () => true, action: () => GAME.play('kiwi') });
-    // Mons, the cat at the till, comes out to say hello.
-    const mons = KEEP.mons ??= new Actor(T, 'pusen', { colour: '#8a8a8a' });
-    ctx.npc('mons', 3.5, 1.5, { actor: mons, wander: 2, talk: () => GAME.chat(mons, 'MONS', pick(['Mjau! Velkommen til KIWI!', 'Har du lista?', 'Jeg liker FISK.']), 1.5) });
-    return { ...base };
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#e9e7e2', tiles: true, wall: '#fbfbf8', side: '#eef2ec', trim: '#5fae36', doorCol: '#5fae36' }), D = R.D;
+    // The green band and the logo on the back wall, and the words over each part of the shop.
+    kit.box(14, .9, .06, '#5fae36', 0, 3.1, -D / 2 + .13, group); kit.kiwiSign(group, 3.4, 0, 3.55, -D / 2 + .17);
+    kit.poster(group, 'BRØD', 1.3, .5, -4.8, 2.6, -D / 2 + .17, { bg: '#5fae36', fg: '#ffffff' }); kit.poster(group, 'MEIERI', 1.6, .5, 4.1, 2.6, -D / 2 + .17, { bg: '#5fae36', fg: '#ffffff' });
+    // Bread, back left.
+    const bread = shelf(kit, group, -4.8, -4, 3, 1.9, .7, { levels: 3 });
+    for (let i = 1; i <= 3; i++) for (let x = -1.2; x <= 1.2; x += .42) kit.mesh(kit.G.sph, kit.mat(i % 2 ? '#c98a4e' : '#a9692f'), x, i * 1.9 / 3.2 + .14, .05, .19, .12, .14, bread);
+    ctx.wall(-6.4, -4.5, -3.2, -3.6);
+    ctx.prop(bread, 'thing', { word: 'BRØD', x: -4.8, z: -3, h: 2.2, r: 1.8, icon: '🍞', anim: 'squash', amp: .3 });
+    // The dairy fridge, back right, with a glass door that opens.
+    const fr = new T.Group(); fr.position.set(4.1, 0, -4); group.add(fr);
+    kit.box(4.2, 2.3, .9, '#f4f6f8', 0, 0, 0, fr); kit.box(4, .1, .7, '#dfe3e6', 0, .75, .05, fr); kit.box(4, .1, .7, '#dfe3e6', 0, 1.45, .05, fr);
+    for (let lvl = 0; lvl < 3; lvl++) for (let x = -1.8; x <= 1.8; x += .3) { const c = lvl === 2 ? '#ffd34d' : x > 0 ? '#3b8fd6' : '#ffffff'; kit.box(.2, .38, .2, c, x, .12 + lvl * .7, .15, fr); if (lvl < 2) kit.box(.2, .08, .2, '#e03b3b', x, .5 + lvl * .7, .15, fr); }
+    const glass = new T.Group(); glass.position.set(-2.05, 0, .47); fr.add(glass);
+    kit.box(4.1, 2.2, .04, kit.mat('#cfeaf7', { rough: .05, opacity: .35 }), 2.05, .05, 0, glass); kit.box(.05, .5, .06, '#9aa7b8', 3.9, 1, .05, glass);
+    ctx.wall(1.9, -4.5, 6.3, -3.5);
+    ctx.prop(fr, 'custom', { word: 'MELK', x: 4.1, z: -2.9, h: 2.4, r: 1.9, use: (p, fx) => { ctx.sofia.act('reach', .6); ctx.engine.poke(glass, 'open', { amp: .9 }); sfx.door(); setTimeout(() => fx.emote(p, pick(['🥛', '🧀', '🥛'])), 400); } });
+    // The long shelf in the middle, with things on both sides and yellow price tags: here is the shopping list game.
+    const gond = new T.Group(); gond.position.set(-1.6, 0, -1.2); group.add(gond);
+    kit.box(5.4, 1.5, .9, '#eceae4', 0, 0, 0, gond); kit.box(5.6, .08, 1.1, '#5fae36', 0, 1.5, 0, gond);
+    for (const f of [1, -1]) { for (let i = 0; i < 3; i++) kit.box(5.4, .05, .25, '#d7d4cc', 0, .05 + i * .48, f * .55, gond); products(kit, gond, 5.2, 1.5, 3, 1.2, f > 0 ? 3 : 11, f); for (let x = -2.4; x <= 2.4; x += 1.2) kit.box(.32, .14, .02, '#ffd34d', x, .02, f * .69, gond); }
+    ctx.wall(-4.4, -1.7, 1.2, -.7);
+    ctx.thing({ id: 'list', x: -1.6, z: -.2, r: 2.3, h: 1.8, sign: 'HANDLELISTE', emoji: '📝', label: 'HANDLE', cls: 'sun', obj: gond, anim: 'squash', action: () => GAME.play('kiwi') });
+    // Fruit and vegetables, front right: four crates, each a word.
+    const fruit = [['EPLER', '#e03b3b', '🍎', 'ball'], ['BANANER', '#ffd34d', '🍌', 'long'], ['GULRØTTER', '#ff8a2c', '🥕', 'cone'], ['KIWI', '#8a6a3a', '🥝', 'ball']];
+    fruit.forEach(([word, col, icon, shape], i) => {
+      const g = new T.Group(); g.position.set(2.6 + i * 1.15, 0, 1.4); group.add(g);
+      kit.box(1, .7, .9, '#a0683f', 0, 0, 0, g); kit.box(1.04, .06, .94, '#c48a5a', 0, .7, 0, g);
+      for (let k = 0; k < 9; k++) { const x = (k % 3 - 1) * .27, z = (Math.floor(k / 3) - 1) * .25; const m = shape === 'cone' ? kit.mesh(kit.G.cone, col, x, .82, z, .07, .26, .07, g) : kit.mesh(kit.G.sph, col, x, .8, z, shape === 'long' ? .16 : .11, .09, shape === 'long' ? .07 : .11, g); if (shape === 'cone') m.rotation.z = Math.PI / 2; }
+      kit.poster(g, word, .95, .26, 0, .4, .46, { bg: '#ffffff' });
+      ctx.collide(2.6 + i * 1.15, 1.4, .55);
+      ctx.prop(g, 'thing', { word, h: 1.3, r: 1.6, icon, anim: 'squash', amp: .5 });
+    });
+    // The till, front left, with the conveyor belt and the screen. Mons works here.
+    const till = new T.Group(); till.position.set(-2.8, 0, 2.9); group.add(till);
+    kit.box(2.8, .9, 1, '#d7dcdf', 0, 0, 0, till); kit.box(2.4, .04, .7, '#2b2f33', -.1, .9, 0, till); kit.box(.6, .5, .45, '#3a4048', 1.05, .9, -.1, till); kit.box(.5, .32, .03, kit.mat('#8fd3ff', { emissive: '#8fd3ff' }), 1.05, 1.15, .14, till);
+    ctx.wall(-4.3, 2.35, -1.3, 3.45);
+    ctx.thing({ id: 'till', x: -2.8, z: 4, r: 1.8, h: 1.6, sign: 'KASSE', emoji: '💳', label: 'BETALE', cls: 'mint', obj: till, action: () => { sfx.coin(); setTimeout(() => sfx.coin(), 180); ui().emote({ pos: { x: -1.75, y: 0, z: 2.9 }, h: 1.3 }, '🧾', 1500); ui().talk(mons, { name: 'MONS', text: pick(['Takk! Ha en fin dag!', 'Pip! Det ble 10 kroner.', 'Mjau! Takk for handelen!']), pitch: 1.5, ms: 2200 }); } });
+    const mons = monsInside ??= new Actor(T, 'pusen', { colour: '#8a8a8a' });
+    ctx.npc('mons', -2.8, 1.9, { actor: mons, still: true, talk: () => GAME.chat(mons, 'MONS', pick(['Mjau! Velkommen til KIWI!', 'Husk lista!', 'Bananer er på tilbud!']), 1.5) });
+    mons.heading = Math.PI;
+    // Two trolleys by the door.
+    for (let i = 0; i < 2; i++) { const t = new T.Group(); t.position.set(-5.4 + i * .55, 0, .6); group.add(t); kit.box(.8, .5, .55, kit.mat('#b7c0c7', { metal: .5, rough: .4 }), 0, .45, 0, t); kit.box(.05, .45, .5, '#5fae36', .42, .85, 0, t); for (const wx of [-.3, .3]) kit.ball(.07, '#333', wx, .07, 0, t);
+      ctx.prop(t, 'custom', { word: 'HANDLEVOGN', h: 1.2, r: 1.4, use: () => { ctx.sofia.act('reach', .5); sfx.whoosh(); ctx.engine.poke(t, 'none', { dur: 1.2, fn: (o, k, tt, b) => { o.position.z = b.p.z + Math.sin(k * Math.PI) * .9; } }); } }); }
+    ctx.collide(-5.1, .6, .6);
+    return { ...R.info, update: R.tick };
   },
 };
 
-const KINDERGARTEN = {
-  id: 'barnehage', name: 'BARNEHAGEN', emoji: '🏫', blurb: 'Skriv ord med Fido', need: 0,
+// ---------- the kindergarten ----------
+const KINDERGARTEN_INSIDE = {
+  id: 'barnehage_inne', name: 'BARNEHAGEN', interior: true, outer: 'barnehage', hello: 'Trykk på tingene. Tavla er for å skrive!',
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 21, color: '#8cc96a' });
-    kit.house(group, { x: 0, z: -6.5, w: 13, d: 6, h: 3.2, wall: '#f2c94c', roof: '#7a3f32', trim: '#fbf7ee', windows: 4, chimney: false, roofH: 2 });
-    ctx.wall(-6.5, -9.5, 6.5, -3.5);
-    kit.sign('SKJERMVEGEN BARNEHAGE', -4.5, -2.4, { w: 4.6, h: .9, post: 1.1, bg: '#c98938', fg: '#ffffff', parent: group }); ctx.collide(-4.5, -2.4, .5);
-    kit.fence(group, [[-13, 9.5], [-11, 9.5]]); kit.fence(group, [[-6.5, 9.5], [13, 9.5]]);
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#f0d6a8', wall: '#fff3d6', side: '#ffe9bf', trim: '#ff8a5c', doorCol: '#7fc7ff', windows: [[-4.6, 1.8, 1.3], [4.6, 1.8, 1.3]] }), D = R.D;
+    // The blackboard: write words with Fido's game.
+    const board = new T.Group(); group.add(board);
+    kit.box(3.4, 1.8, .1, '#a0683f', 0, 1.1, -D / 2 + .13, board); kit.mesh(new T.PlaneGeometry(3.2, 1.6), new T.MeshStandardMaterial({ map: kit.textTexture('A B C', { bg: '#2f5a46', fg: '#ffffff', w: 512, h: 256, size: 110 }), roughness: .9 }), 0, 2, -D / 2 + .19, 1, 1, 1, board, false);
+    kit.box(3.4, .08, .2, '#a0683f', 0, 1.1, -D / 2 + .24, board);
+    ctx.thing({ id: 'board', x: 0, z: -3, r: 2.2, h: 2.6, sign: 'TAVLE', emoji: '✏️', label: 'SKRIV', cls: 'sun', obj: board, anim: 'wobble', action: () => GAME.play('skriv') });
+    // Drawings on the wall.
+    [['SOL', '#ffe28a', -2.6], ['HUS', '#bfe3f2', 2.6]].forEach(([w, bg, x]) => { const p = kit.poster(group, w, 1, .75, x, 2.4, -D / 2 + .16, { bg }); ctx.prop(p, 'thing', { word: 'TEGNING', x, z: -3.4, h: 2.6, r: 1.5, anim: 'wobble', amp: .5, icon: '🖍️' }); });
+    // A low table with four little chairs.
+    const tb = new T.Group(); tb.position.set(-3, 0, .6); group.add(tb); kit.cyl(.9, .06, '#ffd34d', 0, .55, 0, tb); kit.cyl(.08, .55, '#ff8a5c', 0, 0, 0, tb);
+    ctx.collide(-3, .6, 1);
+    [[-1.2, 0, -Math.PI / 2], [1.2, 0, Math.PI / 2], [0, -1.2, Math.PI], [0, 1.2, 0]].forEach(([dx, dz, h], i) => { const c = chair(kit, T, group, -3 + dx, .6 + dz, h, COLS[i + 1]); c.scale.setScalar(.7); ctx.prop(c, 'bench', { word: 'STOL', h: .9, r: 1.1, sit: { y: .39, heading: h } }); });
+    // Building blocks: a tower that tumbles and stands up again.
+    const blocks = new T.Group(); blocks.position.set(2, 0, .8); group.add(blocks); const bl = [];
+    for (let i = 0; i < 6; i++) { const b = kit.box(.42, .42, .42, COLS[i], (i % 2) * .06, i * .42, 0, blocks); b.rotation.y = i * .3; bl.push(b); }
+    ctx.prop(blocks, 'custom', { word: 'KLOSSER', h: 2.4, r: 1.5, use: (p, fx) => { ctx.sofia.act('reach', .5); bl.forEach((b, i) => setTimeout(() => { ctx.engine.poke(b, 'none', { dur: 1.6, fn: (o, k, t, base) => { const e = Math.sin(k * Math.PI); o.position.x = base.p.x + e * (i - 2.5) * .35; o.position.y = Math.max(0, base.p.y * (1 - e)); o.rotation.z = e * (i % 2 ? 1 : -1) * 1.2; } }); sfx.tap(); }, i * 60)); setTimeout(() => sfx.boing(), 900); } });
+    // The xylophone: a note for each tap.
+    const xy = new T.Group(); xy.position.set(4.6, 0, -1.6); group.add(xy); kit.box(1.8, .5, .8, '#a0683f', 0, 0, 0, xy);
+    for (let i = 0; i < 6; i++) kit.box(.22, .06, .7 - i * .08, COLS[i], -.7 + i * .28, .52, 0, xy);
+    ctx.collide(4.6, -1.6, .9); ctx.prop(xy, 'music', { word: 'XYLOFON', h: 1, r: 1.6 });
+    // Books, coats on their hooks, a teddy on a beanbag, an easel with paints.
+    const books = shelf(kit, group, -5, -4, 2.2, 1.5, .6, { levels: 2, col: '#7fc7ff' });
+    for (let l = 0; l < 2; l++) for (let i = 0; i < 6; i++) kit.box(.16, .45, .4, COLS[(i + l) % 8], -.85 + i * .32, l * 1.5 / 2.2 + .07, 0, books);
+    ctx.wall(-6.2, -4.5, -3.8, -3.6); ctx.prop(books, 'thing', { word: 'BØKER', x: -5, z: -3.1, h: 1.8, r: 1.7, anim: 'squash', amp: .3, icon: '📖' });
+    const coats = new T.Group(); group.add(coats);
+    for (let i = 0; i < 4; i++) { kit.box(.06, .06, .2, '#a0683f', -6.85, 2, -1.6 + i * .7, coats); kit.box(.18, .9, .55, COLS[i + 3], -6.75, 1.05, -1.6 + i * .7, coats); }
+    ctx.prop(coats, 'thing', { word: 'JAKKER', x: -6, z: -.6, h: 2.2, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🧥' });
+    const bean = kit.mesh(kit.G.sph, '#b98cf0', 5, .35, 2.6, .8, .45, .8, group); ctx.prop(bean, 'bench', { word: 'SAKKOSEKK', h: .9, r: 1.6, sit: { y: .42, heading: 0 } });
+    const teddy = new T.Group(); teddy.position.set(5.9, 0, 1.6); group.add(teddy); kit.ball(.25, '#c98a4e', 0, .25, 0, teddy); kit.ball(.18, '#c98a4e', 0, .6, 0, teddy); for (const sx of [-1, 1]) kit.ball(.07, '#c98a4e', sx * .13, .76, 0, teddy);
+    ctx.prop(teddy, 'toy', { word: 'BAMSE', h: 1, r: 1.4, anim: 'hop', icon: '❤️' });
+    const easel = new T.Group(); easel.position.set(3, 0, 3); easel.rotation.y = -.4; group.add(easel);
+    for (const sx of [-.4, .4]) { const l = kit.box(.06, 1.6, .06, '#a0683f', sx, 0, 0, easel); l.rotation.z = -sx * .2; }
+    kit.box(1, .8, .04, '#ffffff', 0, .8, .05, easel); kit.ball(.12, '#ff7aa8', -.15, 1.25, .08, easel).scale.z = .1; kit.ball(.1, '#7fc7ff', .2, 1.0, .08, easel).scale.z = .1;
+    ctx.prop(easel, 'thing', { word: 'MALING', h: 1.8, r: 1.5, anim: 'wobble', icon: '🎨' });
+    const rug = kit.mesh(kit.G.disc, kit.mat('#7fd26b', { rough: 1 }), 0, .015, 1.8, 1.6, 1.1, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
+    return { ...R.info, update: R.tick };
+  },
+};
+
+// ---------- Ludvig's room ----------
+const LUDVIG_INSIDE = {
+  id: 'ludvig_inne', name: 'HOS LUDVIG', interior: true, outer: 'ludvig', hello: 'Rommet til Ludvig! Trykk på tingene.',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e3f0fb', side: '#d6e8f7', trim: '#ffffff', doorCol: '#3b3530', windows: [[-1.6]] }), D = R.D;
+    kit.poster(group, 'LUDVIG', 1.8, .55, 1.8, 2.9, -D / 2 + .16, { bg: '#2f7fd6', fg: '#ffd34d' });
+    // The sofa.
+    const sofa = new T.Group(); sofa.position.set(-4.4, 0, -3.3); group.add(sofa);
+    kit.box(2.6, .45, 1, '#3b6fd6', 0, 0, 0, sofa); kit.box(2.6, .9, .3, '#3b6fd6', 0, .2, -.45, sofa); for (const sx of [-1.25, 1.25]) kit.box(.25, .7, 1, '#2f5fb8', sx, 0, 0, sofa); kit.box(2.1, .12, .8, '#5a8be8', 0, .45, .05, sofa);
+    ctx.wall(-5.8, -4.5, -3, -2.8); ctx.prop(sofa, 'bench', { word: 'SOFA', x: -4.4, z: -2.4, h: 1.2, r: 1.8, sit: { y: .55, heading: Math.PI, dz: -.7 } });
+    // The TV: tap to turn it on and off (a football match, in colour).
+    const tv = new T.Group(); tv.position.set(1.6, 0, -4.1); group.add(tv);
+    kit.box(1.8, .5, .5, '#3a3a40', 0, 0, 0, tv); kit.box(1.6, .95, .08, '#1c1c22', 0, .7, 0, tv);
+    const scr = new T.MeshBasicMaterial({ color: '#202428' }); kit.mesh(new T.PlaneGeometry(1.45, .82), scr, 0, 1.17, .05, 1, 1, 1, tv, false);
+    let tvOn = false; ctx.wall(.6, -4.5, 2.6, -3.8);
+    ctx.prop(tv, 'custom', { word: 'TV', x: 1.6, z: -3.1, h: 1.8, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); tvOn = !tvOn; sfx.tap(); if (tvOn) fx.emote(p, pick(['⚽', '🦖', '🚀'])); } });
+    // Ludvig's bed: jump on it.
+    const bed = new T.Group(); bed.position.set(4.9, 0, -2.7); group.add(bed);
+    kit.box(2, .45, 3.2, '#6b4a35', 0, 0, 0, bed); kit.box(1.9, .28, 3, '#ffffff', 0, .45, 0, bed); kit.box(1.95, .2, 2, '#2f7fd6', 0, .72, .45, bed); kit.box(1.2, .22, .6, '#fffdf6', 0, .76, -1.05, bed); kit.box(2.1, 1.1, .15, '#6b4a35', 0, 0, -1.6, bed);
+    ctx.wall(3.8, -4.5, 6, -1.1);
+    ctx.prop(bed, 'custom', { word: 'SENG', x: 4.9, z: -.6, h: 1.3, r: 1.8, use: async () => { const s = ctx.sofia; ctx.engine.setInput(false); s.pos.set(4.9, 0, -2.2); s.heading = Math.PI; for (let i = 0; i < 4; i++) { s.act('hop', .5); sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .4 }); await wait(500); } s.pos.set(4.9, 0, -.6); ctx.engine.setInput(true); } });
+    // Lego on the rug, a football, a guitar against the wall.
+    const rug = kit.mesh(kit.G.disc, kit.mat('#f2c94c', { rough: 1 }), 0, .015, 1.3, 2.2, 1.4, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const lego = new T.Group(); lego.position.set(-.8, 0, .9); group.add(lego);
+    for (let i = 0; i < 12; i++) { const b = kit.box(.28, .16, .18, COLS[i % 8], (i % 4) * .3 - .45, Math.floor(i / 4) * .16, (i % 3) * .05, lego); for (let k = 0; k < 2; k++) kit.cyl(.04, .04, COLS[i % 8], (i % 4) * .3 - .51 + k * .14, Math.floor(i / 4) * .16 + .16, (i % 3) * .05, lego); void b; }
+    ctx.prop(lego, 'toy', { word: 'LEGO', h: .8, r: 1.4, anim: 'hop', icon: '🧱' });
+    const ball = kit.ball(.26, '#ffffff', 2.8, .26, 2.6, group); kit.ball(.265, '#2f3336', 2.8, .26, 2.6, group).scale.set(.1, .265, .265); ctx.prop(ball, 'ball', { word: 'FOTBALL', h: .6, r: 1.3 });
+    const gtr = new T.Group(); gtr.position.set(6.5, 0, .6); gtr.rotation.z = .25; group.add(gtr); kit.mesh(kit.G.sph, '#c9573f', 0, .45, 0, .32, .4, .1, gtr); kit.box(.1, .9, .06, '#6b4a35', 0, .8, 0, gtr); kit.cyl(.1, .02, '#1c1c22', 0, .45, .1, gtr).rotation.x = Math.PI / 2;
+    ctx.prop(gtr, 'music', { word: 'GITAR', x: 5.9, z: .6, h: 1.6, r: 1.5 });
+    // A toy car going round its track.
+    const track = kit.mesh(new T.TorusGeometry(1, .12, 6, 32), kit.mat('#3a3a40'), -3.6, .04, 2.4, 1.2, 1, 1, group, false); track.rotation.x = Math.PI / 2;
+    const toyCar = new T.Group(); group.add(toyCar); kit.box(.4, .18, .25, '#e03b3b', 0, .08, 0, toyCar); kit.box(.22, .12, .22, '#9ccbe6', -.03, .26, 0, toyCar);
+    let carSpeed = 1;
+    ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
+    let a = 0;
+    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
+  },
+};
+
+// ---------- the kiosk at Lianvannet ----------
+const KIOSK_INSIDE = {
+  id: 'kiosk', name: 'KIOSKEN', interior: true, outer: 'lianvannet', hello: 'Kiosken ved vannet. Vil du ha is?',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b98b5e', wall: '#eaf5fb', side: '#d7ebf7', trim: '#ffffff', doorCol: '#ffffff', stripe: '#3b8fd6', windows: [[-1.5, 2, 1.2]] }), D = R.D;
+    // The counter with the ice-cream freezer.
+    const ctr = new T.Group(); ctr.position.set(3.6, 0, -2.6); group.add(ctr);
+    kit.box(4.2, 1, 1, '#ffffff', 0, 0, 0, ctr); kit.box(4.3, .08, 1.1, '#3b8fd6', 0, 1, 0, ctr);
+    for (let i = 0; i < 6; i++) kit.cyl(.22, .12, ['#ff9ec4', '#fff3d2', '#8fd3ff', '#7b4a2c', '#7fd26b', '#ffd34d'][i], -1.6 + i * .64, 1.02, 0, ctr);
+    kit.box(4.2, .5, .06, kit.mat('#cfeaf7', { rough: .05, opacity: .4 }), 0, 1.08, .5, ctr);
+    kit.poster(group, 'IS', .9, .5, 3.6, 2.6, -D / 2 + .16, { bg: '#ff9ec4', fg: '#ffffff' }); kit.poster(group, 'KIOSK', 1.6, .5, 5.4, 2.6, -D / 2 + .16, { bg: '#b8382e', fg: '#ffffff' });
+    ctx.wall(1.4, -3.2, 5.8, -2);
+    ctx.thing({ id: 'ice', x: 3.6, z: -1.2, r: 2, h: 1.6, sign: 'ISKREM', emoji: '🍦', label: 'ISKREM', cls: 'pink', obj: ctr, anim: 'squash', action: () => { sfx.coin(); snack(ctx, iceCream, '🍦'); } });
+    // The aquarium, with fish swimming.
+    const aq = new T.Group(); aq.position.set(-4.6, 0, -3.8); group.add(aq);
+    kit.box(2.2, .8, .9, '#6b4a35', 0, 0, 0, aq); kit.box(2.1, 1.1, .8, kit.mat('#7fd0ef', { rough: .1, opacity: .55 }), 0, .8, 0, aq); kit.box(2.1, .1, .8, '#e9d6a8', 0, .8, 0, aq);
+    const fish = [0, 1, 2].map(i => { const f = new T.Group(); aq.add(f); kit.mesh(kit.G.sph, ['#ff8a2c', '#ffd34d', '#ff7aa8'][i], 0, 0, 0, .12, .08, .05, f); kit.mesh(kit.G.cone, ['#ff8a2c', '#ffd34d', '#ff7aa8'][i], .14, 0, 0, .06, .1, .03, f).rotation.z = Math.PI / 2; return f; });
+    ctx.wall(-5.8, -4.5, -3.4, -3.3); ctx.prop(aq, 'fish', { word: 'FISK', x: -4.6, z: -2.8, h: 2, r: 1.8 });
+    // Life jackets, a canoe on the wall, fishing rods, a bench, and the map of the lake.
+    const vests = new T.Group(); group.add(vests); for (let i = 0; i < 3; i++) { kit.box(.6, .8, .2, '#ff8a2c', 1.2 + i * .8, 1.3, -D / 2 + .25, vests); kit.box(.5, .06, .21, '#1c1c22', 1.2 + i * .8, 1.5, -D / 2 + .27, vests); }
+    ctx.prop(vests, 'thing', { word: 'REDNINGSVEST', x: 2, z: -3.4, h: 2, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🦺' });
+    const canoe = new T.Group(); canoe.position.set(-1.5, 3.45, -D / 2 + .5); group.add(canoe); kit.mesh(kit.G.sph, '#2f7fd6', 0, 0, 0, 2.2, .22, .36, canoe); kit.box(4.4, .05, .05, '#a0683f', 0, -.25, .3, canoe);
+    ctx.prop(canoe, 'thing', { word: 'KANO', x: -1.5, z: -3.2, h: 3.4, r: 1.6, anim: 'wobble', amp: .3 });
+    const rods = new T.Group(); rods.position.set(6.4, 0, -.6); group.add(rods); for (let i = 0; i < 3; i++) { const r = kit.cyl(.025, 2.4, '#6b4a35', i * .15, 0, 0, rods); r.rotation.z = -.15 - i * .05; kit.cyl(.07, .05, '#c9573f', i * .15 + .05, .6, .03, rods).rotation.x = Math.PI / 2; }
+    ctx.prop(rods, 'thing', { word: 'FISKESTANG', x: 5.8, z: -.6, h: 2.2, r: 1.5, anim: 'wobble', icon: '🎣' });
+    const D2 = decorate(ctx); D2.bench(-2.6, 1.4, 0);
+    const map = kit.poster(group, 'LIANVANNET', 2.4, .9, -4.6, 2.85, -D / 2 + .16, { bg: '#7fd0ef', fg: '#1c3a5a' }); ctx.prop(map, 'thing', { word: 'KART', x: -4.6, z: -2.6, h: 3.2, r: 1.6, anim: 'wobble', amp: .3 });
+    let t = 0;
+    return { ...R.info, update(dt) { R.tick(); t += dt; fish.forEach((f, i) => { const a = t * (.6 + i * .2) + i * 2; f.position.set(Math.cos(a) * .7, .95 + i * .2 + Math.sin(t * 2 + i) * .05, Math.sin(a) * .2); f.rotation.y = Math.sin(a) > 0 ? Math.PI : 0; }); } };
+  },
+};
+
+// ---------- the barn ----------
+function cow(kit, T) {
+  const g = new T.Group(), b = new T.Group(); g.add(b);
+  kit.box(1.6, .8, .75, '#fbf8f0', 0, .7, 0, b); for (const [x, y, z] of [[-.3, 1.2, .38], [.4, .9, .38], [.1, 1.1, -.38], [-.5, .85, -.38]]) kit.box(.4, .3, .02, '#2b2b2b', x, y, z, b);
+  for (const [x, z] of [[-.6, -.25], [.6, -.25], [-.6, .25], [.6, .25]]) kit.box(.15, .7, .15, '#fbf8f0', x, 0, z, b);
+  const head = new T.Group(); head.position.set(.95, 1.25, 0); b.add(head); kit.box(.5, .45, .45, '#fbf8f0', 0, 0, 0, head); kit.box(.2, .28, .4, '#f2b8c6', .27, -.12, 0, head); for (const sz of [-1, 1]) { kit.box(.06, .12, .06, '#e9dcc2', -.05, .22, sz * .17, head); kit.ball(.04, '#1c1c22', .2, .08, sz * .2, head); }
+  kit.ball(.14, '#f2b8c6', -.1, .3, 0, b);
+  return { g, b, head };
+}
+function horse(kit, T) {
+  const g = new T.Group(), b = new T.Group(); g.add(b);
+  kit.box(1.6, .7, .6, '#8a5a3b', 0, .95, 0, b); for (const [x, z] of [[-.6, -.2], [.6, -.2], [-.6, .2], [.6, .2]]) kit.box(.13, .95, .13, '#8a5a3b', x, 0, z, b);
+  const neck = new T.Group(); neck.position.set(.75, 1.4, 0); neck.rotation.z = -.6; b.add(neck); kit.box(.35, .8, .35, '#8a5a3b', 0, 0, 0, neck); kit.box(.12, .8, .38, '#3b2a20', -.2, 0, 0, neck);
+  const head = new T.Group(); head.position.set(.1, .8, 0); neck.add(head); head.rotation.z = 1.2; kit.box(.32, .6, .3, '#8a5a3b', 0, 0, 0, head); for (const sz of [-1, 1]) kit.ball(.04, '#1c1c22', -.1, .15, sz * .16, head);
+  kit.box(.1, .7, .1, '#3b2a20', -.85, .7, 0, b).rotation.z = -.3;
+  return { g, b, head: neck };
+}
+const BARN_INSIDE = {
+  id: 'laave', name: 'LÅVEN', interior: true, outer: 'gard', hello: 'Dyra i låven! Trykk på dem.',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d9c48a', lines: '#c9b27a', wall: '#b9784e', side: '#a8693f', trim: '#7a4a2c', doorCol: '#7a2a22' }), D = R.D;
+    for (let x = -6.6; x < 7; x += .7) kit.box(.05, 4, .03, '#a5683f', x, 0, -D / 2 + .12, group);
+    // Two stalls along the back: the cow and the horse.
+    for (const x of [-3.2, 0, 3.2]) kit.box(.15, 1.3, 2.2, '#8a5a3b', x, 0, -3.3, group);
+    ctx.wall(-3.4, -4.5, 3.4, -2.2);
+    const C = cow(kit, T); C.g.position.set(-1.7, 0, -3.1); C.g.rotation.y = .25; group.add(C.g);
+    const H = horse(kit, T); H.g.position.set(1.7, 0, -3.1); H.g.rotation.y = Math.PI - .25; group.add(H.g);
+    ctx.prop(C.g, 'cow', { word: 'KU', x: -1.6, z: -1.6, h: 1.8, r: 1.8, hopObj: C.b });
+    ctx.prop(H.g, 'horse', { word: 'HEST', x: 1.6, z: -1.6, h: 2.2, r: 1.8, hopObj: H.b });
+    // Hay to jump in, the hens on their perch and their nest with eggs, a bucket, the ladder up to the hayloft.
+    for (const [x, z, y] of [[-5.6, -3.6, 0], [-4.6, -3.6, 0], [-5.1, -3.6, .7]]) { const h = kit.box(1, .7, .8, '#e8c66a', x, y, z, group); ctx.prop(h, 'hay', { word: 'HØY', x: -5.1, z: -2.6, h: 1.6, r: 1.6 }); }
+    ctx.wall(-6.2, -4.5, -4, -3.1);
+    const perch = new T.Group(); perch.position.set(5.3, 0, -1); group.add(perch); kit.box(.08, 1.2, .08, '#8a5a3b', -.8, 0, 0, perch); kit.box(.08, 1.2, .08, '#8a5a3b', .8, 0, 0, perch); kit.box(1.8, .08, .08, '#8a5a3b', 0, 1.2, 0, perch);
+    const hens = [-.4, .4].map((x, i) => { const g = new T.Group(); g.position.set(x, 1.24, 0); perch.add(g); kit.ball(.2, i ? '#c9573f' : '#fbf8f0', 0, .2, 0, g); kit.ball(.12, i ? '#c9573f' : '#fbf8f0', .15, .38, 0, g); kit.box(.05, .1, .05, '#e03b3b', .15, .52, 0, g); kit.box(.08, .04, .05, '#ffb020', .28, .36, 0, g); return g; });
+    ctx.prop(perch, 'hen', { word: 'HØNE', x: 5.3, z: 0, h: 1.9, r: 1.6, hopObj: hens[0] });
+    const nest = new T.Group(); nest.position.set(5.6, 0, 2.2); group.add(nest); kit.cyl(.5, .25, '#e8c66a', 0, 0, 0, nest); for (let i = 0; i < 3; i++) kit.mesh(kit.G.sph, '#fff6e6', -.15 + i * .15, .32, (i % 2) * .1, .08, .1, .08, nest);
+    ctx.prop(nest, 'thing', { word: 'EGG', h: .8, r: 1.4, icon: '🥚', anim: 'squash', amp: .4 });
+    const bucket = new T.Group(); bucket.position.set(-.6, 0, .8); group.add(bucket); kit.cyl(.25, .4, '#9aa7b8', 0, 0, 0, bucket); kit.cyl(.22, .02, '#ffffff', 0, .38, 0, bucket);
+    ctx.prop(bucket, 'thing', { word: 'BØTTE', h: .8, r: 1.3, icon: '🥛', anim: 'hop' });
+    const ladder = new T.Group(); ladder.position.set(-6.6, 0, -1.2); ladder.rotation.z = -.15; group.add(ladder);
+    for (const z of [-.3, .3]) kit.box(.08, 3.6, .08, '#a0683f', 0, 0, z, ladder); for (let y = .4; y < 3.6; y += .45) kit.box(.06, .06, .6, '#a0683f', 0, y, 0, ladder);
+    ctx.prop(ladder, 'thing', { word: 'STIGE', x: -6, z: -1.2, h: 3, r: 1.5, anim: 'wobble', amp: .3, gesture: 'hop' });
+    let t = 0;
+    return { ...R.info, update(dt) { t += dt; C.head.rotation.z = Math.sin(t * .8) * .15; H.head.rotation.z = -.6 + Math.sin(t * 1.1 + 1) * .1; hens.forEach((h, i) => { h.rotation.y = Math.sin(t * 1.5 + i * 2) * .5; }); } };
+  },
+};
+
+// ---------- Dalgård ishall: the cloakroom and café ----------
+const RINK_INSIDE = {
+  id: 'ishall_inne', name: 'ISHALLEN', interior: true, outer: 'ishall', hello: 'Varm kakao, skøyter og pokaler!',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#5b6770', lines: '#4e5962', wall: '#e8eef2', side: '#dbe4ea', trim: '#2f5f8a', doorCol: '#2f5f8a', stripe: '#2f5f8a' }), D = R.D;
+    // A big window onto the ice.
+    const win = new T.Group(); group.add(win); kit.box(5.4, 2, .1, '#2f5f8a', 0, 1.3, -D / 2 + .12, win); kit.box(5, 1.7, .05, kit.mat('#f2fbff', { emissive: '#cfeaf7' }), 0, 1.45, -D / 2 + .18, win);
+    for (let x = -2; x <= 2; x += 2) kit.box(.04, 1.7, .03, '#c62828', x, 1.45, -D / 2 + .21, win);
+    ctx.prop(win, 'thing', { word: 'ISEN', x: 0, z: -3.4, h: 2.6, r: 1.8, anim: 'none', icon: '⛸️', sound: 'sparkle' });
+    // Benches to sit on and put the skates on.
+    const D2 = decorate(ctx); D2.bench(-3.6, .4, 0); D2.bench(.2, 1.6, 0);
+    // The skate rack.
+    const rack = new T.Group(); rack.position.set(-5, 0, -4.1); group.add(rack); kit.box(2.4, 1.8, .3, '#a0683f', 0, 0, 0, rack);
+    for (let l = 0; l < 3; l++) for (let i = 0; i < 4; i++) { kit.box(.24, .2, .4, COLS[(i + l * 2) % 8], -.8 + i * .52, .2 + l * .55, .2, rack); kit.box(.3, .03, .04, '#c7d0d6', -.8 + i * .52, .1 + l * .55, .38, rack); }
+    ctx.wall(-6.3, -4.5, -3.7, -3.8); ctx.prop(rack, 'thing', { word: 'SKØYTER', x: -5, z: -3.1, h: 2, r: 1.7, anim: 'squash', amp: .3, icon: '⛸️' });
+    // Lockers, one with a door that opens.
+    const lk = new T.Group(); lk.position.set(4.6, 0, -4.1); group.add(lk);
+    for (let i = 0; i < 4; i++) kit.box(.55, 2, .5, '#3b8fd6', -.85 + i * .57, 0, 0, lk);
+    const ld = new T.Group(); ld.position.set(-1.12, 0, .26); lk.add(ld); kit.box(.52, 1.9, .04, '#5aa8ee', .26, .05, 0, ld); kit.box(.04, .2, .04, '#d7dcdf', .45, 1, .03, ld);
+    ctx.wall(3.4, -4.5, 5.8, -3.8); ctx.prop(lk, 'custom', { word: 'SKAP', x: 4.6, z: -3, h: 2.3, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(ld, 'open'); sfx.door(); setTimeout(() => fx.emote(p, pick(['🧤', '🧣', '🏒', '🎒'])), 400); } });
+    // The café counter: hot chocolate.
+    const cafe = new T.Group(); cafe.position.set(4.6, 0, 2.3); group.add(cafe); kit.box(2.6, 1, .9, '#c98a4e', 0, 0, 0, cafe); kit.box(2.7, .08, 1, '#f4f1ea', 0, 1, 0, cafe);
+    for (let i = 0; i < 3; i++) kit.cyl(.09, .18, '#ffffff', -.7 + i * .6, 1.04, 0, cafe); kit.box(.5, .7, .4, '#c62828', 1, 1.04, -.15, cafe);
+    kit.sign('KAFÉ', 4.6, 2.95, { w: 1.6, h: .5, post: 1.7, bg: '#c62828', fg: '#ffffff', parent: group });
+    ctx.collide(4.6, 2.3, 1.1);
+    ctx.thing({ id: 'cocoa', x: 4.6, z: 1.2, r: 1.8, h: 1.6, sign: 'KAFÉ', emoji: '☕', label: 'KAKAO', cls: 'sun', obj: cafe, anim: 'squash', action: () => { sfx.coin(); snack(ctx, cup, '☕'); } });
+    // Trophies on a shelf.
+    const tro = shelf(kit, group, -1.6, -4.1, 2.2, 1.4, .5, { levels: 1, col: '#2f5f8a' });
+    const cups = new T.Group(); tro.add(cups); for (let i = 0; i < 3; i++) { kit.cyl(.12, .1, '#d9b45a', -.6 + i * .6, 1.26, 0, cups); kit.cyl(.16, .3, kit.mat('#ffd34d', { metal: .6, rough: .3 }), -.6 + i * .6, 1.36, 0, cups); }
+    ctx.wall(-2.8, -4.5, -.4, -3.8); ctx.prop(tro, 'thing', { word: 'POKAL', x: -1.6, z: -3.1, h: 2, r: 1.6, anim: 'none', sound: 'sparkle', icon: '🏆' });
+    // The ice machine, parked: it toots and rolls a little way.
+    const zam = new T.Group(); zam.position.set(-3.6, 0, 2.9); group.add(zam);
+    kit.box(2, .9, 1.1, '#ffffff', 0, .25, 0, zam); kit.box(2.02, .25, 1.12, '#2f5f8a', 0, .6, 0, zam); kit.box(.7, .7, .9, '#ffffff', -.4, 1.15, 0, zam); kit.box(.5, .4, .92, kit.mat('#9ccbe6', { rough: .2 }), -.4, 1.3, 0, zam);
+    for (const [x, z] of [[-.7, .55], [.7, .55], [-.7, -.55], [.7, -.55]]) { const w = kit.cyl(.24, .14, '#2b2b2b', x, .24, z, zam); w.rotation.x = Math.PI / 2; w.position.y = .24; }
+    ctx.collide(-3.6, 2.9, 1.1);
+    ctx.prop(zam, 'custom', { word: 'ISMASKIN', h: 1.8, r: 2, use: (p, fx) => { sfx.engine(); setTimeout(() => sfx.engine(), 350); ctx.engine.poke(zam, 'none', { dur: 2.2, fn: (o, k, t, b) => { o.position.x = b.p.x + Math.sin(k * Math.PI) * 1.2; o.position.y = Math.abs(Math.sin(t * 20)) * .02; } }); fx.emote(p, '🧊'); } });
+    return { ...R.info, update: R.tick };
+  },
+};
+
+// ---------- the rocket base: the control room ----------
+const CONTROL_INSIDE = {
+  id: 'kontroll', name: 'KONTROLLROMMET', interior: true, outer: 'rakettbasen', hello: 'Trykk på den røde knappen!',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#3b4656', lines: '#334050', wall: '#dfe6ee', side: '#cfd8e2', trim: '#3b6fd6', doorCol: '#3b6fd6' }), D = R.D;
+    // The big screen: stars and the earth; it counts down when the red button is pressed.
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 256; const st = new T.CanvasTexture(sc); st.colorSpace = T.SRGBColorSpace;
+    let count = '';
+    function drawScreen(t) {
+      const q = sc.getContext('2d'); q.fillStyle = '#0f1638'; q.fillRect(0, 0, 512, 256);
+      for (let i = 0; i < 40; i++) { q.fillStyle = `rgba(255,255,255,${.4 + .6 * Math.abs(Math.sin(t * 2 + i))})`; q.fillRect((i * 97) % 512, (i * 53) % 256, 2, 2); }
+      q.fillStyle = '#3b8fd6'; q.beginPath(); q.arc(400, 190, 70, 0, Math.PI * 2); q.fill(); q.fillStyle = '#5fae36'; q.beginPath(); q.arc(380, 175, 28, 0, Math.PI * 2); q.fill();
+      if (count) { q.fillStyle = '#ffffff'; q.font = '900 150px ui-rounded, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(count, 200, 130); }
+      st.needsUpdate = true;
+    }
+    kit.box(5, 2.4, .1, '#1c1c22', 0, 1.1, -D / 2 + .13, group); kit.mesh(new T.PlaneGeometry(4.7, 2.15), new T.MeshBasicMaterial({ map: st }), 0, 2.3, -D / 2 + .19, 1, 1, 1, group, false);
+    // Two desks with screens and blinking buttons. The planet game is at the middle one.
+    const lights = [];
+    const desk = (x, z, rot) => { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; group.add(g); kit.box(2.4, .85, .9, '#9aa7b8', 0, 0, 0, g); const top = kit.box(2.4, .08, .9, '#3a4048', 0, .85, 0, g); top.rotation.x = -.2;
+      for (const sx of [-.6, .6]) { kit.box(.8, .55, .06, '#1c1c22', sx, 1.05, -.35, g); kit.box(.7, .45, .02, kit.mat('#5be37a', { emissive: '#5be37a' }), sx, 1.1, -.31, g); }
+      for (let i = 0; i < 6; i++) { const m = new T.MeshBasicMaterial({ color: COLS[i] }); kit.mesh(kit.G.box, m, -.9 + i * .36, .92, .15, .14, .06, .14, g, false); lights.push(m); }
+      return g; };
+    const d1 = desk(-3.2, -1.8, .3), d2 = desk(3.2, -1.8, -.3);
+    ctx.collide(-3.2, -1.8, 1.2); ctx.collide(3.2, -1.8, 1.2);
+    ctx.thing({ id: 'mission', x: -3, z: -.6, r: 1.9, h: 1.6, sign: 'OPPDRAG', emoji: '🚀', label: 'FLY', cls: 'pink', obj: d1, anim: 'squash', action: () => GAME.play('rakett') });
+    ctx.prop(d2, 'thing', { word: 'SKJERM', x: 3, z: -.6, h: 1.6, r: 1.8, anim: 'none', sound: 'coin', icon: '🛰️' });
+    // The big red button.
+    const btn = new T.Group(); btn.position.set(0, 0, .4); group.add(btn); kit.cyl(.35, 1, '#d7dcdf', 0, 0, 0, btn); kit.cyl(.42, .06, '#ffd34d', 0, 1, 0, btn); const red = kit.cyl(.28, .14, kit.mat('#e03b3b', { emissive: '#e03b3b' }), 0, 1.04, 0, btn);
+    ctx.collide(0, .4, .5);
+    let counting = false;
+    ctx.prop(btn, 'custom', { word: 'KNAPP', h: 1.6, r: 1.5, use: async (p, fx) => {
+      if (counting) return; counting = true; ctx.sofia.act('reach', .5); ctx.engine.poke(red, 'none', { dur: .4, fn: (o, k, t, b) => { o.position.y = b.p.y - Math.sin(k * Math.PI) * .08; } }); sfx.tap();
+      for (const n of ['3', '2', '1']) { count = n; sfx.ladder(+n); say(n); await wait(900); }
+      count = '🚀'; sfx.launch(); fx.emote(p, '🚀', 2000); GAME.ui.confetti(30); await wait(1600); count = ''; counting = false;
+    } });
+    // A globe, a space suit, a telescope, a moon rock, and the planets hanging over it all.
+    const globe = new T.Group(); globe.position.set(-5.4, 0, 1); group.add(globe); kit.cyl(.06, .9, '#a0683f', 0, 0, 0, globe); kit.cyl(.3, .06, '#a0683f', 0, 0, 0, globe);
+    const earth = new T.Group(); earth.position.y = 1.3; globe.add(earth); kit.ball(.42, '#3b8fd6', 0, 0, 0, earth); for (let i = 0; i < 4; i++) kit.mesh(kit.G.ico, kit.mat('#5fae36', { flat: true }), Math.cos(i * 1.7) * .32, Math.sin(i) * .25, Math.sin(i * 1.7) * .32, .16, .14, .1, earth);
+    ctx.collide(-5.4, 1, .5); ctx.prop(globe, 'custom', { word: 'JORDA', h: 2, r: 1.5, use: () => { ctx.sofia.act('reach', .5); ctx.engine.poke(earth, 'spin', { dur: 1.4 }); sfx.whoosh(); } });
+    const suit = new T.Group(); suit.position.set(5.6, 0, .6); group.add(suit);
+    kit.box(.6, .8, .4, '#f4f6f8', 0, .7, 0, suit); for (const sx of [-.17, .17]) kit.box(.2, .7, .25, '#f4f6f8', sx, 0, 0, suit); for (const sx of [-.42, .42]) kit.box(.18, .65, .2, '#f4f6f8', sx, .8, 0, suit);
+    kit.ball(.3, '#f4f6f8', 0, 1.75, 0, suit); kit.mesh(kit.G.sph, kit.mat('#ffd34d', { metal: .7, rough: .2 }), 0, 1.76, .12, .22, .18, .2, suit); kit.box(.3, .1, .05, '#3b6fd6', 0, 1.25, .21, suit);
+    ctx.collide(5.6, .6, .5); ctx.prop(suit, 'thing', { word: 'ROMDRAKT', h: 2.3, r: 1.5, icon: '👩‍🚀', anim: 'wobble', amp: .4 });
+    const tele = new T.Group(); tele.position.set(-1.8, 0, 2.8); group.add(tele);
+    for (const a of [0, 2.1, 4.2]) { const l = kit.box(.05, 1.2, .05, '#3a4048', Math.cos(a) * .2, 0, Math.sin(a) * .2, tele); l.rotation.set(Math.sin(a) * .2, 0, -Math.cos(a) * .2); }
+    const tube = kit.cyl(.12, 1.2, '#f4f6f8', 0, 1, 0, tele); tube.rotation.z = .9; tube.position.set(.3, 1.4, 0);
+    ctx.prop(tele, 'thing', { word: 'TELESKOP', h: 2, r: 1.4, icon: '✨', anim: 'wobble', amp: .5, sound: 'sparkle' });
+    const rockCase = new T.Group(); rockCase.position.set(2, 0, 2.8); group.add(rockCase); kit.box(.7, .9, .7, '#9aa7b8', 0, 0, 0, rockCase); kit.box(.6, .55, .6, kit.mat('#cfeaf7', { rough: .05, opacity: .35 }), 0, .9, 0, rockCase); kit.mesh(kit.G.ico, kit.mat('#b9b5ad', { flat: true }), 0, 1.05, 0, .18, .14, .16, rockCase);
+    ctx.collide(2, 2.8, .45); ctx.prop(rockCase, 'thing', { word: 'MÅNESTEIN', h: 1.7, r: 1.4, icon: '🌕', anim: 'none', sound: 'star' });
+    const mobile = new T.Group(); mobile.position.set(0, 3.6, -1.2); group.add(mobile); kit.box(3, .04, .04, '#c7d0d6', 0, 0, 0, mobile);
+    [['#ff8a2c', .3], ['#e8d7a6', .22], ['#3b8fd6', .26], ['#c9573f', .18]].forEach(([c, r], i) => { const x = -1.3 + i * .87; kit.box(.02, .5, .02, '#c7d0d6', x, -.5, 0, mobile); kit.ball(r, c, x, -.6, 0, mobile); });
+    ctx.prop(mobile, 'custom', { word: 'PLANETER', x: 0, z: .6, h: 3.6, r: 1.4, use: () => { mSpin = 3; sfx.sparkle(); setTimeout(() => { mSpin = .2; }, 2000); } });
+    let t = 0, mSpin = .2;
+    return { ...R.info, update(dt) { R.tick(); t += dt; mobile.rotation.y += dt * mSpin; if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) { lights.forEach((m, i) => m.color.set(Math.random() < .5 ? COLS[i % 8] : '#2a2f3a')); drawScreen(t); } } };
+  },
+};
+
+return{KIWI_INSIDE,KINDERGARTEN_INSIDE,LUDVIG_INSIDE,KIOSK_INSIDE,BARN_INSIDE,RINK_INSIDE,CONTROL_INSIDE};})();
+const {KIWI_INSIDE,KINDERGARTEN_INSIDE,LUDVIG_INSIDE,KIOSK_INSIDE,BARN_INSIDE,RINK_INSIDE,CONTROL_INSIDE}=__m_game_interiors_js;
+// ---- game/places.js
+const __m_game_places_js=(function(){
+// The places to drive to. Each has a friend or two who live there, a game, something to visit, something to unlock, and an inside to go
+// into through its door (interiors.js). The names and the places are from Sofia's car game (Byåsen, Trondheim): KIWI, Skjermvegen barnehage,
+// Ludvig at Bøckmans veg 102, Lianvannet with the big duck, Dalgård ishall; and from her space game, the rocket. The farm is new: it is
+// where the pig lives. Places open one by one as she collects stars (need), so there is always somewhere new to look forward to.
+//
+// Each place's main buildings are drawn by its facade, which the drive also draws at the end of the road (landmark), placed so that the car
+// stops exactly where it then stands parked at the place: the drive ends at the place itself.
+
+
+// Common scenery: ground, the road along the front where the car parks, and trees round the edge (all of them can be tapped).
+const KEEP = {}; // characters who live at a place but are not friends: made once
+function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12 } = {}) {
+  const { kit, group } = ctx, D = decorate(ctx);
+  kit.ground(group, { w: 160, d: 160, color, color2, seed });
+  kit.path(group, [[-70, 13], [70, 13]], { w: 6, color: '#70757a' });
+  kit.path(group, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096' });
+  for (let i = 0; i < 18; i++) { const x = x0 + i * ((x1 - x0) / 17); D.tree(x + (i % 2) * .7, back - (i % 3) * .9, { kind: trees === 'spruce' || i % 3 === 0 ? 'spruce' : i % 3 === 1 ? 'round' : 'birch', s: 1.3 + (i % 4) * .15, seed: seed * 100 + i }); }
+  for (const z of [-8, -3, 2, 7]) { D.tree(x0 - .8, z, { kind: 'spruce', s: 1.4, seed: seed + z }); D.tree(x1 + .8, z + 1, { kind: z % 2 ? 'round' : 'spruce', s: 1.3, seed: seed - z }); }
+  D.lamp(x0 + 1.2, -2); D.lamp(x1 - 1.5, 4); D.lamp(-4, back + 3.5);
+  return { D, car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
+}
+const door = (ctx, def, o) => ctx.thing({ id: 'door', r: 2, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', anim: false, ...o, action: () => GAME.goIn(def.inside) });
+const exitAt = (p, dz = .3) => ({ x: p.x, z: p.z + dz, heading: Math.PI });
+
+// ---------- KIWI ----------
+function kiwiFacade(kit, T, g) {
+  kit.path(g, [[-12, 4], [12, 4]], { w: 9, color: '#7d8287' });
+  for (let x = -10; x <= 10; x += 2.6) kit.box(.12, .02, 3, '#f4f0e0', x, .03, 4, g);
+  return kit.kiwiStore(g, { x: 1, z: -5.5, pylon: [9.6, 9.2] });
+}
+const KIWI = {
+  id: 'kiwi', name: 'KIWI', view: { x: 1, z: -5.5 },  emoji: '🛒', blurb: 'Handle mat etter lista', need: 0,
+  landmark: (kit, T, g) => kiwiFacade(kit, T, g),
+  build(ctx) {
+    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 11 }), D = base.D;
+    const shop = kiwiFacade(kit, T, group);
+    ctx.wall(-6.5, -9.5, 8.5, -1.5); ctx.collide(-5.2, .6, 1.3); ctx.collide(9.6, 9.2, .5);
+    for (const t of shop.trolleys) ctx.prop(t, 'custom', { word: 'HANDLEVOGN', h: 1.2, r: 1.6, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.whoosh(); ctx.engine.poke(t, 'squash', { dur: 1.2, fn: (o, k, tt, b) => { o.position.z = b.p.z + Math.sin(k * Math.PI) * .8; } }); } });
+    ctx.prop(shop.pylon, 'sign', { word: 'KIWI', x: 9.6, z: 9.2, h: 5.5, r: 1.8 });
+    // A flower stand by the door.
+    for (let i = 0; i < 4; i++) { kit.cyl(.35, .45, '#d9784a', 5.5 + i * .9, 0, -.6, group); D.flowers(5.5 + i * .9, -.6, 4, .2, i); }
+    ctx.wall(5, -1, 9, -.2);
+    door(ctx, KIWI, { x: shop.door.x, z: shop.door.z, sign: 'INNGANG', emoji: '🛒', obj: shop.group, slide: shop.slide });
+    // Mons, the cat at the till, comes out to say hello.
+    const mons = KEEP.mons ??= new Actor(T, 'pusen', { colour: '#8a8a8a' });
+    ctx.npc('mons', 3.5, 1.5, { actor: mons, wander: 2, talk: () => GAME.chat(mons, 'MONS', pick(['Mjau! Velkommen til KIWI!', 'Har du lista?', 'Jeg liker FISK.']), 1.5) });
+    return { ...base, exit: exitAt(shop.door, .5) };
+  },
+};
+
+// ---------- the kindergarten ----------
+function kindergartenFacade(kit, T, g) {
+  const H = kit.house(g, { x: 0, z: -6.5, w: 13, d: 6, h: 3.2, wall: '#f2c94c', roof: '#7a3f32', trim: '#fbf7ee', windows: 4, chimney: false, roofH: 2 });
+  const sign = kit.sign('SKJERMVEGEN BARNEHAGE', -4.5, -2.4, { w: 4.6, h: .9, post: 1.1, bg: '#c98938', fg: '#ffffff', parent: g });
+  return { H, sign };
+}
+const KINDERGARTEN = {
+  id: 'barnehage', view: { x: 0, z: -6 },  name: 'BARNEHAGEN', emoji: '🏫', blurb: 'Skriv ord med Fido', need: 0,
+  landmark: (kit, T, g) => kindergartenFacade(kit, T, g),
+  build(ctx) {
+    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 21, color: '#8cc96a' }), D = base.D;
+    const { H, sign } = kindergartenFacade(kit, T, group);
+    ctx.wall(-6.5, -9.5, 6.5, -3.5); ctx.collide(-4.5, -2.4, .5);
+    ctx.prop(sign, 'sign', { word: 'BARNEHAGE', h: 2.2, r: 1.6 });
+    const f1 = kit.fence(group, [[-13, 9.5], [-11, 9.5]]), f2 = kit.fence(group, [[-6.5, 9.5], [13, 9.5]]); void f1;
+    ctx.prop(f2, 'fence', { word: 'GJERDE', x: 3, z: 9.5, h: 1, r: 1.4, spread: true });
     // The playground: a sandbox, a slide and a swing.
-    const sand = kit.mesh(kit.G.box, '#f1dca0', 6, .08, 2.5, 3, .16, 3, group); void sand; kit.box(3.2, .3, .15, '#a0683f', 6, 0, 1, group); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 4, group);
-    kit.ball(.25, '#ff7aa8', 5.5, .25, 2.4, group); kit.box(.4, .3, .4, '#7fc7ff', 6.8, .1, 3, group);
+    const sand = kit.mesh(kit.G.box, '#f1dca0', 6, .08, 2.5, 3, .16, 3, group); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 1, group); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 4, group);
+    ctx.prop(sand, 'sand', { word: 'SANDKASSE', x: 6, z: 2.5, h: .4, r: 2 });
+    const ball = kit.ball(.25, '#ff7aa8', 5.5, .25, 2.4, group); ctx.prop(ball, 'ball', { word: 'BALL', h: .5, r: 1.3 });
+    const bucket = kit.box(.4, .3, .4, '#7fc7ff', 6.8, .1, 3, group); ctx.prop(bucket, 'toy', { word: 'BØTTE', h: .5, r: 1.3, anim: 'hop' });
     const slide = new T.Group(); slide.position.set(-7, 0, 1); group.add(slide);
     kit.box(1.2, 2, 1.2, '#ff8a5c', 0, 0, 0, slide); const ramp = kit.box(1, .12, 3.2, '#7fd1c7', 0, .9, 2, slide); ramp.rotation.x = .55; kit.box(.12, 1.2, .12, '#ffffff', -.5, 2, -.5, slide);
     ctx.collide(-7, 1, 1); ctx.collide(-7, 2.6, .7);
@@ -3781,13 +4771,16 @@ const KINDERGARTEN = {
     const seat = new T.Group(); seat.position.set(0, 2.7, 0); sw.add(seat); kit.box(.04, 2, .04, '#666', -.3, -2, 0, seat); kit.box(.04, 2, .04, '#666', .3, -2, 0, seat); kit.box(.8, .08, .4, '#ff7aa8', 0, -2.05, 0, seat);
     ctx.collide(-1.4, 3, .3); ctx.collide(1.4, 3, .3);
     let swingT = -1, slideT = -1;
-    ctx.thing({ id: 'board', x: 3.2, z: -2.5, r: 2.2, h: 2.4, sign: 'SKRIVE', emoji: '✏️', label: 'SKRIV', cls: 'sun', action: () => GAME.play('skriv') });
-    kit.box(2.4, 1.6, .12, '#2f5a46', 3.2, 1, -3.3, group); kit.box(2.6, .1, .3, '#a0683f', 3.2, .9, -3.2, group);
-    ctx.thing({ id: 'swing', x: 0, z: 4.4, r: 1.8, h: 1.2, emoji: '🛝', label: 'HUSKE', cls: 'mint', action: () => { swingT = 0; GAME.ride('swing'); } });
-    ctx.thing({ id: 'slide', x: -7, z: 4.6, r: 1.8, h: 1.2, emoji: '🛝', label: 'SKLI', cls: 'mint', action: () => { slideT = 0; GAME.ride('slide'); } });
+    const board = new T.Group(); group.add(board);
+    kit.box(2.4, 1.6, .12, '#2f5a46', 3.2, 1, -3.3, board); kit.box(2.6, .1, .3, '#a0683f', 3.2, .9, -3.2, board);
+    ctx.thing({ id: 'board', x: 3.2, z: -2.5, r: 2.2, h: 2.4, sign: 'SKRIVE', emoji: '✏️', label: 'SKRIV', cls: 'sun', obj: board, anim: 'wobble', action: () => GAME.play('skriv') });
+    ctx.thing({ id: 'swing', x: 0, z: 4.4, r: 1.8, h: 1.2, emoji: '🛝', label: 'HUSKE', cls: 'mint', obj: sw, anim: false, gesture: false, action: () => { swingT = 0; GAME.ride('swing'); } });
+    ctx.thing({ id: 'slide', x: -7, z: 4.6, r: 1.8, h: 1.2, emoji: '🛝', label: 'SKLI', cls: 'mint', obj: slide, anim: false, gesture: false, action: () => { slideT = 0; GAME.ride('slide'); } });
+    door(ctx, KINDERGARTEN, { x: H.door.x, z: H.door.z - .4, obj: H.group, door: H.hinge });
+    D.flowers(-2, -2.6, 6, .7, 3); D.flowers(2, -2.6, 6, .7, 8); D.bush(9.5, -2.8, 1);
     ctx.npc('fido', 2.6, -1.2, { wander: 3, talk: n => GAME.talkFriend('fido', n) });
     return {
-      ...base,
+      ...base, exit: exitAt(H.door, .1),
       update(dt, time) {
         const s = ctx.sofia;
         if (swingT >= 0) { swingT += dt; const a = Math.sin(swingT * 3) * .6 * Math.min(1, swingT, 4 - swingT); seat.rotation.x = a; s.pos.set(0, 0, 3 + Math.sin(a) * 2); s.inner.position.y = .55 + (1 - Math.cos(a)) * 2; s.heading = Math.PI; if (swingT > 4) { swingT = -1; s.pos.set(0, 0, 4.4); } }
@@ -3798,33 +4791,43 @@ const KINDERGARTEN = {
   },
 };
 
+// ---------- Ludvig ----------
+function ludvigFacade(kit, T, g) {
+  // Bøckmans veg 102: a white house in vertical boards with a dark grey roof and dark timber steps, a gravel yard in front.
+  kit.path(g, [[-12, 4], [8, 4]], { w: 7, color: '#c9bfae' });
+  const H = kit.house(g, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
+  kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, g);
+  const sign = kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: g });
+  // A trampoline in the garden.
+  const tramp = new T.Group(); tramp.position.set(8, 0, 0); g.add(tramp);
+  kit.cyl(1.9, .1, '#2f3336', 0, .7, 0, tramp); kit.cyl(1.95, .12, '#3b8fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 24, 1, true));
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; kit.box(.08, .7, .08, '#6a6f74', Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8, tramp); }
+  return { H, sign, tramp };
+}
 const LUDVIG = {
-  id: 'ludvig', name: 'LUDVIG', emoji: '👦', blurb: 'Lek «Ludvig sier»', need: 0,
+  id: 'ludvig', name: 'LUDVIG', view: { x: 2.5, z: -5 },  emoji: '👦', blurb: 'Lek «Ludvig sier»', need: 0,
+  landmark: (kit, T, g) => ludvigFacade(kit, T, g),
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 31 });
-    // Bøckmans veg 102: a white house in vertical boards with a dark grey roof and dark timber steps, a gravel yard in front.
-    kit.path(group, [[-12, 4], [8, 4]], { w: 7, color: '#c9bfae' });
-    const h = kit.house(group, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
-    void h; ctx.wall(-3.5, -9, 5.5, -3);
-    kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, group); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, group); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, group);
-    kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: group }); ctx.collide(-2.6, -2.6, .4);
-    // A trampoline in the garden.
-    const tramp = new T.Group(); tramp.position.set(8, 0, 0); group.add(tramp);
-    kit.cyl(1.9, .1, '#2f3336', 0, .7, 0, tramp); kit.cyl(1.95, .12, '#3b8fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 24, 1, true));
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; kit.box(.08, .7, .08, '#6a6f74', Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8, tramp); }
+    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 31 }), D = base.D;
+    const { H, sign, tramp } = ludvigFacade(kit, T, group);
+    ctx.wall(-3.5, -9, 5.5, -3); ctx.collide(-2.6, -2.6, .4);
+    ctx.prop(sign, 'sign', { word: '102', h: 2, r: 1.4 });
     let jumpT = -1;
-    ctx.thing({ id: 'tramp', x: 8, z: 2.4, r: 2.2, h: 1.2, emoji: '🤸', label: 'HOPPE', cls: 'mint', action: () => { jumpT = 0; GAME.ride('tramp'); } });
-    kit.tree(group, -6, -4, { kind: 'apple', s: 1.2 }); ctx.collide(-6, -4, .6);
-    kit.flowers(group, -4, -1.8, 8, 1); kit.bush(group, 6.2, -3.2, 1.1);
+    ctx.thing({ id: 'tramp', x: 8, z: 2.4, r: 2.2, h: 1.2, emoji: '🤸', label: 'HOPPE', cls: 'mint', obj: tramp, anim: 'squash', gesture: false, action: () => { jumpT = 0; GAME.ride('tramp'); } });
+    door(ctx, LUDVIG, { x: H.door.x, z: H.door.z - .2, obj: H.group, door: H.hinge });
+    D.tree(-6, -4, { kind: 'apple', s: 1.2 }); ctx.collide(-6, -4, .6);
+    D.flowers(-4, -1.8, 8, 1); D.bush(6.2, -3.2, 1.1);
+    const football = kit.ball(.28, '#ffffff', 4.5, .28, 1.5, group); kit.ball(.285, '#2f3336', 4.5, .28, 1.5, group).scale.set(.12, .285, .285);
+    ctx.prop(football, 'ball', { word: 'FOTBALL', h: .6, r: 1.3 });
     // The spider hides behind the bush once Ludvig is her best friend (5 hearts): the car game's last ride.
     if (SAVE.friends.ludvig.hearts >= 5 && !has('spider')) {
       const sp = createSpider(T, {}); sp.group.scale.setScalar(.45); sp.group.position.set(7.2, 0, -4.6); sp.group.rotation.y = .5; group.add(sp.group);
-      ctx.thing({ id: 'spider', x: 7.2, z: -3.2, r: 2.4, h: 1.6, emoji: '🕷️', label: 'HVA ER DET?', cls: 'pink', action: () => GAME.findSpider(sp) });
+      ctx.thing({ id: 'spider', x: 7.2, z: -3.2, r: 2.4, h: 1.6, emoji: '🕷️', label: 'HVA ER DET?', cls: 'pink', obj: sp.group, action: () => GAME.findSpider(sp) });
       const purple = new T.Color('#7b4cc2'); ctx.anim = (dt, time) => sp.update(dt, 0, time, purple);
     }
     if (!SAVE.party.includes('ludvig')) ctx.npc('ludvig', 2, 1, { wander: 3, talk: n => GAME.talkFriend('ludvig', n) });
     return {
-      ...base,
+      ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
       update(dt, time) {
         ctx.anim?.(dt, time);
         if (jumpT >= 0) { jumpT += dt; const s = ctx.sofia; s.pos.set(8, 0, 0); s.inner.position.y = .8 + Math.abs(Math.sin(jumpT * 4)) * 1.4; if (Math.sin(jumpT * 4) * Math.sin((jumpT - dt) * 4) < 0) sfx.boing(); if (jumpT > 3.1) { jumpT = -1; s.pos.set(8, 0, 2.4); } }
@@ -3833,121 +4836,180 @@ const LUDVIG = {
   },
 };
 
+// ---------- Lianvannet ----------
+function lakeFacade(kit, T, g) {
+  const water = kit.water(g, 1, -7, 12, 5.2);
+  // A wooden jetty out into the water, where she fishes.
+  for (let i = 0; i < 5; i++) kit.box(1.8, .12, .8, '#a0683f', -5, .2, -1.5 - i * .85, g);
+  for (const z of [-1.6, -4.8]) for (const x of [-5.8, -4.2]) kit.cyl(.08, .6, '#6b4a33', x, -.3, z, g);
+  // The kiosk on the shore: a little red boathouse with a white door and an ice-cream sign.
+  const K = kit.house(g, { x: 9.2, z: 3.2, rot: -Math.PI / 2, w: 4.4, d: 3.6, h: 2.6, wall: '#b8382e', roof: '#3b3f44', trim: '#ffffff', door: '#ffffff', windows: 1, chimney: false, roofH: 1.4 });
+  const sign = kit.sign('KIOSK', 7, 5.6, { w: 1.8, h: .6, post: 1, bg: '#ffffff', fg: '#b8382e', rot: -.3, parent: g });
+  return { water, K, sign };
+}
 const LAKE = {
-  id: 'lianvannet', name: 'LIANVANNET', emoji: '🦆', blurb: 'Fisk ord ved vannet', need: 0,
+  id: 'lianvannet', view: { x: 3, z: -4 },  name: 'LIANVANNET', emoji: '🦆', blurb: 'Fisk ord ved vannet', need: 0,
+  landmark: (kit, T, g) => { lakeFacade(kit, T, g); const d = createDuck(T); d.group.scale.setScalar(.38); d.group.position.set(2, 0, -7); g.add(d.group); },
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 41, trees: 'spruce', back: -16 });
-    const water = kit.water(group, 1, -7, 12, 5.2); void water;
+    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 41, trees: 'spruce', back: -16 }), D = base.D;
+    const { water, K, sign } = lakeFacade(kit, T, group);
     ctx.collide(1, -7.5, 5.3); for (const x of [-8, -4, 4, 9]) ctx.collide(x, -7.5, 4.2);
+    ctx.prop(water, 'water', { word: 'VANN', x: 1, z: -2.2, h: .4, r: 2.4, spread: true });
+    ctx.wall(7.4, 1, 11, 5.4); ctx.collide(7, 5.6, .4);
+    ctx.prop(sign, 'sign', { word: 'KIOSK', h: 1.8, r: 1.4 });
+    door(ctx, LAKE, { x: K.door.x + .2, z: K.door.z, obj: K.group, door: K.hinge, sign: 'KIOSK' });
     // The big duck of Lianvannet (duck.js), swimming round out on the water.
     const duck = createDuck(T); duck.group.scale.setScalar(.38); group.add(duck.group); duck.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    // A wooden jetty out into the water, where she fishes.
-    for (let i = 0; i < 5; i++) kit.box(1.8, .12, .8, '#a0683f', -5, .2, -1.5 - i * .85, group);
-    for (const z of [-1.6, -4.8]) for (const x of [-5.8, -4.2]) kit.cyl(.08, .6, '#6b4a33', x, -.3, z, group);
-    ctx.thing({ id: 'fish', x: -5, z: -2.2, r: 2, h: 1.2, sign: 'FISKE', emoji: '🎣', label: 'FISKE', cls: 'sky', action: () => GAME.play('fiske') });
+    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { babble('Kvakk kvakk!', 1.1); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
+    // A fishing rod and a bucket at the end of the jetty.
+    const rod = new T.Group(); rod.position.set(-4.3, .26, -3.2); group.add(rod);
+    const pole = kit.cyl(.03, 2.4, '#6b4a35', 0, 0, 0, rod); pole.rotation.x = -.7; pole.position.set(0, .3, -.6); kit.cyl(.08, .06, '#c9573f', 0, .25, .05, rod).rotation.z = Math.PI / 2;
+    kit.cyl(.22, .35, '#7fc7ff', -.9, 0, .3, rod);
+    ctx.thing({ id: 'fish', x: -5, z: -2.2, r: 2, h: 1.2, sign: 'FISKE', emoji: '🎣', label: 'FISKE', cls: 'sky', obj: rod, anim: 'wobble', action: () => GAME.play('fiske') });
     // Reeds along the shore, and the little yellow chick hiding in them (the first time).
-    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, x = 1 + Math.cos(a) * 12.6, z = -7 + Math.sin(a) * 5.9; if (z > -2.5 && x > -7 && x < -3) continue; if (z < -11) continue; kit.cyl(.04, .9 + (i % 3) * .3, '#5f8f3a', x, 0, z, group); kit.cyl(.06, .22, '#7a5236', x, .9 + (i % 3) * .3, z, group); }
-    for (const [x, z] of [[8, -1.6], [10, -2.6], [-10, -3]]) kit.rock(group, x, z, 1.2);
-    kit.bench(group, 4, 2, 0); ctx.collide(4, 2, 1);
+    const reeds = new T.Group(); group.add(reeds);
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, x = 1 + Math.cos(a) * 12.6, z = -7 + Math.sin(a) * 5.9; if (z > -2.5 && x > -7 && x < -3) continue; if (z < -11) continue; kit.cyl(.04, .9 + (i % 3) * .3, '#5f8f3a', x, 0, z, reeds); kit.cyl(.06, .22, '#7a5236', x, .9 + (i % 3) * .3, z, reeds); }
+    ctx.prop(reeds, 'thing', { word: 'SIV', x: -9, z: -3, h: 1.4, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🐸', spread: true });
+    for (const [x, z] of [[8, -1.6], [10, -2.6], [-10, -3]]) D.rock(x, z, 1.2);
+    D.bench(4, 2, 0);
     if (!SAVE.friends.kylling.met) {
       const egg = new T.Group(); egg.position.set(8.6, 0, -1.2); group.add(egg);
       for (let i = 0; i < 7; i++) kit.cyl(.04, 1.1, '#5f8f3a', (i - 3) * .15, 0, (i % 2) * .2, egg);
       const chick = new Actor(T, 'kylling'); chick.pos.set(8.6, 0, -1.6); group.add(chick.group); chick.group.visible = true;
       ctx.chick = chick;
-      ctx.thing({ id: 'pip', x: 8.6, z: -.6, r: 2.2, h: 1, sign: 'PIP PIP?', emoji: '🐥', label: 'HVA ER DET?', cls: 'sun', action: () => GAME.findChick(chick) });
+      ctx.thing({ id: 'pip', x: 8.6, z: -.6, r: 2.2, h: 1, sign: 'PIP PIP?', emoji: '🐥', label: 'HVA ER DET?', cls: 'sun', obj: egg, anim: 'shake', action: () => GAME.findChick(chick) });
     } else if (!SAVE.party.includes('kylling')) ctx.npc('kylling', 6, 0, { wander: 2.5, talk: n => GAME.talkFriend('kylling', n) });
     if (!SAVE.party.includes('anda')) ctx.npc('anda', -1, 1.5, { wander: 3, talk: n => GAME.talkFriend('anda', n) });
     return {
-      ...base, bounds: { ...base.bounds, z0: -10 },
+      ...base, bounds: { ...base.bounds, z0: -10 }, exit: { x: K.door.x - .4, z: K.door.z, heading: Math.PI / 2 },
       update(dt, time) {
         const a = time * .12; duck.group.position.set(1 + Math.cos(a) * 6, 0, -8 + Math.sin(a) * 2.4); duck.group.rotation.y = -a + Math.PI; duck.update(dt, time);
+        duckProp.x = duck.group.position.x; duckProp.z = Math.max(-3, duck.group.position.z + 4);
         if (ctx.chick) { const c = ctx.chick; c.speed = 0; c.inner.position.y = Math.abs(Math.sin(time * 5)) * .06; c.update(dt, time); }
       },
     };
   },
 };
 
+// ---------- the farm ----------
+function farmFacade(kit, T, g) {
+  const H = kit.house(g, { x: -2, z: -6.5, w: 10, d: 6.5, h: 4, wall: '#b8382e', roof: '#5e636b', trim: '#ffffff', door: '#7a2a22', windows: 2, roofH: 3, chimney: false, boards: true });
+  H.hinge.visible = false;
+  kit.box(3.2, 3, .14, '#ffffff', -2, 0, -3.2, g);
+  // The big barn door slides to the side (poke with its own fn).
+  const bd = new T.Group(); bd.position.set(-2, 0, -3.12); g.add(bd);
+  kit.box(2.8, 2.6, .16, '#7a2a22', 0, 0, 0, bd); kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = .75; kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = -.75;
+  kit.fence(g, [[3, -4], [12, -4], [12, 4], [3, 4], [3, 1.5]], { color: '#e9dcc2' });
+  const tr = new T.Group(); tr.position.set(9.5, 0, 7); tr.rotation.y = -.7; g.add(tr);
+  kit.box(1.6, 1, 2.4, '#d33a2c', 0, .5, 0, tr); kit.box(1.3, 1, 1, '#d33a2c', 0, 1.5, .4, tr); kit.box(1.2, .8, .05, kit.mat('#9ccbe6', { rough: .2 }), 0, 1.6, -.1, tr);
+  for (const [x, z, r] of [[-.9, .7, .7], [.9, .7, .7], [-.85, -.8, .45], [.85, -.8, .45]]) { const w = kit.cyl(r, .35, '#2b2b2b', x, r, z, tr); w.rotation.z = Math.PI / 2; w.position.y = r; }
+  return { H, bd, tr };
+}
 const FARMPLACE = {
-  id: 'gard', name: 'BONDEGÅRDEN', emoji: '🚜', blurb: 'Gi dyra mat', need: 6,
+  id: 'gard', view: { x: 0, z: -5 },  name: 'BONDEGÅRDEN', emoji: '🚜', blurb: 'Gi dyra mat', need: 6,
+  landmark: (kit, T, g) => farmFacade(kit, T, g),
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 51, color: '#93c96c', color2: '#b5d77e' });
-    kit.house(group, { x: -2, z: -6.5, w: 10, d: 6.5, h: 4, wall: '#b8382e', roof: '#5e636b', trim: '#ffffff', door: '#7a2a22', windows: 2, roofH: 3, chimney: false, boards: true });
+    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 51, color: '#93c96c', color2: '#b5d77e' }), D = base.D;
+    const { H, bd, tr } = farmFacade(kit, T, group);
     ctx.wall(-7, -9.8, 3, -3.2);
-    kit.box(3.2, 3, .14, '#ffffff', -2, 0, -3.2, group); kit.box(2.8, 2.6, .16, '#7a2a22', -2, 0, -3.18, group);
-    // A paddock with a fence, hay bales, a trough, and a little red tractor.
-    kit.fence(group, [[3, -4], [12, -4], [12, 4], [3, 4], [3, 1.5]], { color: '#e9dcc2' });
     ctx.wall(2.8, -4.2, 12.2, -3.8); ctx.wall(11.8, -4, 12.2, 4); ctx.wall(2.8, 3.8, 12.2, 4.2); ctx.wall(2.8, 1.5, 3.2, 4);
-    for (const [x, z] of [[-8, -2], [-9.2, -1.2], [-8.5, -3.2]]) { const b = kit.cyl(.7, 1.1, '#e8c66a', x, 0, z, group); b.rotation.z = Math.PI / 2; b.position.y = .7; ctx.collide(x, z, .8); }
+    const slideBarn = (o, k, t, b) => { o.position.x = b.p.x + 2.7 * Math.min(1, k / .2, (1 - k) / .3); };
+    door(ctx, FARMPLACE, { x: -2, z: -2, obj: H.group, sign: 'LÅVE', pokes: [[bd, 'none', { dur: 1.9, fn: slideBarn }]] });
+    // Hay bales, a trough, the tractor, and a box of apples.
+    for (const [x, z] of [[-8, -2], [-9.2, -1.2], [-8.5, -3.2]]) { const b = kit.cyl(.7, 1.1, '#e8c66a', x, 0, z, group); b.rotation.z = Math.PI / 2; b.position.y = .7; ctx.collide(x, z, .8); ctx.prop(b, 'hay', { word: 'HØY', h: 1.4, r: 1.6 }); }
     kit.box(2, .6, .7, '#8a5a3b', 7.5, 0, -2.8, group);
-    const tr = new T.Group(); tr.position.set(9.5, 0, 7); tr.rotation.y = -.7; group.add(tr);
-    kit.box(1.6, 1, 2.4, '#d33a2c', 0, .5, 0, tr); kit.box(1.3, 1, 1, '#d33a2c', 0, 1.5, .4, tr); kit.box(1.2, .8, .05, kit.mat('#9ccbe6', { rough: .2 }), 0, 1.6, -.1, tr);
-    for (const [x, z, r] of [[-.9, .7, .7], [.9, .7, .7], [-.85, -.8, .45], [.85, -.8, .45]]) { const w = kit.cyl(r, .35, '#2b2b2b', x, r, z, tr); w.rotation.z = Math.PI / 2; w.position.y = r; }
-    ctx.collide(9.5, 7, 1.5);
+    ctx.collide(9.5, 7, 1.5); ctx.prop(tr, 'tractor', { word: 'TRAKTOR', h: 2.2, r: 2.4 });
     // Simple farm animals: two sheep and some hens (the farm game's animals).
     const sheep = [];
-    for (const [x, z] of [[9, 1.5], [6, -1]]) { const g = new T.Group(); g.position.set(x, 0, z); group.add(g); for (let i = 0; i < 6; i++) kit.mesh(kit.G.ico, kit.mat('#fbf8f0', { flat: true }), (i % 3 - 1) * .3, .75 + (i > 2 ? .15 : 0), (i % 2) * .25 - .1, .38, .32, .38, g); kit.box(.3, .32, .34, '#2f2a28', 0, .75, -.55, g); for (const [lx, lz] of [[-.2, -.25], [.2, -.25], [-.2, .25], [.2, .25]]) kit.box(.08, .5, .08, '#2f2a28', lx, 0, lz, g); sheep.push(g); }
+    // (Each animal is an outer group that the place moves, round an inner one that bounces when she taps it.)
+    for (const [x, z] of [[9, 1.5], [6, -1]]) { const g = new T.Group(), b = new T.Group(); g.position.set(x, 0, z); group.add(g); g.add(b); for (let i = 0; i < 6; i++) kit.mesh(kit.G.ico, kit.mat('#fbf8f0', { flat: true }), (i % 3 - 1) * .3, .75 + (i > 2 ? .15 : 0), (i % 2) * .25 - .1, .38, .32, .38, b); kit.box(.3, .32, .34, '#2f2a28', 0, .75, -.55, b); for (const [lx, lz] of [[-.2, -.25], [.2, -.25], [-.2, .25], [.2, .25]]) kit.box(.08, .5, .08, '#2f2a28', lx, 0, lz, b); sheep.push(g); ctx.prop(g, 'sheep', { word: 'SAU', h: 1.3, r: 2.4, hopObj: b }); }
     const hens = [];
-    for (let i = 0; i < 4; i++) { const g = new T.Group(); g.position.set(-4 + i * 1.3, 0, 2 + (i % 2)); group.add(g); kit.ball(.22, '#fbf8f0', 0, .35, 0, g); kit.ball(.13, '#fbf8f0', 0, .58, -.16, g); kit.box(.06, .1, .06, '#e03b3b', 0, .72, -.16, g); kit.box(.06, .05, .1, '#ffb020', 0, .56, -.3, g); hens.push(g); }
-    ctx.thing({ id: 'feed', x: 2, z: -1.5, r: 2.2, h: 1.4, sign: 'DYREMAT', emoji: '🧺', label: 'GI MAT', cls: 'sun', action: () => GAME.play('gard') });
-    kit.box(1.4, .8, .8, '#a0683f', 2, 0, -2.4, group); kit.ball(.25, '#e03b3b', 1.7, .95, -2.4, group); kit.ball(.25, '#ff9a3c', 2.2, .95, -2.3, group); ctx.collide(2, -2.4, .8);
+    for (let i = 0; i < 4; i++) { const g = new T.Group(), b = new T.Group(); g.position.set(-4 + i * 1.3, 0, 2 + (i % 2)); group.add(g); g.add(b); kit.ball(.22, '#fbf8f0', 0, .35, 0, b); g.head = kit.ball(.13, '#fbf8f0', 0, .58, -.16, b); kit.box(.06, .1, .06, '#e03b3b', 0, .72, -.16, b); kit.box(.06, .05, .1, '#ffb020', 0, .56, -.3, b); hens.push(g); g.prop = ctx.prop(g, 'hen', { word: 'HØNE', h: .9, r: 1.3, hopObj: b }); }
+    const apples = new T.Group(); group.add(apples);
+    ctx.thing({ id: 'feed', x: 2, z: -1.5, r: 2.2, h: 1.4, sign: 'DYREMAT', emoji: '🧺', label: 'GI MAT', cls: 'sun', obj: apples, anim: 'squash', action: () => GAME.play('gard') });
+    kit.box(1.4, .8, .8, '#a0683f', 2, 0, -2.4, apples); kit.ball(.25, '#e03b3b', 1.7, .95, -2.4, apples); kit.ball(.25, '#ff9a3c', 2.2, .95, -2.3, apples); ctx.collide(2, -2.4, .8);
     if (!SAVE.party.includes('gris')) ctx.npc('gris', 7, .5, { wander: 2.5, talk: n => GAME.talkFriend('gris', n) });
+    D.bush(-11, -6, 1.2); D.flowers(5, 6, 8, 1.2, 4);
     return {
-      ...base,
+      ...base, exit: { x: -2, z: -1.6, heading: Math.PI },
       update(dt, time) {
         sheep.forEach((g, i) => { g.rotation.y = Math.sin(time * .3 + i * 2) * 1.5; g.position.y = Math.abs(Math.sin(time * 1.5 + i)) * .03; });
-        hens.forEach((g, i) => { const a = time * .5 + i * 1.7; g.position.x = -4 + i * 1.3 + Math.sin(a) * .8; g.rotation.y = Math.cos(a) > 0 ? -Math.PI / 2 : Math.PI / 2; g.children[1].position.y = .58 - Math.max(0, Math.sin(time * 6 + i)) * .12; });
+        hens.forEach((g, i) => { const a = time * .5 + i * 1.7; g.position.x = -4 + i * 1.3 + Math.sin(a) * .8; g.rotation.y = Math.cos(a) > 0 ? -Math.PI / 2 : Math.PI / 2; g.head.position.y = .58 - Math.max(0, Math.sin(time * 6 + i)) * .12; g.prop.x = g.position.x; });
       },
     };
   },
 };
 
+// ---------- the rocket base ----------
+function rocketFacade(kit, T, g) {
+  kit.path(g, [[-12, 3], [12, 3]], { w: 10, color: '#b9bfc4' });
+  kit.cyl(3.4, .35, '#7d8287', 3, 0, -4, g);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.3, .05, .3, '#ffd34d', 3 + Math.cos(a) * 3, .36, -4 + Math.sin(a) * 3, g); }
+  // The rocket from the car game, standing on its tail on the pad, nose up (it faces −z, as the rides do).
+  const rk = createRocket(T, {}); const holder = new T.Group(); holder.position.set(3, .35, -4); g.add(holder);
+  rk.group.rotation.x = Math.PI / 2; rk.group.position.y = 3.1; rk.group.scale.setScalar(1.1); holder.add(rk.group); rk.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  rk.update(0, 0, 0, new T.Color('#d94a4a'));
+  const tower = new T.Group(); tower.position.set(6.6, 0, -4); g.add(tower);
+  for (const [x, z] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) kit.box(.12, 7, .12, '#d33a2c', x, 0, z, tower);
+  for (let y = 1; y < 7; y += 1.2) kit.box(1.1, .1, 1.1, '#d33a2c', 0, y, 0, tower);
+  const B = kit.building(g, { x: -6, z: -6.5, w: 8, d: 5.5, h: 3.4, wall: '#e9eef2', accent: '#3b6fd6', name: 'KONTROLL', glassW: .7, doorX: 2.4 });
+  const dish = new T.Group(); dish.position.set(-8.5, 3.6, -6.5); g.add(dish); kit.mesh(new T.SphereGeometry(1.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), kit.mat('#ffffff', { rough: .4 }), 0, 0, 0, 1, 1, 1, dish).rotation.x = Math.PI * .7;
+  return { rk, holder, tower, B, dish };
+}
 const ROCKET = {
-  id: 'rakettbasen', name: 'RAKETTBASEN', emoji: '🚀', blurb: 'Fly til planetene', need: 25,
+  id: 'rakettbasen', view: { x: -1, z: -4.5 },  name: 'RAKETTBASEN', emoji: '🚀', blurb: 'Fly til planetene', need: 25,
+  landmark: (kit, T, g) => rocketFacade(kit, T, g),
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 61, color: '#a8c98a', color2: '#c3d6a0' });
-    kit.path(group, [[-12, 3], [12, 3]], { w: 10, color: '#b9bfc4' });
-    const pad = kit.cyl(3.4, .35, '#7d8287', 3, 0, -4, group); void pad; ctx.collide(3, -4, 3.5);
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.3, .05, .3, '#ffd34d', 3 + Math.cos(a) * 3, .36, -4 + Math.sin(a) * 3, group); }
-    // The rocket from the car game, standing on its tail on the pad.
-    const rk = createRocket(T, {}); const holder = new T.Group(); holder.position.set(3, .35, -4); group.add(holder);
-    rk.group.rotation.x = -Math.PI / 2; rk.group.position.y = 3.1; rk.group.scale.setScalar(1.1); holder.add(rk.group); rk.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const tower = new T.Group(); tower.position.set(6.6, 0, -4); group.add(tower);
-    for (const [x, z] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) kit.box(.12, 7, .12, '#d33a2c', x, 0, z, tower);
-    for (let y = 1; y < 7; y += 1.2) kit.box(1.1, .1, 1.1, '#d33a2c', 0, y, 0, tower);
-    ctx.collide(6.6, -4, .9);
-    kit.building(group, { x: -6, z: -6.5, w: 8, d: 5.5, h: 3.4, wall: '#e9eef2', accent: '#3b6fd6', name: 'KONTROLL', glassW: .7 }); ctx.wall(-10, -9.3, -2, -3.7);
-    const dish = new T.Group(); dish.position.set(-8.5, 3.6, -6.5); group.add(dish); kit.mesh(new T.SphereGeometry(1.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), kit.mat('#ffffff', { rough: .4 }), 0, 0, 0, 1, 1, 1, dish).rotation.x = Math.PI * .7;
-    let launch = -1; const red = new T.Color('#d94a4a');
-    ctx.thing({ id: 'mission', x: -6, z: -2.6, r: 2.4, h: 2.4, sign: 'OPPDRAG', emoji: '🚀', label: 'FLY', cls: 'pink', action: () => GAME.play('rakett', { onLaunch: () => { launch = 0; } }) });
+    const { rk, holder, tower, B, dish } = rocketFacade(kit, T, group);
+    ctx.collide(3, -4, 3.5); ctx.collide(6.6, -4, .9); ctx.wall(-10, -9.3, -2, -3.7);
+    let launch = -1, spin = .3; const red = new T.Color('#d94a4a');
+    ctx.prop(tower, 'thing', { word: 'TÅRN', x: 6.6, z: -2.8, h: 4, r: 1.8, anim: 'wobble', amp: .3, sound: 'tap' });
+    ctx.prop(dish, 'custom', { word: 'ANTENNE', x: -8.5, z: -3.4, h: 4, r: 2, use: (p, fx) => { spin = 4; sfx.whoosh(); fx.emote(p, '📡'); setTimeout(() => { spin = .3; }, 2500); } });
+    ctx.thing({ id: 'mission', x: -6, z: -2.6, r: 2.4, h: 2.4, sign: 'OPPDRAG', emoji: '🚀', label: 'FLY', cls: 'pink', obj: holder, anim: 'shake', action: () => GAME.play('rakett', { onLaunch: () => { launch = 0; } }) });
+    ctx.thing({ id: 'door', x: B.door.x, z: B.door.z - .6, r: 1.6, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: B.group, anim: false, slide: B.slide, action: () => GAME.goIn(ROCKET.inside) });
     const laika = KEEP.laika ??= new Actor(T, 'fido', { colour: '#f4f1ea' });
     ctx.npc('laika', -2, 1, { actor: laika, wander: 3, talk: () => GAME.chat(laika, 'ROMHUNDEN LAIKA', pick(['Voff! Klar for avgang?', 'Jeg har vært i rommet!', '3 … 2 … 1 … VOFF!']), .95) });
     return {
-      ...base,
+      ...base, exit: { x: B.door.x, z: B.door.z - .4, heading: Math.PI },
       update(dt, time) {
-        dish.rotation.y = time * .3; rk.update(dt, launch >= 0 ? 30 : 0, time, red);
+        dish.rotation.y += dt * spin; rk.update(dt, launch >= 0 ? 30 : 0, time, red);
         if (launch >= 0) { launch += dt; const k = launch; holder.position.y = .35 + (k < 2.2 ? (k * k) * 6 : Math.max(0, 29 - (k - 2.2) * 30)); holder.rotation.y = k * 2; if (k > 3.3) { launch = -1; holder.position.y = .35; holder.rotation.y = 0; } }
       },
     };
   },
 };
 
+// ---------- the ice rink ----------
+function rinkFacade(kit, T, g) {
+  const B = kit.building(g, { x: 0, z: -9.5, w: 20, d: 5, h: 6, wall: '#dfe7ec', accent: '#2f5f8a', name: 'DALGÅRD ISHALL', glassW: .5, doorX: -8.6 });
+  const rink = { x: 0, z: -1.5, w: 16, d: 9 };
+  kit.mesh(kit.G.box, new T.MeshStandardMaterial({ color: '#f2fbff', roughness: .3, emissive: '#cfeaf7', emissiveIntensity: .45 }), rink.x, .04, rink.z, rink.w, .08, rink.d, g, false);
+  for (const [x, z, w, d] of [[0, -rink.d / 2 - 1.5, rink.w, .2], [-rink.w / 2, -1.5, .2, rink.d], [rink.w / 2, -1.5, .2, rink.d], [-4.6, rink.d / 2 - 1.5, rink.w / 2 - 1.6, .2], [4.6, rink.d / 2 - 1.5, rink.w / 2 - 1.6, .2]]) kit.box(w, .7, d, '#ffffff', x, 0, z, g);
+  const goals = [-6, 6].map(x => { const gg = new T.Group(); gg.position.set(x, 0, -1.5); g.add(gg); kit.box(.1, 1.2, 2, '#c62828', 0, 0, 0, gg); return gg; });
+  return { B, rink, goals };
+}
 const RINK = {
-  id: 'ishall', name: 'ISHALLEN', emoji: '⛸️', blurb: 'Skøyt bokstavene', need: 15,
+  id: 'ishall', view: { x: 0, z: -6 },  name: 'ISHALLEN', emoji: '⛸️', blurb: 'Skøyt bokstavene', need: 15,
+  landmark: (kit, T, g) => rinkFacade(kit, T, g),
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 71, color: '#a9cf8e', color2: '#e8f2f5' });
-    kit.building(group, { x: 0, z: -9.5, w: 20, d: 5, h: 6, wall: '#dfe7ec', accent: '#2f5f8a', name: 'DALGÅRD ISHALL', glassW: .5 }); ctx.wall(-10, -12, 10, -7);
+    const { B, rink, goals } = rinkFacade(kit, T, group);
+    ctx.wall(-10, -12, 10, -7);
     // The rink: ice, white boards, a gap to skate in at the front.
-    const rink = { x: 0, z: -1.5, w: 16, d: 9 };
-    kit.mesh(kit.G.box, new T.MeshStandardMaterial({ color: '#f2fbff', roughness: .3, emissive: '#cfeaf7', emissiveIntensity: .45 }), rink.x, .04, rink.z, rink.w, .08, rink.d, group, false);
-    for (const [x, z, w, d] of [[0, -rink.d / 2 - 1.5, rink.w, .2], [-rink.w / 2, -1.5, .2, rink.d], [rink.w / 2, -1.5, .2, rink.d], [-4.6, rink.d / 2 - 1.5, rink.w / 2 - 1.6, .2], [4.6, rink.d / 2 - 1.5, rink.w / 2 - 1.6, .2]]) kit.box(w, .7, d, '#ffffff', x, 0, z, group);
     ctx.wall(-8.2, -6.2, 8.2, -5.9); ctx.wall(-8.2, -6, -7.9, 3); ctx.wall(7.9, -6, 8.2, 3); ctx.wall(-8.2, 2.9, -1.4, 3.15); ctx.wall(1.4, 2.9, 8.2, 3.15);
-    for (const x of [-6, 6]) { const g = new T.Group(); g.position.set(x, 0, -1.5); group.add(g); kit.box(.1, 1.2, 2, '#c62828', 0, 0, 0, g); }
+    goals.forEach(g => ctx.prop(g, 'thing', { word: 'MÅL', h: 1.4, r: 1.8, anim: 'wobble', amp: .4, sound: 'tap', icon: '🏒' }));
     const skate = createSkate({ engine: ctx.engine, ui: GAME.ui, kit, T, group, rink, onDone: s => GAME.afterSkate(s) });
-    ctx.thing({ id: 'skates', x: 0, z: 4.2, r: 2, h: 1.2, sign: 'SKØYTER', emoji: '⛸️', label: () => skate.active ? 'AVSLUTT' : 'SKØYT', cls: 'sky', action: () => { if (skate.active) skate.stop(); else if (GAME.isNight()) GAME.closedNow(); else skate.start(); } });
+    const sr = new T.Group(); sr.position.set(2.6, 0, 4.3); group.add(sr); kit.box(1.4, .5, .5, '#a0683f', 0, 0, 0, sr);
+    for (let i = 0; i < 3; i++) { kit.box(.22, .2, .4, ['#ff7aa8', '#ffffff', '#7fc7ff'][i], -.45 + i * .45, .5, 0, sr); kit.box(.3, .03, .04, '#c7d0d6', -.45 + i * .45, .5, .2, sr); }
+    ctx.collide(2.6, 4.3, .6);
+    ctx.thing({ id: 'skates', x: 0, z: 4.2, r: 2, h: 1.2, sign: 'SKØYTER', emoji: '⛸️', obj: sr, anim: 'squash', label: () => skate.active ? 'AVSLUTT' : 'SKØYT', cls: 'sky', action: () => { if (skate.active) skate.stop(); else if (GAME.isNight()) GAME.closedNow(); else skate.start(); } });
+    // The door into the hall is round the side of the rink, on the left.
+    ctx.thing({ id: 'door', x: -9.2, z: -6.2, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: B.group, anim: false, slide: B.slide, when: () => !skate.active, action: () => GAME.goIn(RINK.inside) });
     // Stjerne the unicorn skates round and round.
     const st = SAVE.party.includes('stjerne') ? null : ctx.npc('stjerne', 0, -1.5, { still: true, talk: n => GAME.talkFriend('stjerne', n) });
     return {
-      ...base, skate,
+      ...base, skate, exit: { x: -9.6, z: -5.6, heading: Math.PI },
       update(dt, time) {
         skate.update(dt, time);
         if (st && !skate.active) { const a = time * .45, x = Math.cos(a) * 5.5, z = -1.5 + Math.sin(a) * 2.8; const p = st.actor.pos; if (Math.hypot(ctx.sofia.pos.x - p.x, ctx.sofia.pos.z - p.z) > 3) { st.actor.face(x, z, .3); p.set(x, 0, z); st.actor.speed = 2.5; } }
@@ -3957,9 +5019,11 @@ const RINK = {
   },
 };
 
+KIWI.inside = KIWI_INSIDE; KINDERGARTEN.inside = KINDERGARTEN_INSIDE; LUDVIG.inside = LUDVIG_INSIDE; LAKE.inside = KIOSK_INSIDE; FARMPLACE.inside = BARN_INSIDE; RINK.inside = RINK_INSIDE; ROCKET.inside = CONTROL_INSIDE;
 const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, LAKE, FARMPLACE, RINK, ROCKET];
 for (const p of PLACES) {
   p.need = p.need || 0;
+  p.carSpot = p.carSpot || { x: -11.5, z: 5.2 };
   if (!p.open) p.open = () => SAVE.totalStars >= p.need || (SAVE.visits[p.id] || 0) > 0;
   if (!p.lockText) p.lockText = () => `🔒 Samle ${p.need} ⭐ (du har ${SAVE.totalStars})`;
 }
@@ -3975,7 +5039,9 @@ const __m_game_drive_js=(function(){
 // It is put together as in Sofiatur's world.js, so it looks and moves the same.
 //
 // The drive: sitting in the car opens the list of places; then a short drive along a winding road through the town,
-// the friends running after the car as they do in the car game, and a sign that says where she is going.
+// the friends running after the car as they do in the car game, and a sign that says where she is going. The road ends at the place
+// itself: its buildings stand at the end of the road (each place's landmark, drawn by the same code as the place), placed so that the car
+// stops exactly where it will then stand parked. The camera swings round to show the place, its name pops up, and in we go.
 
 
 function createVehicle(T, scene) {
@@ -4049,21 +5115,39 @@ const ROAD_PLACE = {
     kit.path(group, samples, { w: 7, color: '#6f7378', y: .02 });
     kit.path(group, samples, { w: .25, color: '#f4f0e0', y: .03 });
     const len = curve.getLength(), rows = Math.floor(len / 11);
+    // The place at the end of the road, turned so that its parking spot is where the road ends, facing along it.
+    const end = curve.getPointAt(1), et = curve.getTangentAt(1), eh = Math.atan2(-et.x, -et.z), def = ROAD_PLACE.destDef;
+    const lm = new T.Group(); lm.rotation.y = eh; group.add(lm);
+    const cs = def?.carSpot || { x: -11.5, z: 5.2 }, off = new T.Vector3(cs.x, 0, cs.z).applyAxisAngle(new T.Vector3(0, 1, 0), eh);
+    lm.position.set(end.x - off.x, 0, end.z - off.z);
+    if (def?.landmark) {
+      kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: .025 });
+      if (def.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: .03 });
+      for (let i = 0; i < 12; i++) kit.tree(lm, -15 + i * 2.7, -13 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .12 });
+      def.landmark(kit, T, lm);
+    }
+    // Nothing else is built on the place, nor right by the last stretch of road (where the camera comes close).
+    const lmc = lm.position, clear = (x, z) => Math.hypot(x - lmc.x, z - lmc.z) > 26 && Math.hypot(x - end.x, z - end.z) > 22;
     const colours = ['#6b4a35', '#f2efe6', '#c9573f', '#e8d7a6', '#7a96b8', '#fbf7ee', '#9a6a4a'];
     for (let i = 1; i < rows; i++) {
       const u = i / rows, p = curve.getPointAt(u), t = curve.getTangentAt(u), n = new T.Vector3(t.z, 0, -t.x);
       for (const s of [-1, 1]) {
         const off = s * (9 + (i % 3) * 1.5), x = p.x + n.x * off, z = p.z + n.z * off;
+        if (!clear(x, z)) continue;
         if (i % 2 === 0) kit.house(group, { x, z, rot: Math.atan2(-n.x * s, -n.z * s), w: 6 + (i % 2), d: 5, wall: colours[(i * 3 + (s > 0 ? 1 : 0)) % colours.length], roof: i % 3 ? '#3b3f44' : '#7a3f32', windows: 2 });
         else kit.tree(group, x, z, { kind: i % 4 === 1 ? 'spruce' : i % 4 === 3 ? 'birch' : 'round', s: 1.2 });
         if (i % 3 === 0) kit.lampPost(group, p.x + n.x * s * 4.4, p.z + n.z * s * 4.4);
       }
-      if (i % 2) kit.tree(group, p.x + n.x * 20, p.z + n.z * 20, { kind: 'spruce', s: 1.6 });
+      if (i % 2 && clear(p.x + n.x * 20, p.z + n.z * 20)) kit.tree(group, p.x + n.x * 20, p.z + n.z * 20, { kind: 'spruce', s: 1.6 });
     }
     // A sign by the road with the place's name and an arrow: reading on the way.
-    const sp = curve.getPointAt(.8), st = curve.getTangentAt(.8), sn = new T.Vector3(st.z, 0, -st.x);
+    const sp = curve.getPointAt(.62), st = curve.getTangentAt(.62), sn = new T.Vector3(st.z, 0, -st.x);
     if (ROAD_PLACE.dest) kit.sign(`${ROAD_PLACE.dest} →`, sp.x - sn.x * 5.5, sp.z - sn.z * 5.5, { rot: Math.atan2(-st.x, -st.z) + Math.PI, w: 4.6, h: 1.2, post: 1.7, bg: '#2f6f56', fg: '#ffffff', parent: group });
-    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len };
+    // Where the camera ends up: back from the parked car and up, looking at the place's buildings (place-local, turned to the world).
+    const view = def?.view || { x: 0, z: -5 }, w = (x, y, z) => lm.localToWorld(new T.Vector3(x, y, z));
+    lm.updateMatrixWorld(true);
+    const arrive = { at: w(cs.x + (view.x - cs.x) * .35, 9, cs.z + 9.5), look: w(view.x, 1.5, view.z) };
+    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len, arrive };
   },
 };
 
@@ -4093,10 +5177,10 @@ function travelMenu({ ui, places, here, night, onPick, onCancel }) {
 // Drive along the road for a few seconds, then call arrive(). The friends run behind the car; a sign shows where we are going.
 async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   const T = engine.T;
-  ROAD_PLACE.dest = place.name;
+  ROAD_PLACE.dest = place.name; ROAD_PLACE.destDef = place;
   document.getElementById('placeName').textContent = '🚗 ' + place.name;
   const info = engine.load(ROAD_PLACE);
-  const { curve, len } = info;
+  const { curve, len, arrive } = info;
   engine.sofia.group.visible = false;
   vehicle.setVisible(true);
   const start = curve.getPointAt(0), dir = curve.getTangentAt(0);
@@ -4110,16 +5194,26 @@ async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   if (has('horn')) ui.setActions([{ emoji: '📯', label: 'TUT', cls: 'pink', fn: () => onHorn?.() }]); else ui.setActions([]);
   return new Promise(resolve => {
     const t0 = performance.now(); // real time, so the drive takes as long on a slow machine as on a fast one
+    let parked = -1, parkedAt = 0; const camFrom = new T.Vector3(), lookFrom = new T.Vector3(), lookNow = new T.Vector3();
     engine.setCamera((camera, dt, time) => {
       const t = (performance.now() - t0) / 1000, k = clamp(t / DUR), e2 = k < .15 ? (k / .15) ** 2 * .075 : k > .85 ? 1 - ((1 - k) / .15) ** 2 * .075 : .075 + (k - .15) / .7 * .85;
       const ns = clamp(e2) * len; v = (ns - s) / Math.max(dt, 1e-3); s = ns;
       const u = clamp(s / len, 0, .999), p = curve.getPointAt(u), tg = curve.getTangentAt(u);
-      vehicle.update(dt, time, p, tg, v);
+      vehicle.update(dt, time, p, tg, parked >= 0 ? 0 : v);
       ghost.pos.copy(p);
-      const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
-      camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
-      look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
-      if (k >= 1) { engine.setCamera(null); engine.setLeader(null); resolve(); }
+      if (parked < 0) {
+        const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
+        camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
+        look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
+        if (k >= 1) { // there: the car is parked, the camera swings round to the place, and its name pops up
+          parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look);
+          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.sparkle(); vehicle.hop();
+        }
+      } else {
+        parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.5));
+        camera.position.lerpVectors(camFrom, arrive.at, e); lookNow.lerpVectors(lookFrom, arrive.look, e); camera.lookAt(lookNow);
+        if (parked >= 2.4) { engine.setCamera(null); engine.setLeader(null); resolve(); }
+      }
     });
   });
 }
@@ -4140,6 +5234,7 @@ const ui = createUI(engine);
 const mg = createMinigames({ engine, ui });
 const vehicle = createVehicle(T, engine.scene);
 const music = getMusic();
+const interact = createInteract({ engine, ui });
 setSfxGate(() => SAVE.settings.sfx);
 setVoiceGate(() => SAVE.settings.voice);
 setDucking(on => music.duck(on));
@@ -4309,20 +5404,22 @@ GAME.mailbox = async () => {
 };
 
 // ---------- places and travel ----------
+// spawn: where she stands ({x, z, heading}), or the name of a spot the place gives (exit: outside its door).
 function enterPlace(def, spawn) {
-  ui.closeTalk(); ui.setActions([]);
-  const info = engine.load(def, spawn ? { spawn } : {});
+  ui.closeTalk(); ui.setActions([]); interact.clear();
+  const info = engine.load(def, typeof spawn === 'string' ? { at: spawn } : spawn ? { spawn } : {});
   inside = !!def.interior;
-  engine.sofia.group.visible = true;
+  place = inside ? placeById(def.outer) : def;
+  engine.sofia.group.visible = true; engine.sofia.stand();
   if (info.car) {
     vehicle.setVisible(true); vehicle.place(info.car.x, info.car.z, info.car.heading); applyCar();
     const h = info.car.heading, fx = -Math.sin(h), fz = -Math.cos(h);
     engine.addCollider(info.car.x + fx * 1.3, info.car.z + fz * 1.3, 1.25); engine.addCollider(info.car.x - fx * 1.3, info.car.z - fz * 1.3, 1.25);
-    engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: 'BIL', emoji: '🚗', label: 'KJØR', cls: 'pink', action: enterCar });
+    engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: 'BIL', emoji: '🚗', label: 'KJØR', cls: 'pink', obj: vehicle.car, anim: false, glow: 1.2, action: () => { vehicle.hop(); sfx.door(); setTimeout(enterCar, 350); } });
   } else vehicle.setVisible(false);
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
-  $('placeName').textContent = inside ? 'HJEMME' : def.name;
-  SAVE.place = def.id === 'huset' ? 'hjem' : def.id; SAVE.inside = inside; persist();
+  $('placeName').textContent = def.name;
+  SAVE.place = place.id; SAVE.inside = inside; persist();
   hud(); updateGerm(true);
   return info;
 }
@@ -4365,8 +5462,24 @@ async function enterCar() {
   });
 }
 function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
-GAME.goInside = () => ui.fade(() => { sfx.door(); enterPlace(HOUSE); });
-GAME.goOutside = () => ui.fade(() => { sfx.door(); place = HOME; enterPlace(HOME, { x: 0, z: -1.6, heading: Math.PI }); });
+// Going in and out of a building: the door swings (or slides) open first, then the room. Every place has an inside (interiors.js);
+// at night only home is open.
+let doorBusy = false;
+GAME.goIn = async def => {
+  if (busy || doorBusy) return;
+  if (isNight() && def.outer !== 'hjem') return closedNow();
+  doorBusy = true; sfx.door(); engine.setInput(false);
+  await wait(420); await ui.fade(() => { enterPlace(def); });
+  doorBusy = false; engine.setInput(true);
+  if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
+};
+GAME.goInside = () => GAME.goIn(HOUSE);
+GAME.goOutside = async () => {
+  if (busy || doorBusy) return;
+  doorBusy = true; sfx.door(); engine.setInput(false);
+  await wait(420); await ui.fade(() => { enterPlace(place, 'exit'); });
+  doorBusy = false; engine.setInput(true);
+};
 
 // Walk somewhere as part of an action (to the sink, the bed, the table). If she gets stuck on the way, she is put there after a few
 // seconds, so the action never waits for ever with the input off.
@@ -4415,53 +5528,25 @@ GAME.garage = () => {
   });
 };
 
-// ---------- meals: eat at home with friends (with the spoon or through the PEG tube) ----------
-let dish = null;
-GAME.meal = async () => {
-  if (busy) return;
-  const choice = await new Promise(res => ui.panel('HVA VIL DU SPISE?', (body, close) => {
-    body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Les menyen og velg!</div>'));
-    const g = el('div', 'grid'); body.appendChild(g);
-    for (const d of DISHES) { const c = el('button', 'card', `<span class="t" style="font-size:34px;padding:18px 0">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
-  }, () => res(null)));
-  if (!choice) return;
-  const how = await new Promise(res => ui.panel('HVORDAN?', (body, close) => {
-    const r = el('div', 'row'); body.appendChild(r);
-    for (const [k, t] of [['spoon', '🥄 SKJE'], ['peg', '🎒 PEG']]) { const b = el('button', 'btn ' + (k === 'peg' ? 'pink' : 'sun'), t); b.style.fontSize = '32px'; b.onclick = () => { sfx.pop(); close(); res(k); }; r.appendChild(b); }
-  }, () => res(null)));
-  if (!how) return;
-  busy = true; engine.setInput(false); ui.setActions([]);
-  const info = engine.info, s = engine.sofia;
-  await walkThere(info.tablePos.x - 1.6, info.tablePos.z + .3);
-  s.face(info.tablePos.x, info.tablePos.z);
-  if (dish) dish.group.parent?.remove(dish.group);
-  dish = createDish(T, choice.id); dish.group.scale.setScalar(2.2); dish.group.position.set(info.tablePos.x - .55, .95, info.tablePos.z + .1); info.table.parent.add(dish.group);
-  let bag = null;
-  if (how === 'peg') { bag = createPegBag(T); bag.bag.position.set(0, .55, .12); bag.bag.rotation.y = Math.PI; s.model.group.add(bag.bag); ui.talk(s, { text: 'PEG-sekken på. Pumpa går!', ms: 2400 }); }
-  s.act('sit', 6);
-  for (const id of SAVE.party) { const a = friendActor(id); setTimeout(() => { a.act(id === 'ludvig' ? 'sit' : 'hop', id === 'ludvig' ? 5 : 1); ui.emote(a, '😋'); }, 600); }
-  for (let i = 0; i < 5; i++) { await wait(1000); sfx.pop(); if (how === 'spoon') babble('nam', 1.2); dish.group.scale.setScalar(2.2 * (1 - (i + 1) * .16)); }
-  if (how === 'peg') { [0, 180, 360].forEach(d => setTimeout(() => sfx.tap(), d)); ui.talk(s, { text: 'Pip pip pip! Ferdig!', ms: 1800 }); }
-  await wait(900);
-  dish.group.parent?.remove(dish.group); dish = null;
-  if (bag) s.model.group.remove(bag.bag);
-  for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
-  if (SAVE.party.includes('ludvig')) await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Mmm! Takk for maten, Sofia!', pitch: 1.15 });
-  else ui.talk(s, { text: 'Takk for maten!', ms: 1800 });
-  engine.setInput(true); busy = false; engine.refreshNear();
-};
+// ---------- meals: at the table at home (meal.js); PEG is its own meal, from the backpack ----------
+const meals = createMeals({ engine, ui, walkThere, friendActor, heartUp, setBusy: on => { busy = on; } });
+GAME.meal = () => { if (!busy) meals.meal(); };
+GAME.peg = () => { if (!busy) meals.peg(); };
 
 // ---------- teeth ----------
 let toothGame = null;
-const TEETH_TEXT = { paste: ['Tannkrem først', 'Trykk på tuben'], brush: ['Puss alle tennene', 'Dra tannbørsten over tennene, oppe og nede · husk de bakerste'], rinse: ['Skyll munnen', 'Trykk på koppen med vann'], done: ['Så rene tenner!', 'Du pusset kjempebra'] };
+const TEETH_TEXT = { paste: ['Tannkrem først', 'Trykk på tuben'], brush: ['Puss alle tennene', 'Dra børsten fram og tilbake, oppe og nede'], rinse: ['Skyll munnen', 'Trykk på koppen med vann'], done: ['Så rene tenner!', 'Du pusset kjempebra'] };
 GAME.brush = async () => {
   if (busy) return;
   busy = true; engine.setInput(false); ui.setActions([]);
   const info = engine.info;
   await walkThere(info.sinkPos.x, info.sinkPos.z + .6);
   engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
+  // Brushing twice a day should not take long: each tooth cleans about four times faster than in the car game, the brush reaches the
+  // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too.
   if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n),
-    onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 900) });
+    rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5,
+    onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 250) });
   $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden'); brushingNow = true;
   toothGame.start();
   $('teethBack').onclick = () => stopBrushing();
@@ -4693,7 +5778,7 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
-  ui.tick(); moods(dt); dreamFrame(dt, time);
+  ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
 });
 // Personality without words: now and then a friend nearby shows what is on their mind.
@@ -4713,22 +5798,24 @@ function dayEvents(was) {
   const t = SAVE.t;
   if (was < .1 && t >= .1 && !SAVE.brushedMorning && !saidMorning) { saidMorning = true; ui.hint('🪥 Husk å pusse tennene før klokka 10!', 5000); }
   if (was < MORNING_DEADLINE && t >= MORNING_DEADLINE && !SAVE.brushedMorning) loseStreak('Du glemte å pusse tennene i morges!');
-  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: inside ? 'Puss tennene og legg deg.' : place.id === 'hjem' ? 'Gå inn, puss tennene og legg deg.' : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
+  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: place.id === 'hjem' ? (inside ? 'Puss tennene og legg deg.' : 'Gå inn, puss tennene og legg deg.') : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
   if (was < 1 && t >= 1 && !saidNight) { saidNight = true; ui.toast('🌙 Nå er det natt. Alle sover. Kjør hjem og legg deg!', 5000); say('Nå er det natt. Alle sover. Kjør hjem og legg deg!'); for (const n of engine.npcs) n.actor.act('sleep', 4); }
 }
 
 engine.on('near', list => {
   if (busy || mg.active) return;
-  ui.setActions(list.map(it => ({ emoji: it.emoji, label: typeof it.label === 'function' ? it.label() : it.label, cls: it.cls, fn: () => { if (!busy && !mg.active) it.action(); } })));
+  ui.setActions(list.map(it => ({ emoji: it.emoji, label: typeof it.label === 'function' ? it.label() : it.label, cls: it.cls, fn: () => { if (!busy && !mg.active) engine.use(it); } })));
 });
 engine.on('tapActor', n => { if (busy || mg.active) return; if (n.member) partyMenu(n.member); else n.talk?.(n); });
+engine.on('prop', p => { if (busy || mg.active) return; interact.use(p); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(true); });
 addEventListener('pagehide', () => persist(true));
 
 // ---------- start ----------
 function begin() {
   place = placeById(SAVE.place);
-  if (SAVE.inside || SAVE.asleep) { place = HOME; enterPlace(HOUSE, SAVE.asleep ? { x: -4.6, z: -.4, heading: Math.PI } : null); }
+  if (SAVE.asleep) { place = HOME; enterPlace(HOUSE, { x: -4.6, z: -.4, heading: Math.PI }); }
+  else if (SAVE.inside) enterPlace(place.inside || HOUSE);
   else enterPlace(place);
   SAVE.asleep = false; persist();
 }
@@ -4747,7 +5834,7 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { meals, interact, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
 
 return{};})();
 const {}=__m_game_main_js;

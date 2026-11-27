@@ -10,6 +10,7 @@ const ui = createUI(engine);
 const mg = createMinigames({ engine, ui });
 const vehicle = createVehicle(T, engine.scene);
 const music = getMusic();
+const interact = createInteract({ engine, ui });
 setSfxGate(() => SAVE.settings.sfx);
 setVoiceGate(() => SAVE.settings.voice);
 setDucking(on => music.duck(on));
@@ -179,20 +180,22 @@ GAME.mailbox = async () => {
 };
 
 // ---------- places and travel ----------
+// spawn: where she stands ({x, z, heading}), or the name of a spot the place gives (exit: outside its door).
 function enterPlace(def, spawn) {
-  ui.closeTalk(); ui.setActions([]);
-  const info = engine.load(def, spawn ? { spawn } : {});
+  ui.closeTalk(); ui.setActions([]); interact.clear();
+  const info = engine.load(def, typeof spawn === 'string' ? { at: spawn } : spawn ? { spawn } : {});
   inside = !!def.interior;
-  engine.sofia.group.visible = true;
+  place = inside ? placeById(def.outer) : def;
+  engine.sofia.group.visible = true; engine.sofia.stand();
   if (info.car) {
     vehicle.setVisible(true); vehicle.place(info.car.x, info.car.z, info.car.heading); applyCar();
     const h = info.car.heading, fx = -Math.sin(h), fz = -Math.cos(h);
     engine.addCollider(info.car.x + fx * 1.3, info.car.z + fz * 1.3, 1.25); engine.addCollider(info.car.x - fx * 1.3, info.car.z - fz * 1.3, 1.25);
-    engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: 'BIL', emoji: '🚗', label: 'KJØR', cls: 'pink', action: enterCar });
+    engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: 'BIL', emoji: '🚗', label: 'KJØR', cls: 'pink', obj: vehicle.car, anim: false, glow: 1.2, action: () => { vehicle.hop(); sfx.door(); setTimeout(enterCar, 350); } });
   } else vehicle.setVisible(false);
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
-  $('placeName').textContent = inside ? 'HJEMME' : def.name;
-  SAVE.place = def.id === 'huset' ? 'hjem' : def.id; SAVE.inside = inside; persist();
+  $('placeName').textContent = def.name;
+  SAVE.place = place.id; SAVE.inside = inside; persist();
   hud(); updateGerm(true);
   return info;
 }
@@ -235,8 +238,24 @@ async function enterCar() {
   });
 }
 function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
-GAME.goInside = () => ui.fade(() => { sfx.door(); enterPlace(HOUSE); });
-GAME.goOutside = () => ui.fade(() => { sfx.door(); place = HOME; enterPlace(HOME, { x: 0, z: -1.6, heading: Math.PI }); });
+// Going in and out of a building: the door swings (or slides) open first, then the room. Every place has an inside (interiors.js);
+// at night only home is open.
+let doorBusy = false;
+GAME.goIn = async def => {
+  if (busy || doorBusy) return;
+  if (isNight() && def.outer !== 'hjem') return closedNow();
+  doorBusy = true; sfx.door(); engine.setInput(false);
+  await wait(420); await ui.fade(() => { enterPlace(def); });
+  doorBusy = false; engine.setInput(true);
+  if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
+};
+GAME.goInside = () => GAME.goIn(HOUSE);
+GAME.goOutside = async () => {
+  if (busy || doorBusy) return;
+  doorBusy = true; sfx.door(); engine.setInput(false);
+  await wait(420); await ui.fade(() => { enterPlace(place, 'exit'); });
+  doorBusy = false; engine.setInput(true);
+};
 
 // Walk somewhere as part of an action (to the sink, the bed, the table). If she gets stuck on the way, she is put there after a few
 // seconds, so the action never waits for ever with the input off.
@@ -285,53 +304,25 @@ GAME.garage = () => {
   });
 };
 
-// ---------- meals: eat at home with friends (with the spoon or through the PEG tube) ----------
-let dish = null;
-GAME.meal = async () => {
-  if (busy) return;
-  const choice = await new Promise(res => ui.panel('HVA VIL DU SPISE?', (body, close) => {
-    body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Les menyen og velg!</div>'));
-    const g = el('div', 'grid'); body.appendChild(g);
-    for (const d of DISHES) { const c = el('button', 'card', `<span class="t" style="font-size:34px;padding:18px 0">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
-  }, () => res(null)));
-  if (!choice) return;
-  const how = await new Promise(res => ui.panel('HVORDAN?', (body, close) => {
-    const r = el('div', 'row'); body.appendChild(r);
-    for (const [k, t] of [['spoon', '🥄 SKJE'], ['peg', '🎒 PEG']]) { const b = el('button', 'btn ' + (k === 'peg' ? 'pink' : 'sun'), t); b.style.fontSize = '32px'; b.onclick = () => { sfx.pop(); close(); res(k); }; r.appendChild(b); }
-  }, () => res(null)));
-  if (!how) return;
-  busy = true; engine.setInput(false); ui.setActions([]);
-  const info = engine.info, s = engine.sofia;
-  await walkThere(info.tablePos.x - 1.6, info.tablePos.z + .3);
-  s.face(info.tablePos.x, info.tablePos.z);
-  if (dish) dish.group.parent?.remove(dish.group);
-  dish = createDish(T, choice.id); dish.group.scale.setScalar(2.2); dish.group.position.set(info.tablePos.x - .55, .95, info.tablePos.z + .1); info.table.parent.add(dish.group);
-  let bag = null;
-  if (how === 'peg') { bag = createPegBag(T); bag.bag.position.set(0, .55, .12); bag.bag.rotation.y = Math.PI; s.model.group.add(bag.bag); ui.talk(s, { text: 'PEG-sekken på. Pumpa går!', ms: 2400 }); }
-  s.act('sit', 6);
-  for (const id of SAVE.party) { const a = friendActor(id); setTimeout(() => { a.act(id === 'ludvig' ? 'sit' : 'hop', id === 'ludvig' ? 5 : 1); ui.emote(a, '😋'); }, 600); }
-  for (let i = 0; i < 5; i++) { await wait(1000); sfx.pop(); if (how === 'spoon') babble('nam', 1.2); dish.group.scale.setScalar(2.2 * (1 - (i + 1) * .16)); }
-  if (how === 'peg') { [0, 180, 360].forEach(d => setTimeout(() => sfx.tap(), d)); ui.talk(s, { text: 'Pip pip pip! Ferdig!', ms: 1800 }); }
-  await wait(900);
-  dish.group.parent?.remove(dish.group); dish = null;
-  if (bag) s.model.group.remove(bag.bag);
-  for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
-  if (SAVE.party.includes('ludvig')) await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Mmm! Takk for maten, Sofia!', pitch: 1.15 });
-  else ui.talk(s, { text: 'Takk for maten!', ms: 1800 });
-  engine.setInput(true); busy = false; engine.refreshNear();
-};
+// ---------- meals: at the table at home (meal.js); PEG is its own meal, from the backpack ----------
+const meals = createMeals({ engine, ui, walkThere, friendActor, heartUp, setBusy: on => { busy = on; } });
+GAME.meal = () => { if (!busy) meals.meal(); };
+GAME.peg = () => { if (!busy) meals.peg(); };
 
 // ---------- teeth ----------
 let toothGame = null;
-const TEETH_TEXT = { paste: ['Tannkrem først', 'Trykk på tuben'], brush: ['Puss alle tennene', 'Dra tannbørsten over tennene, oppe og nede · husk de bakerste'], rinse: ['Skyll munnen', 'Trykk på koppen med vann'], done: ['Så rene tenner!', 'Du pusset kjempebra'] };
+const TEETH_TEXT = { paste: ['Tannkrem først', 'Trykk på tuben'], brush: ['Puss alle tennene', 'Dra børsten fram og tilbake, oppe og nede'], rinse: ['Skyll munnen', 'Trykk på koppen med vann'], done: ['Så rene tenner!', 'Du pusset kjempebra'] };
 GAME.brush = async () => {
   if (busy) return;
   busy = true; engine.setInput(false); ui.setActions([]);
   const info = engine.info;
   await walkThere(info.sinkPos.x, info.sinkPos.z + .6);
   engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
+  // Brushing twice a day should not take long: each tooth cleans about four times faster than in the car game, the brush reaches the
+  // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too.
   if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n),
-    onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 900) });
+    rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5,
+    onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 250) });
   $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden'); brushingNow = true;
   toothGame.start();
   $('teethBack').onclick = () => stopBrushing();
@@ -563,7 +554,7 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
-  ui.tick(); moods(dt); dreamFrame(dt, time);
+  ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
 });
 // Personality without words: now and then a friend nearby shows what is on their mind.
@@ -583,22 +574,24 @@ function dayEvents(was) {
   const t = SAVE.t;
   if (was < .1 && t >= .1 && !SAVE.brushedMorning && !saidMorning) { saidMorning = true; ui.hint('🪥 Husk å pusse tennene før klokka 10!', 5000); }
   if (was < MORNING_DEADLINE && t >= MORNING_DEADLINE && !SAVE.brushedMorning) loseStreak('Du glemte å pusse tennene i morges!');
-  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: inside ? 'Puss tennene og legg deg.' : place.id === 'hjem' ? 'Gå inn, puss tennene og legg deg.' : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
+  if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: place.id === 'hjem' ? (inside ? 'Puss tennene og legg deg.' : 'Gå inn, puss tennene og legg deg.') : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
   if (was < 1 && t >= 1 && !saidNight) { saidNight = true; ui.toast('🌙 Nå er det natt. Alle sover. Kjør hjem og legg deg!', 5000); say('Nå er det natt. Alle sover. Kjør hjem og legg deg!'); for (const n of engine.npcs) n.actor.act('sleep', 4); }
 }
 
 engine.on('near', list => {
   if (busy || mg.active) return;
-  ui.setActions(list.map(it => ({ emoji: it.emoji, label: typeof it.label === 'function' ? it.label() : it.label, cls: it.cls, fn: () => { if (!busy && !mg.active) it.action(); } })));
+  ui.setActions(list.map(it => ({ emoji: it.emoji, label: typeof it.label === 'function' ? it.label() : it.label, cls: it.cls, fn: () => { if (!busy && !mg.active) engine.use(it); } })));
 });
 engine.on('tapActor', n => { if (busy || mg.active) return; if (n.member) partyMenu(n.member); else n.talk?.(n); });
+engine.on('prop', p => { if (busy || mg.active) return; interact.use(p); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(true); });
 addEventListener('pagehide', () => persist(true));
 
 // ---------- start ----------
 function begin() {
   place = placeById(SAVE.place);
-  if (SAVE.inside || SAVE.asleep) { place = HOME; enterPlace(HOUSE, SAVE.asleep ? { x: -4.6, z: -.4, heading: Math.PI } : null); }
+  if (SAVE.asleep) { place = HOME; enterPlace(HOUSE, { x: -4.6, z: -.4, heading: Math.PI }); }
+  else if (SAVE.inside) enterPlace(place.inside || HOUSE);
   else enterPlace(place);
   SAVE.asleep = false; persist();
 }
@@ -617,4 +610,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { meals, interact, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

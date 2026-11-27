@@ -10,7 +10,7 @@
 export const NEW_TEETH={from:[2026,10,24],start:.05,perDay:.04/9,brush:.4};
 export function newToothGrowth(date=new Date()){const days=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(...NEW_TEETH.from))/864e5);
  return Math.max(NEW_TEETH.start,Math.min(1,NEW_TEETH.start+days*NEW_TEETH.perDay));}
-export function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()=>{},reduced=()=>false,insets=()=>({top:0,bottom:0}),skin='#f6d1a8',hair='#77523c',growth=()=>newToothGrowth()}={}){
+export function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()=>{},reduced=()=>false,insets=()=>({top:0,bottom:0}),skin='#f6d1a8',hair='#77523c',growth=()=>newToothGrowth(),rate=.16,cap=.3,reach=.2,doneAfter=3.4}={}){
  // The eight teeth of each row that show from the front, from the viewer's left: first molar, canine, the two incisors, and the same again.
  // u: the middle of the tooth across the mouth (−1..1 of its half width); w: width (of the half width); h: height (of the half height).
  const ROW=[['molar',.724,.21],['canine',.517,.165],['lateral',.327,.176],['central',.114,.209]];
@@ -19,7 +19,9 @@ export function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},on
  for(const row of ['up','down'])for(const side of [-1,1])for(const [kind,u,w] of ROW)teeth.push({row,kind,u:side*u,w,h:HEIGHT[row][kind],dirt:1,germ:null,clean:false,shine:-9,spots:[],isNew:row==='down'&&kind==='central',grow:1});
  teeth.sort((p,q)=>p.row===q.row?p.u-q.u:p.row==='up'?-1:1);
  // RATE: how much one tooth-width of brushing cleans; CAP: the most a tooth can be cleaned in a second (so it takes about four seconds of brushing each).
- const RATE=.16,CAP=.3,GERMS=['#7fcf5c','#a873e6','#f39a4a','#5cc6d8'];
+ // (27 November 2026, Sofiaby) rate, cap, reach and doneAfter can be set by the game around it: Sofiaby brushes twice a day and wants it quicker.
+ // The defaults are the old values, so the car game and the space game brush as before.
+ const RATE=rate,CAP=cap,REACH=reach,GERMS=['#7fcf5c','#a873e6','#f39a4a','#5cc6d8'];
  let step='idle',time=0,stepTime=0,seed=1,running=false,raf=0,last=0;
  let squeeze=-1,rinse=-1,smile=0,popped=0,lastTalk=-9,lastClean=0,hintTalk=-9,hint=null,half=false,missed=0,scrubSound=0,doneSent=false,brushOut=0;
  // The brush: where its head is, whether a finger holds it, how much toothpaste is on it, which way the handle points (side −1 left .. 1 right) and
@@ -85,7 +87,7 @@ export function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},on
    if(squeeze>=1.05&&!brush.move&&!brush.up&&step==='paste'){brush.up=true;brush.move={from:{x:brush.x,y:brush.y},to:{x:l.cx,y:(topY(l,0)+botY(l,0))/2+l.b*.05},t:0,d:.4,lock:true};}
    if(squeeze>=1.5&&step==='paste'){squeeze=-1;setStep('brush');lastClean=time;talk('Sånn! Nå pusser vi. Dra tannbørsten over alle tennene, både oppe og nede.',true);}}
   // Brushing: every tooth under the bristles gets cleaner the further the brush moves, up to CAP a second. Foam comes as it moves.
-  if(step==='brush'){const tip=bristles(l),reach=l.a*.2,moved=brush.scrub;brush.scrub=0;let cleaned=0;
+  if(step==='brush'){const tip=bristles(l),reach=l.a*REACH,moved=brush.scrub;brush.scrub=0;let cleaned=0;
    if(moved>0&&brush.held)for(const t of teeth){if(t.clean||!counts(t))continue;const r=rect(l,t),dx=Math.max(r.x-tip.x,0,tip.x-r.x-r.w),dy=Math.max(r.y-tip.y,0,tip.y-r.y-r.h);if(Math.hypot(dx,dy)>reach)continue;
     const c=Math.min(moved/(t.w*l.a)*RATE,CAP*dt);t.dirt=Math.max(0,t.dirt-c);cleaned+=c;
     if(t.germ&&!t.germ.gone&&t.dirt<.45)popGerm(l,t);
@@ -101,7 +103,7 @@ export function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},on
   if(rinse>=0){rinse+=dt;if(rinse>.5)for(const f of foam)f.life=Math.max(f.life,f.max-.6);
    if(rinse>=1.9&&step==='rinse'){rinse=-1;setStep('done');sound('done');talk('Så rene og fine tenner! Du pusset kjempebra, Sofia!',true);for(const t of teeth)t.shine=time+rnd()*.6;}}
   if(step==='done'){smile=Math.min(1,smile+dt/.7);if(!calm&&Math.floor(time*3)!==Math.floor((time-dt)*3)){const t=teeth[Math.floor(rnd()*teeth.length)],p=centre(l,t);sparks.push({x:p.x,y:p.y,t:0,s:.5+rnd()*.4});}
-   if(stepTime>=3.4&&!doneSent){doneSent=true;onDone({teeth:total(),growth:g0()});}}
+   if(stepTime>=doneAfter&&!doneSent){doneSent=true;onDone({teeth:total(),growth:g0()});}}
   for(const f of foam){f.life+=dt;f.u+=f.du*dt;f.v+=f.dv*dt*(rinse>=0?-6:1);}for(let i=foam.length-1;i>=0;i--)if(foam[i].life>=foam[i].max)foam.splice(i,1);
   for(const s of sparks)s.t+=dt;for(let i=sparks.length-1;i>=0;i--)if(sparks[i].t>1)sparks.splice(i,1);
   for(const g of flying){g.t+=dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.vy-=l.a*.25*dt;}for(let i=flying.length-1;i>=0;i--)if(flying[i].t>1.6)flying.splice(i,1);}
