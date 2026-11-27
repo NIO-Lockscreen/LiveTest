@@ -54,7 +54,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .act.sky{background:var(--sky);box-shadow:0 6px 0 var(--skyd),var(--shadow);color:#fff;}
 @keyframes popIn{from{transform:scale(.4);opacity:0;}to{transform:scale(1);opacity:1;}}
 #placeName{position:absolute;top:calc(14px + var(--safe-t));left:50%;transform:translateX(-50%);font-size:26px;letter-spacing:2px;}
-#hint{position:absolute;left:50%;bottom:calc(110px + var(--safe-b));transform:translateX(-50%);font-size:20px;background:rgba(255,248,232,.92);}
+#hint{position:absolute;left:50%;bottom:calc(110px + var(--safe-b));transform:translateX(-50%);font-size:20px;background:rgba(255,248,232,.92);white-space:normal;text-align:center;width:max-content;max-width:min(90vw,640px);border-radius:24px;}
 
 /* ---------- speech bubbles (over the 3D characters) ---------- */
 #bubbles{position:fixed;inset:0;pointer-events:none;z-index:12;}

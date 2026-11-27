@@ -28,8 +28,9 @@ let saidMorning = false, saidEvening = false, saidNight = false;
 // ---------- applying the unlocks to the car ----------
 function applyCar() {
   vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
-  vehicle.setColour(SAVE.colour === 'rainbow' && !has('col_REGNBUE') ? '#14171c' : SAVE.colour);
-  vehicle.setSkin(SAVE.skin === 'kiwi' && has('kiwi') ? 'kiwi' : null);
+  const kiwi = SAVE.skin === 'kiwi' && has('kiwi'); // the KIWI car is KIWI green with the shop's logo on the doors (as in Sofiatur)
+  vehicle.setColour(kiwi ? '#5fae36' : SAVE.colour === 'rainbow' && !has('col_REGNBUE') ? '#14171c' : SAVE.colour);
+  vehicle.setSkin(kiwi ? 'kiwi' : null);
   vehicle.setBehind(has(SAVE.behind) ? SAVE.behind : 'none');
   vehicle.setHover(SAVE.hover && has('hover'));
 }
@@ -473,9 +474,22 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
-  ui.tick();
+  ui.tick(); moods(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
 });
+// Personality without words: now and then a friend nearby shows what is on their mind.
+const MOODS = { kylling: ['🎵', '💛', '🐛', '😊'], ludvig: ['⚽', '😄', '🍕', '🎵'], gris: ['🍎', '😋', '💤', '🌸'], pusen: ['🐟', '💤', '😺', '🧶'], anda: ['💧', '🎵', '🐟'], fido: ['🦴', '✏️', '🎾'], stjerne: ['✨', '🌈', '⛸️'] };
+let moodT = 4;
+function moods(dt) {
+  if ((moodT -= dt) > 0 || busy || mg.active) return;
+  moodT = 5 + Math.random() * 6;
+  const s = engine.sofia.pos, near = [...engine.npcs.filter(n => MOODS[n.id]).map(n => [n.id, n.actor]), ...SAVE.party.map(id => [id, friendActor(id)])]
+    .filter(([, a]) => Math.hypot(a.pos.x - s.x, a.pos.z - s.z) < 9);
+  if (!near.length) return;
+  const [id, a] = pick(near);
+  ui.emote(a, isNight() ? '💤' : pick(MOODS[id]), 1700);
+  if (Math.random() < .35) babble(FRIENDS[id].say, FRIENDS[id].pitch);
+}
 function dayEvents(was) {
   const t = SAVE.t;
   if (was < .1 && t >= .1 && !SAVE.brushedMorning && !saidMorning) { saidMorning = true; ui.hint('🪥 Husk å pusse tennene før klokka 10!', 5000); }

@@ -127,16 +127,29 @@ export function createEngine({ canvas }) {
     const tx = cl ? clamp(sofia.pos.x, cl.x0, cl.x1) : sofia.pos.x, tz = cl ? clamp(sofia.pos.z, cl.z0, cl.z1) : sofia.pos.z;
     camTarget.lerp(new T.Vector3(tx, 1, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
-    camera.position.lerp(new T.Vector3(camTarget.x, camTarget.y + camHeight * f.k, camTarget.z + camDist * f.k + f.z), k);
+    const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
+    camera.position.lerp(new T.Vector3(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
     camera.lookAt(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 + f.z);
   }
 
+  // Quality steps down by itself if the frame rate stays low (a slower iPad): first the resolution, then the shadows.
+  let slowT = 0, quality = 0;
+  function adapt(dt) {
+    if (dt > 1 / 38) slowT += dt; else slowT = Math.max(0, slowT - dt * .5);
+    if (slowT > 4 && quality < 3) {
+      quality++; slowT = 0;
+      if (quality === 1) renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
+      if (quality === 2) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+      if (quality === 3) renderer.setPixelRatio(1);
+      resize();
+    }
+  }
   let time = 0, last = performance.now(), dayT = 0, nearList = [], nearKey = '';
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     if (document.hidden) return;
-    time += dt;
+    time += dt; if (!camOverride) adapt(dt);
     listeners.frame(dt, time);
     // Sofia walks toward the target, sliding along what is in the way.
     let kx = 0, kz = 0;
@@ -193,6 +206,7 @@ export function createEngine({ canvas }) {
     get level() { return level; }, get info() { return levelInfo; }, get npcs() { return npcs; }, get things() { return interactables; }, get near() { return nearList; }, get time() { return time; },
     walkTo, stop, screen, resolve, blocked,
     get walking() { return !!target; },
+    get quality() { return quality; },
     setInput(on) { input = on; if (!on) { holding = false; } },
     get input() { return input; },
     setDay(t) { dayT = t; },

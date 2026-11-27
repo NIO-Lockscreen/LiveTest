@@ -93,6 +93,7 @@ export function createParty(T, scene) {
         const dx = q.x - m.pos.x, dz = q.z - m.pos.z, d = Math.hypot(dx, dz);
         const dS = Math.hypot(sofia.pos.x - m.pos.x, sofia.pos.z - m.pos.z);
         let sp = 0;
+        if (lead && d > 9) { m.pos.x = q.x + dx / d * 6; m.pos.z = q.z + dz / d * 6; } // after the car: never fall far behind
         if (d > .15 && dS > .9 + lead) { sp = Math.min(maxSpeed, d * 3.2 + (lead ? d * 4 : 0)); m.pos.x += dx / d * Math.min(d, sp * dt); m.pos.z += dz / d * Math.min(d, sp * dt); m.face(q.x, q.z, Math.min(1, dt * 10)); }
         else if (still) m.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3));
         m.speed = lerp(m.speed, sp, Math.min(1, dt * 8));

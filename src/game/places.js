@@ -215,7 +215,7 @@ export const RINK = {
     kit.building(group, { x: 0, z: -9.5, w: 20, d: 5, h: 6, wall: '#dfe7ec', accent: '#2f5f8a', name: 'DALGÅRD ISHALL', glassW: .5 }); ctx.wall(-10, -12, 10, -7);
     // The rink: ice, white boards, a gap to skate in at the front.
     const rink = { x: 0, z: -1.5, w: 16, d: 9 };
-    kit.mesh(kit.G.box, kit.mat('#eaf8ff', { rough: .35 }), rink.x, .04, rink.z, rink.w, .08, rink.d, group, false);
+    kit.mesh(kit.G.box, new T.MeshStandardMaterial({ color: '#f2fbff', roughness: .3, emissive: '#cfeaf7', emissiveIntensity: .45 }), rink.x, .04, rink.z, rink.w, .08, rink.d, group, false);
     for (const [x, z, w, d] of [[0, -rink.d / 2 - 1.5, rink.w, .2], [-rink.w / 2, -1.5, .2, rink.d], [rink.w / 2, -1.5, .2, rink.d], [-4.6, rink.d / 2 - 1.5, rink.w / 2 - 1.6, .2], [4.6, rink.d / 2 - 1.5, rink.w / 2 - 1.6, .2]]) kit.box(w, .7, d, '#ffffff', x, 0, z, group);
     ctx.wall(-8.2, -6.2, 8.2, -5.9); ctx.wall(-8.2, -6, -7.9, 3); ctx.wall(7.9, -6, 8.2, 3); ctx.wall(-8.2, 2.9, -1.4, 3.15); ctx.wall(1.4, 2.9, 8.2, 3.15);
     for (const x of [-6, 6]) { const g = new T.Group(); g.position.set(x, 0, -1.5); group.add(g); kit.box(.1, 1.2, 2, '#c62828', 0, 0, 0, g); }

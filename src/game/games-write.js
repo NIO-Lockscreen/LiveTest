@@ -93,7 +93,7 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
     for (const b of blocks) { b.m.rotation.y += dt * .6; b.m.position.y = .75 + Math.sin(time * 2 + b.x) * .08; if (b.vx || b.vz) { b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= .94; b.vz *= .94; if (Math.abs(b.vx) + Math.abs(b.vz) < .05) b.vx = b.vz = 0; b.x = clamp(b.x, rink.x - rink.w / 2 + 1, rink.x + rink.w / 2 - 1); b.z = clamp(b.z, rink.z - rink.d / 2 + 1, rink.z + rink.d / 2 - 1); b.g.position.set(b.x, 0, b.z); } }
     if (fallT > 0) { fallT -= dt; return; }
     for (const b of [...blocks]) {
-      if (Math.hypot(s.pos.x - b.x, s.pos.z - b.z) > 1.05) continue;
+      if (Math.hypot(s.pos.x - b.x, s.pos.z - b.z) > .9) continue;
       if (b.ch === word[0][idx]) {
         slotEls[idx].textContent = b.ch; slotEls[idx].classList.add('good'); sfx.ladder(idx); idx++;
         group.remove(b.g); blocks.splice(blocks.indexOf(b), 1);
@@ -106,5 +106,5 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
       }
     }
   }
-  return { start, stop: stopGame, update, get active() { return active; } };
+  return { start, stop: stopGame, update, get active() { return active; }, get word() { return word?.[0]; }, get next() { return word?.[0][idx]; }, get blocks() { return blocks; }, get falls() { return falls; } };
 }
