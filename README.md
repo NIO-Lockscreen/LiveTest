@@ -35,7 +35,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 
 | Sted | Åpner | Lek | Inne | Låser opp |
 |---|---|---|---|---|
-| 🏠 Hjem | alltid | Postkassen: dagens brev (lese og svare) | Seng, tannbørste, bordet (SPISE) og PEG-sekken, bamse, speil, plante | Garasjen: alt fra bilturen |
+| 🏠 Hjem | alltid | Postkassen: dagens brev (lese og svare) | Huset: seng, tannbørste, bordet (SPISE) og PEG-sekken, bamse, speil, plante · Garasjen (se under) | Garasjen: alt fra bilturen |
 | 🛒 KIWI | alltid | Handlelista: lese ord, finne varene (inne, ved hylla) | Brød, meierikjøleskap med glassdør, frukt og grønt, kassa med Mons, handlevogner | KIWI-lakk (første besøk) |
 | 🏫 Barnehagen | alltid | Skriv ordet (tastatur, ute eller på tavla inne) · huske, sklie, sandkasse | Tavla, klosser som velter, xylofon, bøker, jakker, bamse, maling | Tut → katt → regnbuespor → hund → brannbil, én for hver runde med stjerner |
 | 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · trampoline | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
@@ -49,6 +49,12 @@ Om natta er alt stengt unntatt hjemme, også dørene.
 **KIWI** er tegnet etter KIWI Dalgård ved ishallen: en lang, lav butikk kledd med solceller på veggene og taket, et KIWI-grønt bånd med logoen
 (KIWI i grønt og «mini pris» i hvitt på en mørk plate, samme logo som på KIWI-bilen i Sofiatur), glassfront med skyvedører som glir opp,
 plakater (FRUKT, BRØD, MELK), grønt tak over inngangen, vognskur og logostolpen ved veien.
+
+**Garasjen** har også et inne: porten ruller opp, og inne står bilen på en dreieskive som snur seg sakte. Rundt den står alle «Kjør som»-figurene
+fra bilspillet som små modeller på hver sin sokkel med navnet på: de hun har i farger, de hun ikke har ennå i grått, med prisen eller hva som skal
+til (🔒 60 ⭐, 🔒 10 TANNPUSS PÅ RAD …). Trykk på en modell, så blir bilen den, med en gang, på dreieskiva. Har hun nok stjerner, kan hun kjøpe den
+(⭐ KJØP eller NEI). Malingen står på hylla over modellene, en boks for hver farge og en for KIWI-lakken: trykk på en boks, så blir bilen malt.
+Arbeidsbenken (VERKTØY) har resten i garasjemenyen: regnbuesporet, såpeboblene, tuten og svevebilen. GÅ UT, og hun står ved garasjeporten.
 
 **Kjøreturen ender på stedet**: veien går rett inn til stedets egne bygninger (tegnet av den samme koden som stedet), og bilen stopper akkurat
 der den står parkert når hun kommer fram. Kameraet svinger rundt og viser stedet, og navnet spretter opp stort.
@@ -105,6 +111,6 @@ Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) set
 - `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (bilen og kjøreturen), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, et måltid ved bordet og et PEG-måltid, at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.

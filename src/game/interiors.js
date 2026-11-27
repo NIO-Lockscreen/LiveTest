@@ -383,3 +383,96 @@ export const CONTROL_INSIDE = {
     return { ...R.info, update(dt) { R.tick(); t += dt; mobile.rotation.y += dt * mSpin; if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) { lights.forEach((m, i) => m.color.set(Math.random() < .5 ? COLS[i % 8] : '#2a2f3a')); drawScreen(t); } } };
   },
 };
+
+// ---------- the garage at home: the showroom ----------
+// Sofia's own car stands on a turntable in the middle, turning slowly. Round it, every ride from the car game stands on its own pedestal as a
+// little model, with its name: the ones she has in colour, the ones she has not yet in grey, with what they cost or how to get them. Tap one
+// and the car becomes it (or, if she has the stars, buy it). The paint is on the shelf over the models: tap a tin and the car is painted.
+// The workbench has the rest (the rainbow trail, the bubbles, the horn, the hover car) in the garage menu.
+const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'];
+export const GARAGE_INSIDE = {
+  id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', lines: '#a3a7ab', tiles: true, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#8d9399', stripe: '#ffd34d' }), D = R.D;
+    const s = ctx.sofia;
+    // The turntable with the car on it.
+    const TT = { x: 0, z: .5 }, table = new T.Group(); table.position.set(TT.x, 0, TT.z); group.add(table);
+    kit.cyl(2.65, .05, '#6a6f74', 0, -.02, 0, table); kit.cyl(2.5, .052, '#7d8287', 0, -.02, 0, table);
+    for (let i = 0; i < 8; i++) { const b = kit.box(.12, .055, 2.4, '#ffd34d', 0, -.02, 0, table); b.rotation.y = i * Math.PI / 8; }
+    ctx.collide(TT.x, TT.z, 2.6);
+    ctx.prop(table, 'custom', { word: 'BIL', h: 1.8, r: 3.2, use: (p, fx) => { s.act('reach', .5); GAME.honk?.(); fx.emote(p, '✨'); } });
+    // The pedestals: eight along the back, four down the right.
+    const spots = [...Array.from({ length: 8 }, (_, i) => [-5.3 + i * 11.4 / 7, -3.55, 0]), ...[-1.8, -.2, 1.4, 3].map(z => [5.9, z, -.8])];
+    const peds = GARAGE_RIDES.map((id, i) => {
+      const [x, z, rot] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
+      kit.cyl(.56, .5, '#f4f1ea', 0, 0, 0, ped); kit.cyl(.6, .06, '#5a3d2b', 0, .5, 0, ped);
+      const ring = kit.mesh(kit.G.torus, kit.mat('#ffd34d', { emissive: '#ffd34d' }), 0, .6, 0, .62, .62, .62, ped, false); ring.rotation.x = Math.PI / 2;
+      const c = document.createElement('canvas'); c.width = 512; c.height = 200; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+      const lab = kit.mesh(new T.PlaneGeometry(1.4, .55), new T.MeshBasicMaterial({ map: tex, transparent: true }), 0, .42, .72, 1, 1, 1, ped, false); lab.rotation.x = -.75;
+      kit.box(1.3, .3, .12, '#5a3d2b', 0, 0, .66, ped);
+      const stand = new T.Group(); stand.position.y = .56; ped.add(stand);
+      ctx.collide(x, z, .62);
+      const front = rot ? [x - 1.15, z + .5] : [x, z + 1.15], P = { id, u, ped, ring, c, tex, stand, model: null, locked: null, at: { pos: ped.position, h: 2.1 } };
+      ctx.thing({ id: 'ride_' + id, x: front[0], z: front[1], r: 1.3, h: 1.8, emoji: u.emoji, cls: 'sun', obj: ped, anim: 'squash', glow: .6,
+        label: () => (SAVE.ride === id ? '✔️ ' : has(id) ? '' : '🔒 ') + u.name, action: () => GAME.chooseRide(id, P.at) });
+      return P;
+    });
+    function label(P) {
+      const q = P.c.getContext('2d'), u = P.u, on = SAVE.ride === P.id, mine = has(P.id);
+      q.clearRect(0, 0, 512, 200); q.fillStyle = on ? '#fff3b0' : '#fffdf6'; q.beginPath(); q.roundRect ? q.roundRect(6, 6, 500, 188, 30) : q.rect(6, 6, 500, 188); q.fill();
+      q.strokeStyle = on ? '#e0a800' : '#d9c9a6'; q.lineWidth = 8; q.stroke(); q.textAlign = 'center'; q.textBaseline = 'middle';
+      const fit = (t, size, weight, y, col) => { let f = size; q.font = `${weight} ${f}px ui-rounded, sans-serif`; while (q.measureText(t).width > 470 && f > 20) { f -= 4; q.font = `${weight} ${f}px ui-rounded, sans-serif`; } q.fillStyle = col; q.fillText(t, 256, y); };
+      fit(u.name, 84, 900, 70, mine ? '#5b4332' : '#8a8f96');
+      fit(on ? '✔️ VALGT' : mine ? '' : u.price ? `🔒 ${u.price} ⭐` : '🔒 ' + u.how.toUpperCase(), 44, 800, 150, on ? '#3a9e80' : '#8a6c55');
+      P.tex.needsUpdate = true;
+    }
+    function model(P) {
+      const locked = !has(P.id); if (P.locked === locked) return; P.locked = locked;
+      if (P.model) { P.stand.remove(P.model.group); }
+      P.model = GAME.showModel(P.id, locked); if (!P.model) return;
+      P.model.group.scale.setScalar(1.15); P.stand.add(P.model.group); P.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    }
+    // The paint: a tin for each colour and one for the KIWI paint, on a shelf over the models, each with its name on the shelf edge.
+    kit.box(12.6, .08, .5, '#a0683f', 0, 2.22, -4.12, group); for (const x of [-5.8, 0, 5.8]) kit.box(.08, .4, .45, '#a0683f', x, 1.82, -4.12, group);
+    const paints = [...CAR_COLOURS.map(([name, hex]) => ({ key: name, id: 'col_' + name, hex, name })), { key: 'kiwi', id: 'kiwi', hex: '#5fae36', name: 'KIWI' }];
+    const tins = paints.map((pt, i) => {
+      const x = -5.7 + i * .95, g = new T.Group(); g.position.set(x, 2.3, -4.12); group.add(g);
+      const body = new T.MeshStandardMaterial({ color: '#9aa0a6', roughness: .5, metalness: .3 });
+      kit.mesh(kit.G.cyl, body, 0, .19, 0, .2, .38, .2, g);
+      if (pt.hex === 'rainbow') ['#e5373a', '#ff9a2e', '#ffd23a', '#5ccf66', '#41a7f4', '#8b6cf0'].forEach((c, k) => kit.mesh(kit.G.cyl, kit.mat(c), 0, .4 + k * .012, 0, .21, .012, .21, g));
+      else kit.mesh(kit.G.cyl, kit.mat(pt.hex), 0, .41, 0, .21, .05, .21, g);
+      if (pt.key === 'kiwi') kit.kiwiSign(g, .36, 0, .2, .205);
+      const tag = kit.textTexture(pt.name, { w: 256, h: 80, size: 52, bg: '#fffdf6' }); kit.mesh(new T.PlaneGeometry(.82, .26), new T.MeshBasicMaterial({ map: tag }), x, 2.13, -3.86, 1, 1, 1, group, false);
+      const ring = kit.mesh(kit.G.torus, kit.mat('#ffd34d', { emissive: '#ffd34d' }), 0, .03, 0, .27, .27, .27, g, false); ring.rotation.x = Math.PI / 2;
+      ctx.prop(g, 'custom', { word: pt.name, x, z: -2.35, h: 2.9, r: 1.7, use: async (p, fx) => {
+        s.act('reach', .5); ctx.engine.poke(g, 'hop', { amp: .5 });
+        const ok = await GAME.chooseColour(pt.key, { pos: { x, y: 0, z: -3.9 }, h: 2.9 });
+        if (ok) { const c = pt.hex === 'rainbow' ? null : pt.hex; for (let k = 0; k < 10; k++) fx.bit('drop', c || ['#e5373a', '#ffd23a', '#41a7f4'][k % 3], TT.x + (Math.random() - .5) * 3, 1.6, TT.z + (Math.random() - .5) * 2, { vy: 1 + Math.random(), size: .07, life: 1, g: -6, geom: 'ball', spin: 0 }); }
+      } });
+      return { pt, body, ring };
+    });
+    // The workbench, with a tool wall and a stack of tyres: the garage menu for everything else.
+    const bench = new T.Group(); bench.position.set(-6.2, 0, -.2); group.add(bench);
+    kit.box(.9, .9, 2.4, '#a0683f', 0, 0, 0, bench); kit.box(.95, .08, 2.5, '#c48a5a', 0, .9, 0, bench); kit.box(.5, .3, .7, '#e03b3b', 0, .98, .5, bench);
+    kit.box(.06, 1.2, 2.4, '#c9a27a', -.42, 1.4, 0, bench);
+    for (let i = 0; i < 4; i++) kit.box(.04, .5 - i * .05, .08, ['#5a6066', '#e03b3b', '#3b6fd6', '#ffd34d'][i], -.36, 1.75, -.8 + i * .5, bench);
+    ctx.wall(-6.8, -1.5, -5.7, 1.1);
+    ctx.thing({ id: 'tools', x: -5.2, z: -.2, r: 1.6, h: 1.6, emoji: '🔧', label: 'VERKTØY', cls: 'mint', obj: bench, anim: 'squash', action: () => GAME.garage() });
+    const tyres = new T.Group(); tyres.position.set(-3, 0, 3.9); group.add(tyres);
+    for (let i = 0; i < 3; i++) { const t = kit.mesh(new T.TorusGeometry(.38, .16, 8, 20), kit.mat('#2b2b2b'), 0, .16 + i * .3, 0, 1, 1, 1, tyres); t.rotation.x = Math.PI / 2; }
+    ctx.collide(-3, 3.9, .55); ctx.prop(tyres, 'thing', { word: 'DEKK', h: 1.2, r: 1.3, anim: 'hop', sound: 'boing' });
+    let key = '';
+    function refresh() {
+      const k = [SAVE.ride, SAVE.colour, SAVE.skin, Object.keys(SAVE.unlocked).sort().join(',')].join('|'); if (k === key) return; key = k;
+      for (const P of peds) { model(P); label(P); P.ring.visible = SAVE.ride === P.id; }
+      for (const t of tins) { const mine = has(t.pt.id); t.body.color.set(mine ? (t.pt.hex === 'rainbow' ? '#f4f1ea' : t.pt.hex) : '#9aa0a6'); t.ring.visible = t.pt.key === 'kiwi' ? SAVE.skin === 'kiwi' : SAVE.skin !== 'kiwi' && SAVE.colour === t.pt.hex; }
+      ctx.engine.refreshNear();
+    }
+    refresh();
+    let time = 0;
+    return {
+      ...R.info, showcar: { x: TT.x, z: TT.z, heading: -.6 },
+      update(dt) { R.tick(); refresh(); time += dt; table.rotation.y += dt * .35; for (const P of peds) if (P.model) { P.model.spin.rotation.y = time * (SAVE.ride === P.id ? .9 : .35) + P.ped.position.x; P.model.tick?.(dt, time); } },
+    };
+  },
+};

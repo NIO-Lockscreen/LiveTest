@@ -48,12 +48,12 @@ export const HOME = {
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
     ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
     ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
-    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], action: () => setTimeout(() => GAME.garage(), 500) });
+    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], action: () => GAME.goIn(GARAGE_INSIDE) });
     ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
     if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: 0, z: -1.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
+      spawn: { x: 0, z: -1.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
       update(dt, time) { mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2; },
     };

@@ -32,7 +32,7 @@ server.listen(0, async () => {
     check(errors.length === 0, 'every inside loads without errors');
     // Nearly everything can be tapped: use every prop in every place and every inside, and nothing may go wrong.
     const used = await S(async () => {
-      const s = window.sofiaby, levels = [...s.places, ...s.places.map(p => p.inside)]; let n = 0;
+      const s = window.sofiaby, levels = [...s.places, ...s.rooms]; let n = 0;
       for (const L of levels) { s.enterPlace(L); for (const p of [...s.engine.props]) { s.interact.use(p); n++; await new Promise(r => setTimeout(r, 40)); } await new Promise(r => setTimeout(r, 400)); s.interact.standUp(); s.engine.setInput(true); }
       return n;
     });
@@ -72,7 +72,23 @@ server.listen(0, async () => {
     await page.click('#actions button'); await page.waitForTimeout(2500); await shot('09-peg');
     await page.waitForFunction(() => !window.sofiaby.meals.busy, null, { timeout: 20000 }).catch(() => { });
     check(await S(() => !window.sofiaby.meals.busy && window.sofiaby.engine.input && window.sofiaby.engine.sofia.seat == null), 'PEG finishes and she can walk again');
-    await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.enterPlace(s.HOUSE); });
+    // The garage: in through the garage door, the car on the turntable, a model for every ride. Buy the cat with stars and the car is the cat;
+    // tap the car's own model and it is a car again. Out again, and she is by the garage door.
+    await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);
+    await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'garage')); });
+    await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 8000 }).catch(() => { });
+    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 12; }), 'the garage: the car on its turntable and a model for each of the 12 rides');
+    await shot('10-garage');
+    await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
+    await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 8000 }); await page.click('#bannerOk'); await page.waitForTimeout(400);
+    check(await S(() => { const s = window.sofiaby.SAVE; return s.ride === 'cat' && s.unlocked.cat && s.stars === 40; }), 'buying the cat in the garage: 60 stars, and the car is the cat');
+    await S(() => { window.sofiaby.GAME.chooseRide('car'); window.sofiaby.GAME.chooseColour('SVART'); }); await page.waitForTimeout(300);
+    check(await S(() => window.sofiaby.SAVE.ride === 'car' && window.sofiaby.SAVE.colour === '#14171c'), 'a tap on the car model and the black paint: back to the black car');
+    await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'out')); });
+    await page.waitForFunction(() => window.sofiaby.engine.level.id === 'hjem', null, { timeout: 8000 }).catch(() => { });
+    check(await S(() => { const e = window.sofiaby.engine; return e.level.id === 'hjem' && Math.hypot(e.sofia.pos.x - 7.2, e.sofia.pos.z + 1.7) < 1.5; }), 'out of the garage, by the garage door');
+    await S(() => { const s = window.sofiaby; s.SAVE.stars = 0; s.enterPlace(s.HOUSE); });
     // Fishing: catching two wrong fish gives no star for that task.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'lianvannet')); s.GAME.play('fiske'); }); await page.waitForTimeout(900);
     // Catch two wrong fish on purpose (the ones whose word does not go with the picture): that task must give no star.

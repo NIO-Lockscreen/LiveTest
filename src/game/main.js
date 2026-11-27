@@ -192,10 +192,11 @@ function enterPlace(def, spawn) {
     const h = info.car.heading, fx = -Math.sin(h), fz = -Math.cos(h);
     engine.addCollider(info.car.x + fx * 1.3, info.car.z + fz * 1.3, 1.25); engine.addCollider(info.car.x - fx * 1.3, info.car.z - fz * 1.3, 1.25);
     engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: 'BIL', emoji: '🚗', label: 'KJØR', cls: 'pink', obj: vehicle.car, anim: false, glow: 1.2, action: () => { vehicle.hop(); sfx.door(); setTimeout(enterCar, 350); } });
-  } else vehicle.setVisible(false);
+  } else if (info.showcar) { vehicle.setVisible(true); vehicle.place(info.showcar.x, info.showcar.z, info.showcar.heading || 0); applyCar(); } // on the turntable in the garage
+  else vehicle.setVisible(false);
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
   $('placeName').textContent = def.name;
-  SAVE.place = place.id; SAVE.inside = inside; persist();
+  SAVE.place = place.id; SAVE.inside = inside; SAVE.room = inside ? def.id : null; persist();
   hud(); updateGerm(true);
   return info;
 }
@@ -253,7 +254,7 @@ GAME.goInside = () => GAME.goIn(HOUSE);
 GAME.goOutside = async () => {
   if (busy || doorBusy) return;
   doorBusy = true; sfx.door(); engine.setInput(false);
-  await wait(420); await ui.fade(() => { enterPlace(place, 'exit'); });
+  const from = engine.level; await wait(420); await ui.fade(() => { enterPlace(place, from?.exitAt || 'exit'); });
   doorBusy = false; engine.setInput(true);
 };
 
@@ -268,6 +269,41 @@ function walkThere(x, z, stop = .3) {
 }
 
 // ---------- the garage: everything from the car game ----------
+// In the garage (interiors.js) every ride stands as a model and every paint as a tin: tap one to choose it, or to buy it with stars.
+// The menu (GAME.garage, at the workbench) has the same and the rest: the trail, the bubbles, the horn and the hover car.
+UNLOCKS.col_SVART = { kind: 'colour', name: 'SVART', hex: '#14171c', emoji: '🎨', how: '', price: 0 }; SAVE.unlocked.col_SVART = true;
+const ROOMS = [HOUSE, GARAGE_INSIDE, ...PLACES.map(p => p.inside)];
+const CHOSEN_TEXT = id => id === 'car' ? 'Vanlig bil igjen!' : (RIDE_TEXT[id] || '').replace('Nå kan bilen bli', 'Nå er bilen').replace('Nå kan du kjøre', 'Nå kjører du').replace('Nå kan du fly', 'Nå flyr du').replace('Nå kan du ri', 'Nå rir du');
+// Buying with stars: what it costs, and JA or NEI. Things that cannot be bought say how to get them.
+async function buy(id, who) {
+  const u = UNLOCKS[id];
+  if (!u.price) { sfx.wrong(); ui.talk(who, { text: '🔒 ' + u.how, ms: 2600 }); return false; }
+  if (SAVE.stars < u.price) { sfx.wrong(); ui.talk(who, { text: `${u.name}: ${u.price} ⭐. Du har ${SAVE.stars} ⭐.`, ms: 2800 }); return false; }
+  const r = await ui.talk(who, { text: `${u.name}: ${u.price} ⭐`, choices: [{ label: '⭐ KJØP', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] });
+  if (r !== 'y') return false;
+  SAVE.stars -= u.price; persist(); await unlock(id); hud(); return true;
+}
+GAME.chooseRide = async (id, who = engine.sofia) => {
+  if (!has(id)) return buy(id, who);
+  if (SAVE.ride === id) { ui.talk(engine.sofia, { text: `Bilen er allerede ${UNLOCKS[id].name}!`, ms: 1800 }); return true; }
+  SAVE.ride = id; persist(); applyCar(); vehicle.hop(); honk(); sfx.sparkle(); ui.emote(who, '✨', 1200);
+  ui.talk(engine.sofia, { text: CHOSEN_TEXT(id), ms: 2400 }); return true;
+};
+GAME.chooseColour = async (key, who = engine.sofia) => {
+  const id = key === 'kiwi' ? 'kiwi' : 'col_' + key, u = UNLOCKS[id];
+  if (!has(id)) return buy(id, who);
+  if (id === 'kiwi') SAVE.skin = 'kiwi'; else { SAVE.colour = u.hex; SAVE.skin = null; }
+  persist(); applyCar(); vehicle.hop(); sfx.splash(); setTimeout(() => sfx.sparkle(), 250); return true;
+};
+GAME.honk = () => honk();
+// A model of a ride for the garage (the dream's models, fitted to a metre); grey when she does not have it yet.
+GAME.showModel = (id, locked = false) => {
+  let m;
+  if (id === 'taxi') { const e = createET5(T); e.paint.color.set('#f3c531'); e.paint.metalness = .25; e.paint.roughness = .35; e.taxi.visible = true; e.taxi.userData.dress?.(null); m = fitted(e.car, () => { }); }
+  else m = dreamBuild(id);
+  if (m && locked) { const grey = new T.MeshStandardMaterial({ color: '#8a9097', roughness: .85 }); m.group.traverse(o => { if (o.isMesh) o.material = grey; }); }
+  return m;
+};
 GAME.garage = () => {
   let tab = 'ride';
   ui.panel('GARASJEN', (body) => {
@@ -293,7 +329,6 @@ GAME.garage = () => {
       };
       if (tab === 'ride') { card('car', SAVE.ride === 'car', () => SAVE.ride = 'car'); for (const [id, u] of Object.entries(UNLOCKS)) if (u.kind === 'ride' && id !== 'car') card(id, SAVE.ride === id, () => SAVE.ride = id); }
       if (tab === 'colour') {
-        const black = { kind: 'colour', name: 'SVART', hex: '#14171c' }; UNLOCKS.col_SVART = { ...black, emoji: '🎨', how: '', price: 0 }; SAVE.unlocked.col_SVART = true;
         card('kiwi', SAVE.skin === 'kiwi', () => { SAVE.skin = SAVE.skin === 'kiwi' ? null : 'kiwi'; });
         for (const [name, hex] of CAR_COLOURS) card('col_' + name, SAVE.colour === hex && SAVE.skin !== 'kiwi', () => { SAVE.colour = hex; SAVE.skin = null; });
       }
@@ -552,6 +587,7 @@ engine.on('frame', (dt, time) => {
     dayEvents(was);
   }
   engine.setDay(SAVE.t);
+  if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
   ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt);
@@ -591,7 +627,7 @@ addEventListener('pagehide', () => persist(true));
 function begin() {
   place = placeById(SAVE.place);
   if (SAVE.asleep) { place = HOME; enterPlace(HOUSE, { x: -4.6, z: -.4, heading: Math.PI }); }
-  else if (SAVE.inside) enterPlace(place.inside || HOUSE);
+  else if (SAVE.inside) enterPlace(ROOMS.find(r => r.id === SAVE.room && r.outer === place.id) || place.inside || HOUSE);
   else enterPlace(place);
   SAVE.asleep = false; persist();
 }
@@ -610,4 +646,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { meals, interact, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

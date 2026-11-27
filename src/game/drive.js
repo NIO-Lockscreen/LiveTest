@@ -42,6 +42,7 @@ export function createVehicle(T, scene) {
     setBehind(kind) { trail.setOn(kind === 'trail'); bubbles.setOn(kind === 'bubbles'); },
     honk() { hopT = .55; rides[model]?.honk?.(); },
     hop() { hopT = .55; },
+    turn(h) { heading = h; }, // on the turntable in the garage
     place(x, z, h) { car.position.set(x, 0, z); heading = h; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.clear(); bubbles.clear(); },
     setVisible(v) { car.visible = v; if (!v) { trail.clear(); bubbles.clear(); } },
     get heading() { return heading; }, get position() { return car.position; },
