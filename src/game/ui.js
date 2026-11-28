@@ -13,7 +13,8 @@ export function createUI(engine) {
       const txt = el('span', 'txt'); node.appendChild(txt);
       if (read && text) { const s = el('button', 'say', '🔊'); s.onclick = e => { e.stopPropagation(); say(text, { force: true }); }; node.appendChild(s); }
       bubbles.appendChild(node);
-      const entry = { who, node, close: () => { if (!live.has(entry)) return; live.delete(entry); node.remove(); resolve(null); } };
+      const entry = { who, node, close: () => { if (!live.has(entry)) return; live.delete(entry); node.remove(); off(); resolve(null); } };
+      let off = () => {};
       live.add(entry);
       // The text appears letter by letter with the babble, as the friends talk.
       let i = 0; const letters = [...text];
@@ -22,8 +23,17 @@ export function createUI(engine) {
       if (sound) babble(text, pitch);
       if (choices) {
         const row = el('div', 'choices');
-        for (const c of choices) { const b = el('button', c.cls || '', c.label); b.onclick = e => { e.stopPropagation(); sfx.tap(); live.delete(entry); node.remove(); c.fn?.(); resolve(c.value ?? c.label); }; row.appendChild(b); }
+        for (const c of choices) { const b = el('button', c.cls || '', c.label); b.onclick = e => { e.stopPropagation(); sfx.tap(); live.delete(entry); node.remove(); off(); c.fn?.(); resolve(c.value ?? c.label); }; row.appendChild(b); }
         node.appendChild(row);
+        // A tap anywhere outside the bubble closes it (as HADE / NEI). A tap on the world only closes it: she does not walk off as well.
+        // A tap on a button (the bag, the clock) closes it and does what the button does.
+        const outside = e => {
+          if (node.contains(e.target)) return;
+          entry.close(); sfx.tap();
+          if (e.target === engine.renderer.domElement) { e.stopPropagation(); e.preventDefault(); } // the world never hears of this tap
+        };
+        const t = setTimeout(() => addEventListener('pointerdown', outside, true), 0); // after the tap that opened it
+        off = () => { clearTimeout(t); removeEventListener('pointerdown', outside, true); };
       } else {
         node.onclick = () => entry.close();
         setTimeout(entry.close, ms ?? (1800 + letters.length * 70));

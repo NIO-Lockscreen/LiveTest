@@ -95,6 +95,14 @@ server.listen(0, async () => {
     // The bag and giving: Ludvig wished for a flower in the letter; she has one; 🎁 GI and it makes him very happy (+3 stars, wish done).
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.bag = {}; s.bag.add('BLOMST', 1); s.SAVE.wish = { from: 'ludvig', item: 'BLOMST', day: s.SAVE.day }; s.enterPlace(s.places.find(p => p.id === 'ludvig')); });
     await page.waitForTimeout(600);
+    // Talking to someone: a tap outside the bubble closes its menu, and only closes it (she does not walk off).
+    await S(() => { const s = window.sofiaby, n = s.engine.npcs.find(n => n.id === 'ludvig'); s.GAME.talkFriend('ludvig', n); });
+    await page.waitForSelector('.bubble .choices button', { timeout: 6000 }); await page.waitForTimeout(300);
+    const spot = await S(() => { const p = window.sofiaby.engine.sofia.pos; return [p.x, p.z]; });
+    await page.mouse.click(80, 700); await page.waitForTimeout(500);
+    check(await S(() => !document.querySelector('.bubble .choices')), 'a tap outside closes the talk menu');
+    check(await S(sp => { const p = window.sofiaby.engine.sofia.pos; return Math.hypot(p.x - sp[0], p.z - sp[1]) < .05; }, spot), 'the tap that closes the menu does not make her walk');
+    await page.waitForTimeout(400);
     const starsBefore = await S(() => window.sofiaby.SAVE.stars);
     await S(() => { const s = window.sofiaby, n = s.engine.npcs.find(n => n.id === 'ludvig'); s.GAME.talkFriend('ludvig', n); });
     await page.waitForFunction(() => [...document.querySelectorAll('.bubble .choices button')].some(b => b.textContent.includes('GI')), null, { timeout: 6000 });
