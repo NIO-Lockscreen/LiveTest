@@ -726,6 +726,28 @@ engine.on('prop', p => { if (busy || mg.active) return; interact.use(p); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(true); });
 addEventListener('pagehide', () => persist(true));
 
+// ---------- fullscreen ----------
+// The ⛶ button (in the corner, and on the start screen): the browser's fullscreen where there is one (the iPad, a PC); where there is not
+// (an iPhone), it says how to put the game on the home screen, which opens it full-screen. Hidden when it already runs from the home screen.
+{
+  const root = document.documentElement, can = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.body.classList.add('standalone');
+  const sync = () => document.body.classList.toggle('fs', isFs());
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+  const toggle = async () => {
+    sfx.tap();
+    try {
+      if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (can) await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen());
+      else ui.toast('Fullskjerm: trykk Del ⬆️ og «Legg til på Hjem-skjerm»', 5000);
+    } catch { ui.toast('Fullskjerm: trykk Del ⬆️ og «Legg til på Hjem-skjerm»', 5000); }
+    setTimeout(sync, 300);
+  };
+  $('fsBtn').onclick = toggle; $('fsStart').onclick = toggle;
+  GAME.fullscreen = toggle;
+}
+
 // ---------- start ----------
 function begin() {
   place = placeById(SAVE.place);

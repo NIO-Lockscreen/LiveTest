@@ -21,6 +21,10 @@ server.listen(0, async () => {
     await page.click('#startBtn'); await page.waitForTimeout(1200); await shot('01-home-inside');
     check(await S(() => window.sofiaby.SAVE.day === 1), 'starts on day 1');
     check(await S(() => window.sofiaby.SAVE.settings.dayMinutes === 15), 'a day is 15 minutes');
+    // The fullscreen button: there, and a tap goes full-screen (and back).
+    await page.click('#fsBtn'); await page.waitForTimeout(500);
+    const fsOn = await S(() => !!document.fullscreenElement); await page.click('#fsBtn'); await page.waitForTimeout(500);
+    check(fsOn && await S(() => !document.fullscreenElement), 'the fullscreen button goes full-screen and back');
     for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(700); await shot('02-' + id);
     }

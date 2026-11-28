@@ -232,6 +232,10 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 #start .friends{font-size:64px;letter-spacing:10px;animation:wobble 3s ease-in-out infinite;}
 #start .btn{font-size:40px;padding:18px 54px;}
 #loading{font-size:18px;color:var(--ink2);}
+/* fullscreen: corners out to go in, corners in to come out; hidden when it cannot be used or the game runs from the home screen */
+.fsbtn{color:var(--ink);} .fsbtn .out{display:none;} body.fs .fsbtn .in{display:none;} body.fs .fsbtn .out{display:inline;}
+#fsStart{position:absolute;top:calc(14px + var(--safe-t));right:calc(14px + var(--safe-r));}
+body.standalone .fsbtn{display:none!important;}
 
 /* grown-up menu */
 #grown label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:20px;font-weight:800;background:#fff;border-radius:18px;padding:12px 16px;margin:8px 0;}
@@ -257,6 +261,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
   <div id="topRight">
     <div id="streakPill" class="pill" title="Tannpuss på rad">🪥 <span class="n">0</span></div>
     <div id="starPill" class="pill">⭐ <span class="n">0</span></div>
+    <button class="roundbtn fsbtn" id="fsBtn" title="Fullskjerm" aria-label="Fullskjerm"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
     <button class="roundbtn" id="menuBtn" title="Meny">🎒</button>
   </div>
   <div id="party"></div>
@@ -299,6 +304,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
   <div class="logo">SOFIABY</div>
   <div class="sub" id="startSub">En liten by med venner, bil og bokstaver</div>
   <button class="btn pink" id="startBtn">START ▶</button>
+  <button class="roundbtn fsbtn" id="fsStart" title="Fullskjerm" aria-label="Fullskjerm"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
   <div id="loading">Laster …</div>
 </div>
 

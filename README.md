@@ -142,6 +142,12 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Glemmer hun det**, er tapet tydelig: streaken går til 0 med en trist melodi og et eget kort, kronen forsvinner, og en liten grønn bakterie 🦠 følger etter henne overalt til hun pusser tennene igjen.
 - Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Ludvig går hjem for å sove; kjæledyrene sover over.
 
+## Fullskjerm
+
+Knappen med fire hjørner (øverst til høyre, og på startskjermen) gjør spillet fullskjerm, og tilbake igjen. På iPad og PC brukes nettleserens
+fullskjerm. Der den ikke finnes (iPhone), forteller knappen hvordan man legger spillet på Hjem-skjermen (Del ⬆️, «Legg til på Hjem-skjerm»),
+som åpner det i fullskjerm. Kjører spillet fra Hjem-skjermen, er knappen borte.
+
 ## For voksne
 
 🎒 øverst til høyre åpner sekken (venner, samling, steder) og ⚙️ For voksne: dagens lengde, musikk, lyd, stemme, ordlengde for lesing og skriving, «Hopp til kveld», og nullstilling (låst bak et gangestykke). Der står også hvor mange ord hun har fått riktig på første forsøk.
