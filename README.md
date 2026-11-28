@@ -1,7 +1,7 @@
 # Sofiaby
 
 En liten by for Sofia, i samme ånd som Animal Crossing: lite prat, mye personlighet. Hun våkner hjemme, pusser tennene, går ut,
-hilser på venner, setter seg i bilen og kjører til steder der det er lek, venner og ting å låse opp. En dag varer ti minutter, fra
+hilser på venner, setter seg i bilen og kjører til steder der det er lek, venner og ting å låse opp. En dag varer femten minutter, fra
 07:00 til 21:00. Om kvelden blir hun bedt om å kjøre hjem, pusse tennene og legge seg.
 
 Spillet er satt sammen av klosser fra de andre Sofia-spillene:
@@ -31,8 +31,8 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 - **Alle steder har et inne**: GÅ INN ved døra. Se tabellen under.
 - **Bilen**: sett deg i den, så kommer listen over steder. Så en kort kjøretur der vennene løper etter bilen, og et veiskilt som sier hvor dere skal.
 - **Vennene** (KYLLINGEN, LUDVIG, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
-- **Ludvig kan bli med hjem og spise**: etter «Ludvig sier» spør han om han kan bli med. Se «Mat og PEG» under.
-- **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet. Finner hun den, blir den med henne overalt.
+- **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
+- **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.
 - **Grisen** bor på Bondegården og vil gjerne være med på tur.
 
 ## Stedene
@@ -61,9 +61,40 @@ til (🔒 60 ⭐, 🔒 10 TANNPUSS PÅ RAD …). Trykk på en modell, så blir b
 Arbeidsbenken (VERKTØY) har resten i garasjemenyen: regnbuesporet, såpeboblene, tuten og svevebilen. GÅ UT, og hun står ved garasjeporten.
 
 **Kjøreturen ender på stedet**: veien går rett inn til stedets egne bygninger (tegnet av den samme koden som stedet), og bilen stopper akkurat
-der den står parkert når hun kommer fram. Kameraet svinger rundt og viser stedet, og navnet spretter opp stort.
+der den står parkert når hun kommer fram. Navnet spretter opp stort, kameraet glir til akkurat der stedets eget kamera vil stå, Sofia hopper ut
+ved siden av bilen, og så byttes det til stedet med et kort, mykt blunk, så bildet ikke hopper.
 
 Alt som har en pris, kan også kjøpes for stjerner i garasjen, så stjernene alltid er verdt noe.
+
+## Sekken og gaver
+
+Ting hun finner, havner i sekken (🎒 øverst til høyre, med tallet på). Tingen flyr ned i sekken med ordet sitt, og det får plass til fem av hver.
+
+| Ting | Hvor |
+|---|---|
+| 🌷 BLOMST | Lukt på et blomsterbed, så plukker hun en |
+| 🍎 EPLE | Rist epletreet hjemme eller hos Ludvig, eller fruktkassene på KIWI |
+| 🐟 FISK | Ordfisket ved Lianvannet: én fisk for hvert ord hun fisker riktig |
+| 🍦 IS | Kiosken ved Lianvannet |
+| 📖 BOK | Bokhylla i barnehagen |
+| 🥚 EGG | Reiret i låven |
+| 🍞 BRØD, 🍰 KAKE, 🥛 MELK, 🧀 OST, 🍌 BANAN, 🥕 GULROT, 🥝 KIWI | KIWI |
+
+**Gi**: når hun snakker med en venn, kommer 🎁 GI (når det er noe i sekken). Alle sier takk; en venns favoritt gir et hjerte (én gang om dagen):
+Ludvig liker blomster, kake og is, Pusen fisk og melk, grisen epler og gulrøtter, kyllingen brød og kake, anda brød og fisk, Fido egg og ost, Stjerne gulrøtter og epler.
+
+**Brevet**: dagens brev sier hva vennen ønsker seg (bare ting som finnes i byen). Når brevet er lest, kommer et kort som sier hva og hvor, ønsket står
+øverst i sekken, og vennen tenker på det (💭🌷) når hun er i nærheten. Gir hun vennen akkurat det, blir vennen kjempeglad: et hjerte og 3 ⭐.
+
+## Male
+
+Staffeliet hjemme (i hjørnet foran til høyre) og i barnehagen: et ark, tolv fargekrukker (med regnbuepensel), tre penselstørrelser, stempler (⭐ ❤️ 🌸 ☀️ 🐥 🚗),
+viskelær, NY og FERDIG. De fire siste bildene lagres, og det siste henger i rammen over senga og på staffeliene.
+
+## Traktoren
+
+En egen traktor (store bakhjul med mønster, panser med grill og lys, førerhus med vinduer, eksos som puffer) står på Bondegården. Gir hun dyra mat to
+ganger, blir den hennes og kan velges som «Kjør som» i garasjen (eller kjøpes for 70 ⭐). Den tuter med motoren.
 
 ## Mat og PEG
 
@@ -86,12 +117,13 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Tenkepause etter feil**: knappene hviler 1,6 sekunder (lenger for hver feil på rad) mens en venn tenker.
 - **2 ⭐ for riktig første gang, 1 ⭐ andre gang, ingen etter to feil**: da vises svaret, og en ny oppgave kommer.
 - **Skriving sjekkes først når hele ordet er skrevet** og hun trykker FERDIG ✓. Et ekte tastatur virker også (PC, eller iPad med tastatur): alle bokstaver A–Å, ⌫ for å viske ut og Enter for FERDIG. Det kan skrive bokstaver som ikke står på skjermen, så det gjør oppgaven vanskeligere, aldri lettere. Da blir riktige bokstaver grønne og feil røde, og hun får ett forsøk til på de røde. Ingen bokstav-for-bokstav-gjetting. Tastaturet vokser: først ordets bokstaver og noen få andre, så flere, så hele alfabetet.
+- **Tre ord per spill**: hvert ordspill er ferdig etter tre ord (brevet har to spørsmål).
 - **Ordene vokser med henne**: tre bokstaver først, så fire, fem og seks når hun får dem riktig første gang. Ord hun har bommet på, kommer oftere igjen.
 - På skøytebanen gjør feil bokstav at hun sklir og faller, og bokstaven glir unna.
 
 ## Døgnet og tannpuss-streaken
 
-- Dagen går fra 07:00 til 21:00 på 10 minutter (kan endres for voksne). Kl. 19:30 kommer «Det er kveld». Kl. 21:00 er det natt: alle sover, stedene er stengt, og bare HJEM er åpent i bilen.
+- Dagen går fra 07:00 til 21:00 på 15 minutter (kan endres for voksne). Kl. 19:30 kommer «Det er kveld». Kl. 21:00 er det natt: alle sover, stedene er stengt, og bare HJEM er åpent i bilen.
 - **Tannpuss morgen og kveld** (Sofiaturs tannpusslek, men raskere: hver tann blir ren omtrent fire ganger så fort, børsten når tennene ved siden av også, og smilet til slutt er kort. Alle tennene må fortsatt pusses, også de bakerste). Morgenpussen må gjøres før klokka 10, kveldspussen teller fra 18:00 og må gjøres før hun legger seg. Hver puss som teller, øker streaken (🪥 øverst, og stjerner på tannpusskartet på veggen hjemme). Knappen blinker når det er tid for tannpuss.
 - **Premier**: 10 på rad gir T-rexen (store, rene tenner), 20 gir ballongen, 30 svevebilen, deretter 10 ⭐ for hver tiende. Fra 10 på rad har hun krone 👑 på streaken.
 - **Glemmer hun det**, er tapet tydelig: streaken går til 0 med en trist melodi og et eget kort, kronen forsvinner, og en liten grønn bakterie 🦠 følger etter henne overalt til hun pusser tennene igjen.

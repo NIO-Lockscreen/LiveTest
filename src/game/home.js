@@ -18,7 +18,7 @@ function homeFacade(kit, T, g) {
 
 export const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
-  carSpot: { x: 6.5, z: 2.2 }, view: { x: 2, z: -6 },
+  carSpot: { x: 6.5, z: 2.2 }, arriveSpot: { x: 4.5, z: 2.6 }, view: { x: 2, z: -6 },
   landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' }); kit.mailbox(g, -3.2, 9.3, 0); for (const [x, z] of [[-10, 8.3], [-4, 8.2]]) kit.flowers(g, x, z, 7, 1.1, x); },
   build(ctx) {
     const { T, kit, group } = ctx, D = decorate(ctx);
@@ -53,7 +53,7 @@ export const HOME = {
     // Pusen the cat lives here.
     if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: 0, z: -1.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
+      spawn: { x: 0, z: -1.6, heading: Math.PI }, arrive: { x: 4.5, z: 2.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
       update(dt, time) { mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2; },
     };
@@ -114,8 +114,8 @@ export const HOUSE = {
     ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 4.9, z: -3.2, h: 2.4, r: 1.8, use: (p, fx) => { const s = ctx.engine.sofia; s.face(4.9, -5); s.act('wave', 1.4); setTimeout(() => fx.emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, pick(['😊', '😄', '🥰'])), 400); sfx.sparkle(); } });
     // The tooth-brushing chart on the back wall: one star for each brushing in the streak (ten places).
     const chartC = document.createElement('canvas'); chartC.width = 512; chartC.height = 256; const chartT = new T.CanvasTexture(chartC); chartT.colorSpace = T.SRGBColorSpace;
-    const chart = kit.mesh(new T.PlaneGeometry(2.4, 1.2), new T.MeshBasicMaterial({ map: chartT }), 2.6, 2.4, -D / 2 + .13, 1, 1, 1, group, false);
-    ctx.prop(chart, 'custom', { word: 'TANNPUSS', x: 2.6, z: -D / 2 + 1, h: 2.8, r: 2, use: (p, fx) => { ctx.engine.poke(chart, 'squash', { amp: .4 }); sfx.star(); GAME.ui.toast(`🪥 ${SAVE.streak} på rad${SAVE.streak >= 10 ? ' 👑' : ''}`); } });
+    const chart = kit.mesh(new T.PlaneGeometry(2.4, 1.2), new T.MeshBasicMaterial({ map: chartT }), 2.9, 2.4, -D / 2 + .13, 1, 1, 1, group, false);
+    ctx.prop(chart, 'custom', { word: 'TANNPUSS', x: 2.9, z: -D / 2 + 1, h: 2.8, r: 2, use: (p, fx) => { ctx.engine.poke(chart, 'squash', { amp: .4 }); sfx.star(); GAME.ui.toast(`🪥 ${SAVE.streak} på rad${SAVE.streak >= 10 ? ' 👑' : ''}`); } });
     let chartKey = '';
     function drawChart() {
       const n = SAVE.streak, key = n + '|' + SAVE.germ; if (key === chartKey) return; chartKey = key;
@@ -142,10 +142,34 @@ export const HOUSE = {
     // A rug, a plant, a toy shelf with balls, a ceiling lamp.
     const rug = kit.mesh(kit.G.disc, kit.mat('#b98cf0', { rough: 1 }), -1.6, .015, .8, 2, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.9, use: () => { const s = ctx.engine.sofia; s.act('spin', 1); sfx.whoosh(); } });
-    const plant = new T.Group(); plant.position.set(-6.2, 0, 2.8); group.add(plant);
+    // (The plant stands by the right wall, out of the way of the door.)
+    const plant = new T.Group(); plant.position.set(6.2, 0, -1.1); group.add(plant);
     kit.cyl(.35, .6, '#d9784a', 0, 0, 0, plant); kit.mesh(kit.G.ico, kit.mat('#4e9a46', { flat: true }), 0, 1.1, 0, .6, .7, .6, plant);
-    ctx.prop(plant, 'custom', { word: 'PLANTE', h: 1.6, r: 1.6, use: (p, fx) => { ctx.engine.sofia.act('reach', .6); ctx.engine.poke(plant, 'squash'); for (let i = 0; i < 6; i++) fx.bit('drop', '#7fc7ff', -6.2 + Math.random() * .4 - .2, 1.6, 2.8, { vy: -1, vx: 0, vz: 0, size: .04, life: .6, g: -6, geom: 'ball', spin: 0 }); fx.emote(p, '💧'); sfx.splash(); } });
-    ctx.collide(-6.2, 2.8, .5);
+    ctx.prop(plant, 'custom', { word: 'PLANTE', h: 1.6, r: 1.6, use: (p, fx) => { ctx.engine.sofia.act('reach', .6); ctx.engine.poke(plant, 'squash'); for (let i = 0; i < 6; i++) fx.bit('drop', '#7fc7ff', 6.2 + Math.random() * .4 - .2, 1.6, -1.1, { vy: -1, vx: 0, vz: 0, size: .04, life: .6, g: -6, geom: 'ball', spin: 0 }); fx.emote(p, '💧'); sfx.splash(); } });
+    ctx.collide(6.2, -1.1, .5);
+    kit.mesh(kit.G.ico, kit.mat('#5aa34a', { flat: true }), .25, 1.45, .1, .35, .4, .35, plant); kit.mesh(kit.G.ico, kit.mat('#6db552', { flat: true }), -.2, 1.35, -.15, .3, .35, .3, plant);
+    // Painting: the easel in the front corner, and the latest picture in a frame on the wall over the bed.
+    const easel = new T.Group(); easel.position.set(5.3, 0, 3.3); easel.rotation.y = -.55; group.add(easel);
+    for (const sx of [-.45, .45]) { const l = kit.box(.07, 1.9, .07, '#a0683f', sx, 0, 0, easel); l.rotation.z = -sx * .18; }
+    kit.box(.07, 1.7, .07, '#a0683f', 0, 0, -.35, easel).rotation.x = .25; kit.box(1.2, .06, .14, '#a0683f', 0, .75, .07, easel);
+    const easelPic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(1.1, .82), easelPic, 0, 1.25, .08, 1, 1, 1, easel, false);
+    for (const [c, x] of [['#e5373a', -.4], ['#41a7f4', -.25], ['#ffd23a', -.1]]) kit.cyl(.06, .08, c, x, .78, .12, easel);
+    ctx.collide(5.3, 3.3, .5);
+    ctx.thing({ id: 'easel', x: 4.6, z: 3.5, r: 1.7, h: 1.9, sign: 'STAFFELI', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
+    const frame = new T.Group(); frame.position.set(-3.1, 2.45, -D / 2 + .14); group.add(frame);
+    kit.box(1.5, 1.15, .06, '#a0683f', 0, -.575, 0, frame); const wallPic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(1.32, .99), wallPic, 0, 0, .04, 1, 1, 1, frame, false);
+    ctx.prop(frame, 'thing', { word: 'BILDE', x: -3.1, z: -D / 2 + 1.1, h: 3, r: 1.8, anim: 'wobble', amp: .3, icon: '🖼️' });
+    const hang = url => { for (const m of [easelPic, wallPic]) { m.map?.dispose(); m.map = url ? paintingTexture(T, url) : kit.textTexture('MAL ET BILDE!', { w: 512, h: 384, size: 64, bg: '#ffffff', fg: '#d9c9a6' }); m.needsUpdate = true; } };
+    hang(SAVE.paintings?.[0]); GAME.onPainting = hang;
+    // A clock on the wall over the window that shows the time of the day, and curtains at the window.
+    const clock = new T.Group(); clock.position.set(0, 3.55, -D / 2 + .16); group.add(clock);
+    kit.mesh(kit.G.cyl, kit.mat('#fffdf6'), 0, 0, 0, .34, .06, .34, clock).rotation.x = Math.PI / 2; kit.mesh(kit.G.torus, kit.mat('#f48fb1'), 0, 0, .02, .34, .34, .34, clock);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; kit.box(.03, .06, .02, '#5b4332', Math.sin(a) * .27, Math.cos(a) * .27 - .03, .04, clock); }
+    const hourH = new T.Group(), minH = new T.Group(); hourH.position.z = minH.position.z = .05; clock.add(hourH, minH);
+    kit.box(.04, .17, .02, '#5b4332', 0, 0, 0, hourH); kit.box(.025, .25, .02, '#e5373a', 0, 0, 0, minH);
+    ctx.prop(clock, 'custom', { word: 'KLOKKE', x: 0, z: -D / 2 + 1.2, h: 3.6, r: 1.8, use: (p, fx) => { ctx.engine.poke(clock, 'wobble'); sfx.tap(); GAME.ui.toast('🕰️ Klokka er ' + clockText(SAVE.t), 2200); } });
+    for (const sx of [-1, 1]) { kit.box(.34, 1.95, .08, '#f48fb1', sx * 1.45, 1.25, -D / 2 + .2, group); kit.box(.36, .12, .1, '#d0668b', sx * 1.45, 2.9, -D / 2 + .22, group); }
+    kit.box(3.3, .06, .06, '#a0683f', 0, 3.25, -D / 2 + .2, group);
     kit.box(2.4, 1.1, .6, '#a0683f', -1.4, 0, -4.1, group); kit.box(2.2, .06, .5, '#c48a5a', -1.4, .55, -4.05, group);
     ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b'].forEach((c, i) => { const b = kit.ball(.16, c, -2.2 + i * .5, 1.27, -4.1, group); ctx.prop(b, 'toy', { word: 'BALL', x: -2.2 + i * .5, z: -3.3, h: 1.5, r: 1.6, anim: 'hop' }); });
     ctx.wall(-2.7, -4.6, -.1, -3.7);
@@ -160,6 +184,8 @@ export const HOUSE = {
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
+        const hr = hourOf(Math.min(SAVE.t, 1.2)); minH.rotation.z = -(hr % 1) * Math.PI * 2; hourH.rotation.z = -(hr % 12) / 12 * Math.PI * 2;
+        for (const hh of [hourH, minH]) { const L = hh === hourH ? .085 : .125; hh.children[0].position.set(0, L, 0); }
       },
     };
   },

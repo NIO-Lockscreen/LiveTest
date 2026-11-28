@@ -63,7 +63,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .bubble:after{content:"";position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);border:10px solid transparent;border-top:16px solid #fff;}
 .bubble .who{display:block;font-size:15px;color:var(--ink2);letter-spacing:1px;margin-bottom:2px;}
 .bubble .say{margin-left:8px;font-size:20px;vertical-align:middle;background:#eef6ff;border-radius:50%;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;}
-.bubble .choices{display:flex;gap:10px;justify-content:center;margin-top:10px;}
+.bubble .choices{display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap;}
 .bubble .choices button{font-size:24px;font-weight:900;border-radius:999px;padding:8px 18px;background:var(--mint);color:#fff;box-shadow:0 4px 0 var(--mintd);}
 .bubble .choices button.no{background:#e7dccb;color:var(--ink);box-shadow:0 4px 0 #c9b9a1;}
 .emote{position:absolute;transform:translate(-50%,-100%);font-size:40px;pointer-events:none;animation:emote 1.6s ease-out forwards;}
@@ -148,6 +148,32 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .planet{width:min(17vw,130px);height:min(17vw,130px);border-radius:50%;position:relative;}
 .ring:after{content:"";position:absolute;left:-22%;top:40%;width:144%;height:20%;border-radius:50%;border:6px solid #e8d7a6;transform:rotate(-14deg);}
 .sentence{font-size:min(7vh,50px);font-weight:900;letter-spacing:4px;background:#fff;border-radius:22px;padding:10px 26px;box-shadow:0 6px 0 #e6d6b8;text-align:center;}
+
+/* ---------- the bag: the count on 🎒, things flying into it, the wish ---------- */
+#menuBtn{position:relative;}
+#menuBtn .n{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;border-radius:12px;background:var(--pink);color:#fff;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 5px;box-shadow:0 2px 6px rgba(0,0,0,.2);}
+#menuBtn.bump{animation:bagBump .45s cubic-bezier(.2,1.6,.4,1);}
+@keyframes bagBump{0%{transform:scale(1);}40%{transform:scale(1.3) rotate(-8deg);}100%{transform:scale(1);}}
+.flyitem{position:fixed;z-index:41;font-size:48px;pointer-events:none;transform:translate(-50%,-50%) scale(1.2);filter:drop-shadow(0 4px 6px rgba(0,0,0,.25));
+  transition:left .7s cubic-bezier(.55,-.35,.7,1),top .7s cubic-bezier(.25,.6,.45,1),transform .7s ease-in,opacity .7s;}
+.flyitem.go{transform:translate(-50%,-50%) scale(.45);}
+.wishcard{display:flex;gap:14px;align-items:center;background:#fff3f8;border:3px dashed var(--pink);border-radius:20px;padding:10px 16px;margin-bottom:14px;font-size:22px;font-weight:800;}
+.wishcard .e{font-size:40px;} .wishcard small{font-size:15px;color:var(--ink2);font-weight:700;}
+.emptybag{text-align:center;font-size:24px;font-weight:900;padding:20px;} .emptybag small{font-size:16px;color:var(--ink2);font-weight:700;}
+#blink{position:fixed;inset:0;background:#fff8e8;opacity:0;pointer-events:none;z-index:49;transition:opacity .2s;}
+#blink.on{opacity:1;}
+
+/* ---------- painting ---------- */
+.paintwrap{position:fixed;inset:0;z-index:35;background:radial-gradient(ellipse at 50% 40%,#fff6e0,#f3dfbf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(10px + var(--safe-t)) 10px calc(10px + var(--safe-b));}
+.paintwrap .x{position:absolute;top:calc(12px + var(--safe-t));right:12px;width:52px;height:52px;border-radius:50%;background:#efe2c8;font-size:26px;font-weight:900;}
+.painttop{display:flex;gap:14px;align-items:center;}
+.painttitle{font-size:28px;font-weight:900;letter-spacing:2px;}
+.paper{background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(70,45,20,.25),0 0 0 10px #c48a5a;width:min(92vw,calc((100vh - 230px) * 4 / 3));aspect-ratio:4/3;overflow:hidden;}
+.paper canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;}
+.paintbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:min(96vw,1000px);}
+.pot{width:50px;height:50px;border-radius:50%;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 3px 6px rgba(0,0,0,.2);}
+.pot.on,.tool.on{outline:5px solid var(--sun);outline-offset:2px;transform:scale(1.12);}
+.tool{width:50px;height:50px;border-radius:14px;background:#fff;font-size:26px;box-shadow:0 4px 0 #e0cfae;}
 
 /* ---------- banner / toast / fade ---------- */
 #toast{position:fixed;top:calc(84px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:40;pointer-events:none;}
@@ -245,6 +271,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 <div id="arrive"></div>
 <canvas id="confetti"></canvas>
 <div id="night"></div>
+<div id="blink"></div>
 <div id="fade"><div class="hole"></div></div>
 
 <div id="start">

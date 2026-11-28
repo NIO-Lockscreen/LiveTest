@@ -17,7 +17,7 @@ function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees =
   for (let i = 0; i < 18; i++) { const x = x0 + i * ((x1 - x0) / 17); D.tree(x + (i % 2) * .7, back - (i % 3) * .9, { kind: trees === 'spruce' || i % 3 === 0 ? 'spruce' : i % 3 === 1 ? 'round' : 'birch', s: 1.3 + (i % 4) * .15, seed: seed * 100 + i }); }
   for (const z of [-8, -3, 2, 7]) { D.tree(x0 - .8, z, { kind: 'spruce', s: 1.4, seed: seed + z }); D.tree(x1 + .8, z + 1, { kind: z % 2 ? 'round' : 'spruce', s: 1.3, seed: seed - z }); }
   D.lamp(x0 + 1.2, -2); D.lamp(x1 - 1.5, 4); D.lamp(-4, back + 3.5);
-  return { D, car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
+  return { D, car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, arrive: { x: -9.5, z: 5.6, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
 }
 const door = (ctx, def, o) => ctx.thing({ id: 'door', r: 2, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', anim: false, ...o, action: () => GAME.goIn(def.inside) });
 const exitAt = (p, dz = .3) => ({ x: p.x, z: p.z + dz, heading: Math.PI });
@@ -159,6 +159,7 @@ export const LAKE = {
   landmark: (kit, T, g) => { lakeFacade(kit, T, g); const d = createDuck(T); d.group.scale.setScalar(.38); d.group.position.set(2, 0, -7); g.add(d.group); },
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 41, trees: 'spruce', back: -16 }), D = base.D;
+    let peek = 2, peekT = 0;
     const { water, K, sign } = lakeFacade(kit, T, group);
     ctx.collide(1, -7.5, 5.3); for (const x of [-8, -4, 4, 9]) ctx.collide(x, -7.5, 4.2);
     ctx.prop(water, 'water', { word: 'VANN', x: 1, z: -2.2, h: .4, r: 2.4, spread: true });
@@ -182,8 +183,8 @@ export const LAKE = {
     if (!SAVE.friends.kylling.met) {
       const egg = new T.Group(); egg.position.set(8.6, 0, -1.2); group.add(egg);
       for (let i = 0; i < 7; i++) kit.cyl(.04, 1.1, '#5f8f3a', (i - 3) * .15, 0, (i % 2) * .2, egg);
-      const chick = new Actor(T, 'kylling'); chick.pos.set(8.6, 0, -1.6); group.add(chick.group); chick.group.visible = true;
-      ctx.chick = chick;
+      const chick = new Actor(T, 'kylling'); chick.pos.set(8.6, -.35, -1.6); group.add(chick.group); chick.group.visible = true;
+      ctx.chick = chick; ctx.egg = egg;
       ctx.thing({ id: 'pip', x: 8.6, z: -.6, r: 2.2, h: 1, sign: 'PIP PIP?', emoji: '🐥', label: 'HVA ER DET?', cls: 'sun', obj: egg, anim: 'shake', action: () => GAME.findChick(chick) });
     } else if (!SAVE.party.includes('kylling')) ctx.npc('kylling', 6, 0, { wander: 2.5, talk: n => GAME.talkFriend('kylling', n) });
     if (!SAVE.party.includes('anda')) ctx.npc('anda', -1, 1.5, { wander: 3, talk: n => GAME.talkFriend('anda', n) });
@@ -192,7 +193,12 @@ export const LAKE = {
       update(dt, time) {
         const a = time * .12; duck.group.position.set(1 + Math.cos(a) * 6, 0, -8 + Math.sin(a) * 2.4); duck.group.rotation.y = -a + Math.PI; duck.update(dt, time);
         duckProp.x = duck.group.position.x; duckProp.z = Math.max(-3, duck.group.position.z + 4);
-        if (ctx.chick) { const c = ctx.chick; c.speed = 0; c.inner.position.y = Math.abs(Math.sin(time * 5)) * .06; c.update(dt, time); }
+        // The little yellow chick hides in the reeds: now and then the reeds shake, it peeks up and says pip pip (louder when she is near).
+        if (ctx.chick) {
+          const c = ctx.chick, d = Math.hypot(ctx.sofia.pos.x - 8.6, ctx.sofia.pos.z + 1.2); c.speed = 0; peek -= dt;
+          if (peek <= 0) { peek = d < 9 ? 3 : 6; peekT = 1.2; ctx.engine.poke(ctx.egg, 'shake', { amp: .8 }); if (d < 12) { babble('pip pip', 2.1); GAME.ui.emote({ pos: { x: 8.6, y: 0, z: -1.4 }, h: 1.3 }, d < 9 ? '🐥' : '❓', 1300); } }
+          peekT = Math.max(0, peekT - dt); c.inner.position.y = (peekT > 0 ? Math.sin(Math.min(1, (1.2 - peekT) / 1.2) * Math.PI) * .7 : 0) + Math.abs(Math.sin(time * 5)) * .04; c.update(dt, time);
+        }
       },
     };
   },
@@ -207,17 +213,17 @@ function farmFacade(kit, T, g) {
   const bd = new T.Group(); bd.position.set(-2, 0, -3.12); g.add(bd);
   kit.box(2.8, 2.6, .16, '#7a2a22', 0, 0, 0, bd); kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = .75; kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = -.75;
   kit.fence(g, [[3, -4], [12, -4], [12, 4], [3, 4], [3, 1.5]], { color: '#e9dcc2' });
-  const tr = new T.Group(); tr.position.set(9.5, 0, 7); tr.rotation.y = -.7; g.add(tr);
-  kit.box(1.6, 1, 2.4, '#d33a2c', 0, .5, 0, tr); kit.box(1.3, 1, 1, '#d33a2c', 0, 1.5, .4, tr); kit.box(1.2, .8, .05, kit.mat('#9ccbe6', { rough: .2 }), 0, 1.6, -.1, tr);
-  for (const [x, z, r] of [[-.9, .7, .7], [.9, .7, .7], [-.85, -.8, .45], [.85, -.8, .45]]) { const w = kit.cyl(r, .35, '#2b2b2b', x, r, z, tr); w.rotation.z = Math.PI / 2; w.position.y = r; }
-  return { H, bd, tr };
+  // The tractor (tractor.js), parked in the yard in farm red.
+  const T0 = createTractor(T); T0.group.scale.setScalar(.85); T0.group.position.set(9.3, 0, 7); T0.group.rotation.y = -.7; g.add(T0.group); T0.update(0, 0, 0, new T.Color('#d33a2c'));
+  T0.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return { H, bd, tr: T0.group, tractor: T0 };
 }
 export const FARMPLACE = {
   id: 'gard', view: { x: 0, z: -5 },  name: 'BONDEGÅRDEN', emoji: '🚜', blurb: 'Gi dyra mat', need: 6,
   landmark: (kit, T, g) => farmFacade(kit, T, g),
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 51, color: '#93c96c', color2: '#b5d77e' }), D = base.D;
-    const { H, bd, tr } = farmFacade(kit, T, group);
+    const { H, bd, tr, tractor } = farmFacade(kit, T, group);
     ctx.wall(-7, -9.8, 3, -3.2);
     ctx.wall(2.8, -4.2, 12.2, -3.8); ctx.wall(11.8, -4, 12.2, 4); ctx.wall(2.8, 3.8, 12.2, 4.2); ctx.wall(2.8, 1.5, 3.2, 4);
     const slideBarn = (o, k, t, b) => { o.position.x = b.p.x + 2.7 * Math.min(1, k / .2, (1 - k) / .3); };
@@ -225,13 +231,29 @@ export const FARMPLACE = {
     // Hay bales, a trough, the tractor, and a box of apples.
     for (const [x, z] of [[-8, -2], [-9.2, -1.2], [-8.5, -3.2]]) { const b = kit.cyl(.7, 1.1, '#e8c66a', x, 0, z, group); b.rotation.z = Math.PI / 2; b.position.y = .7; ctx.collide(x, z, .8); ctx.prop(b, 'hay', { word: 'HØY', h: 1.4, r: 1.6 }); }
     kit.box(2, .6, .7, '#8a5a3b', 7.5, 0, -2.8, group);
-    ctx.collide(9.5, 7, 1.5); ctx.prop(tr, 'tractor', { word: 'TRAKTOR', h: 2.2, r: 2.4 });
+    ctx.collide(9.1, 6.8, 1.6); ctx.collide(9.9, 7.7, 1.2);
+    // The tractor: it putters; once she has fed the animals twice it is hers, to drive (choose it in the garage).
+    ctx.prop(tr, 'custom', { word: 'TRAKTOR', x: 9.3, z: 4.6, h: 2.8, r: 2.6, use: (p, fx) => {
+      ctx.engine.poke(tr, 'hop', { amp: .25 }); sfx.engine(); setTimeout(() => sfx.engine(), 260); puff = 2.5;
+      GAME.ui.talk({ pos: { x: 9.3, y: 0, z: 7 }, h: 3 }, { text: has('tractor') ? 'Traktoren er din! Velg den i garasjen.' : `Gi dyra mat to ganger, så får du traktoren! (${Math.min(2, SAVE.rounds.gard || 0)} av 2)`, ms: 3000 });
+    } });
+    let puff = 0;
     // Simple farm animals: two sheep and some hens (the farm game's animals).
     const sheep = [];
     // (Each animal is an outer group that the place moves, round an inner one that bounces when she taps it.)
-    for (const [x, z] of [[9, 1.5], [6, -1]]) { const g = new T.Group(), b = new T.Group(); g.position.set(x, 0, z); group.add(g); g.add(b); for (let i = 0; i < 6; i++) kit.mesh(kit.G.ico, kit.mat('#fbf8f0', { flat: true }), (i % 3 - 1) * .3, .75 + (i > 2 ? .15 : 0), (i % 2) * .25 - .1, .38, .32, .38, b); kit.box(.3, .32, .34, '#2f2a28', 0, .75, -.55, b); for (const [lx, lz] of [[-.2, -.25], [.2, -.25], [-.2, .25], [.2, .25]]) kit.box(.08, .5, .08, '#2f2a28', lx, 0, lz, b); sheep.push(g); ctx.prop(g, 'sheep', { word: 'SAU', h: 1.3, r: 2.4, hopObj: b }); }
+    for (const [x, z] of [[9, 1.5], [6, -1]]) { const g = new T.Group(), b = new T.Group(); g.position.set(x, 0, z); group.add(g); g.add(b);
+      const wool = kit.mat('#fbf8f0', { flat: true }), face = kit.mat('#3a302b');
+      for (let i = 0; i < 9; i++) kit.mesh(kit.G.ico, wool, (i % 3 - 1) * .26, .78 + (i % 2) * .14, (Math.floor(i / 3) - 1) * .26, .3, .27, .3, b);
+      for (const [lx, lz] of [[-.18, -.24], [.18, -.24], [-.18, .24], [.18, .24]]) { kit.box(.08, .48, .08, '#2f2a28', lx, 0, lz, b); kit.box(.1, .06, .12, '#1c1c22', lx, 0, lz - .02, b); }
+      const head = new T.Group(); head.position.set(0, .95, -.5); b.add(head); kit.mesh(kit.G.sph, face, 0, 0, -.06, .17, .2, .22, head); kit.mesh(kit.G.ico, wool, 0, .14, .03, .16, .12, .16, head);
+      for (const sx of [-1, 1]) { kit.mesh(kit.G.sph, face, sx * .2, .04, 0, .1, .04, .06, head).rotation.z = sx * .3; kit.ball(.03, '#ffffff', sx * .08, .05, -.22, head); kit.ball(.018, '#1c1c22', sx * .08, .05, -.245, head); }
+      kit.mesh(kit.G.ico, wool, 0, .82, .42, .1, .1, .1, b); sheep.push(g); ctx.prop(g, 'sheep', { word: 'SAU', h: 1.3, r: 2.4, hopObj: b }); }
     const hens = [];
-    for (let i = 0; i < 4; i++) { const g = new T.Group(), b = new T.Group(); g.position.set(-4 + i * 1.3, 0, 2 + (i % 2)); group.add(g); g.add(b); kit.ball(.22, '#fbf8f0', 0, .35, 0, b); g.head = kit.ball(.13, '#fbf8f0', 0, .58, -.16, b); kit.box(.06, .1, .06, '#e03b3b', 0, .72, -.16, b); kit.box(.06, .05, .1, '#ffb020', 0, .56, -.3, b); hens.push(g); g.prop = ctx.prop(g, 'hen', { word: 'HØNE', h: .9, r: 1.3, hopObj: b }); }
+    for (let i = 0; i < 4; i++) { const g = new T.Group(), b = new T.Group(); g.position.set(-4 + i * 1.3, 0, 2 + (i % 2)); group.add(g); g.add(b); const fe = i % 2 ? '#c9573f' : '#fbf8f0'; kit.mesh(kit.G.sph, fe, 0, .36, .02, .2, .19, .25, b); kit.mesh(kit.G.cone, fe, 0, .5, .24, .1, .22, .07, b).rotation.x = -.5;
+      for (const sx of [-1, 1]) { kit.mesh(kit.G.sph, fe, sx * .17, .38, .04, .05, .12, .16, b); kit.box(.03, .18, .03, '#ffb020', sx * .07, 0, 0, b); }
+      g.head = new T.Group(); g.head.position.set(0, .58, -.16); b.add(g.head); kit.ball(.12, fe, 0, 0, 0, g.head); kit.mesh(kit.G.box, '#e03b3b', 0, .13, .01, .04, .1, .12, g.head); kit.mesh(kit.G.sph, '#e03b3b', 0, -.09, -.1, .03, .05, .03, g.head);
+      kit.mesh(kit.G.cone, '#ffb020', 0, -.01, -.15, .035, .09, .035, g.head).rotation.x = -Math.PI / 2; for (const sx of [-1, 1]) kit.ball(.02, '#1c1c22', sx * .07, .03, -.08, g.head);
+      hens.push(g); g.prop = ctx.prop(g, 'hen', { word: 'HØNE', h: .9, r: 1.3, hopObj: b }); }
     const apples = new T.Group(); group.add(apples);
     ctx.thing({ id: 'feed', x: 2, z: -1.5, r: 2.2, h: 1.4, sign: 'DYREMAT', emoji: '🧺', label: 'GI MAT', cls: 'sun', obj: apples, anim: 'squash', action: () => GAME.play('gard') });
     kit.box(1.4, .8, .8, '#a0683f', 2, 0, -2.4, apples); kit.ball(.25, '#e03b3b', 1.7, .95, -2.4, apples); kit.ball(.25, '#ff9a3c', 2.2, .95, -2.3, apples); ctx.collide(2, -2.4, .8);
@@ -240,6 +262,7 @@ export const FARMPLACE = {
     return {
       ...base, exit: { x: -2, z: -1.6, heading: Math.PI },
       update(dt, time) {
+        puff = Math.max(0, puff - dt); tractor.update(dt, puff > 0 ? .6 : 0, time);
         sheep.forEach((g, i) => { g.rotation.y = Math.sin(time * .3 + i * 2) * 1.5; g.position.y = Math.abs(Math.sin(time * 1.5 + i)) * .03; });
         hens.forEach((g, i) => { const a = time * .5 + i * 1.7; g.position.x = -4 + i * 1.3 + Math.sin(a) * .8; g.rotation.y = Math.cos(a) > 0 ? -Math.PI / 2 : Math.PI / 2; g.head.position.y = .58 - Math.max(0, Math.sin(time * 6 + i)) * .12; g.prop.x = g.position.x; });
       },
@@ -331,6 +354,7 @@ export const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, LAKE, FARMPLACE, RINK, 
 for (const p of PLACES) {
   p.need = p.need || 0;
   p.carSpot = p.carSpot || { x: -11.5, z: 5.2 };
+  p.arriveSpot = p.arriveSpot || { x: -9.5, z: 5.6 }; // where she gets out of the car
   if (!p.open) p.open = () => SAVE.totalStars >= p.need || (SAVE.visits[p.id] || 0) > 0;
   if (!p.lockText) p.lockText = () => `🔒 Samle ${p.need} ⭐ (du har ${SAVE.totalStars})`;
 }

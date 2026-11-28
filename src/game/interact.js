@@ -66,13 +66,14 @@ export function createInteract({ engine, ui }) {
       if (p.apple) {
         const ax = p.x + rnd(-.7, .7), az = p.z + rnd(.4, .9);
         bit('apple', '#e03b3b', ax, h + .6, az, { vx: 0, vz: 0, vy: 0, size: .13, life: 2.2, g: -9.8, spin: 0, bounce: .45, geom: 'ball' });
-        setTimeout(() => { s.act('reach', .5); emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, '🍎'); babble('nam', 1.2); }, 1300);
+        setTimeout(() => { s.act('reach', .5); GAME.bag?.add('EPLE', 1, { x: ax, y: .3, z: az }); }, 1300);
       } else if (Math.random() < .35) setTimeout(() => emote(p, pick(['🐿️', '🐦', '🦉'])), 500);
     },
     // Bushes: a rustle, and now and then a butterfly or a bird flies out.
     bush(p) { s.act('reach', .5); engine.poke(p.obj, 'shake'); sfx.whoosh(); for (let i = 0; i < 4; i++) bit('leaf', '#5fae4c', p.x + rnd(-.6, .6), .8, p.z + rnd(-.4, .4), { vy: rnd(.5, 1.5), life: 1.6, g: -2 }); setTimeout(() => emote(p, pick(['🦋', '🐦', '🐞', '🦋'])), 400); },
     // Flowers: she bends down to smell them, and a few petals fly up.
-    flowers(p) { s.act('sniff', 1.1); engine.poke(p.obj, 'wobble'); setTimeout(() => { sfx.sparkle(); emote({ x: s.pos.x, z: s.pos.z, h: 1.8 }, pick(['🌸', '😊', '🌼'])); }, 450); for (let i = 0; i < 6; i++) bit('leaf', pick(['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0']), p.x + rnd(-.4, .4), .4, p.z + rnd(-.4, .4), { vy: rnd(1, 2), life: 1.6, g: -1.5 }); },
+    // Flowers: she bends down to smell them and picks one for the bag (for a friend who would like a flower).
+    flowers(p) { s.act('sniff', 1.1); engine.poke(p.obj, 'wobble'); setTimeout(() => { sfx.sparkle(); GAME.bag?.add('BLOMST', 1, { x: p.x, y: .4, z: p.z }); }, 700); for (let i = 0; i < 6; i++) bit('leaf', pick(['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0']), p.x + rnd(-.4, .4), .4, p.z + rnd(-.4, .4), { vy: rnd(1, 2), life: 1.6, g: -1.5 }); },
     // Benches, sofas and chairs: she sits down (a tap on the ground and she is up again).
     bench(p) { sfx.pop(); sitOn(p, p.sit || {}); },
     rock(p) { s.act('reach', .5); engine.poke(p.obj, 'wobble'); sfx.tap(); setTimeout(() => emote(p, pick(['🐞', '🐌', '🐜', '🪲'])), 300); },

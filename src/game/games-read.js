@@ -58,7 +58,7 @@ export function shoppingGame({ friendName = 'PUSEN' } = {}) {
 // The other fish carry words that look like it (AND, SAND, LAND …).
 export function fishingGame() {
   return {
-    id: 'fiske', title: 'ORDFISKE', icon: '🎣', rounds: 5, kind: 'read', thinker: '🦆',
+    id: 'fiske', title: 'ORDFISKE', icon: '🎣', rounds: 3, kind: 'read', thinker: '🦆',
     task(api) {
       const L = maxLen(api);
       const [W, E] = wordOfLength(L, w => w.length >= 3, SAVE.words);
@@ -104,7 +104,7 @@ export function fishingGame() {
 // Sofia and Ludvig do it together out in the world. The panel sits low so they can be seen.
 export function simonGame({ sofia, ludvig, ui }) {
   return {
-    id: 'simon', title: 'LUDVIG SIER', icon: '👦', rounds: 5, kind: 'read', thinker: '👦', layout: 'low',
+    id: 'simon', title: 'LUDVIG SIER', icon: '👦', rounds: 3, kind: 'read', thinker: '👦', layout: 'low',
     task(api) {
       const L = maxLen(api), n = L <= 3 ? 3 : L <= 4 ? 4 : 5;
       const pool = ACTIONS.filter(a => a.w.length <= Math.max(3, L) + 1);
@@ -127,7 +127,7 @@ export function simonGame({ sofia, ludvig, ui }) {
 // The farm: "GRISEN VIL HA EPLE". Pick the food and the animal (two choices, so there are many wrong pairs and one right one).
 export function farmGame({ ui, pig } = {}) {
   return {
-    id: 'gard', title: 'MAT DYRENE', icon: '🧺', rounds: 4, kind: 'read', thinker: '🐷',
+    id: 'gard', title: 'MAT DYRENE', icon: '🧺', rounds: 3, kind: 'read', thinker: '🐷',
     task(api) {
       const L = maxLen(api), nA = L <= 3 ? 2 : L <= 4 ? 3 : 4, nF = L <= 3 ? 3 : 4;
       const animals = shuffle(FARM).slice(0, nA), A = pick(animals);
@@ -163,7 +163,7 @@ export function farmGame({ ui, pig } = {}) {
 // The planets are the ones from her space game.
 export function planetGame({ onLaunch } = {}) {
   return {
-    id: 'rakett', title: 'FLY TIL …', icon: '🚀', rounds: 5, kind: 'read', thinker: '👩‍🚀',
+    id: 'rakett', title: 'FLY TIL …', icon: '🚀', rounds: 3, kind: 'read', thinker: '👩‍🚀',
     task(api) {
       const L = maxLen(api), n = L <= 3 ? 3 : 4;
       const pool = PLANETS.filter(p => p.w.length <= Math.max(4, L + 1));

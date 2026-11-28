@@ -7,7 +7,7 @@ import { el, shuffle, wait, clamp, pick, rnd } from './util.js';
 
 export function writeGame({ teacher = '🐶' } = {}) {
   return {
-    id: 'skriv', title: 'SKRIV ORDET', icon: '✏️', rounds: 5, kind: 'write', thinker: teacher,
+    id: 'skriv', title: 'SKRIV ORDET', icon: '✏️', rounds: 3, kind: 'write', thinker: teacher,
     task(api) {
       const L = clamp(api.level('write'), 3, 6);
       const [W, E] = wordOfLength(L, w => w.length >= 2 && !/[CQWXZ]/.test(w), SAVE.words);

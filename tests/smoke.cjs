@@ -20,6 +20,7 @@ server.listen(0, async () => {
     await page.goto(url); await page.waitForTimeout(600);
     await page.click('#startBtn'); await page.waitForTimeout(1200); await shot('01-home-inside');
     check(await S(() => window.sofiaby.SAVE.day === 1), 'starts on day 1');
+    check(await S(() => window.sofiaby.SAVE.settings.dayMinutes === 15), 'a day is 15 minutes');
     for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(700); await shot('02-' + id);
     }
@@ -43,6 +44,7 @@ server.listen(0, async () => {
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'door')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'ludvig_inne', null, { timeout: 6000 }).catch(() => { });
     check(await S(() => window.sofiaby.engine.level.id === 'ludvig_inne'), 'the door takes her inside Ludvig\'s house');
+    check(await S(() => window.sofiaby.SAVE.party.includes('ludvig')), 'Ludvig comes in with her (and so comes home with her)');
     await page.waitForTimeout(600);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'out')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'ludvig', null, { timeout: 6000 }).catch(() => { });
@@ -61,6 +63,28 @@ server.listen(0, async () => {
     await page.waitForFunction(() => !window.sofiaby.engine.walking, null, { timeout: 40000 }).catch(() => { });
     check(way > 0 && await S(() => Math.hypot(window.sofiaby.engine.sofia.pos.x - 3.2, window.sofiaby.engine.sofia.pos.z - 3.4) < .5), `she walks round the table to the other side (${way} turns on the way)`);
     await shot('02b-bench');
+    // The plant at home stands well away from the door.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(400);
+    check(await S(() => { const p = window.sofiaby.engine.props.find(p => p.word === 'PLANTE'); return Math.hypot(p.x + 6.3, p.z - 3) > 4; }), 'the plant at home is not in front of the door');
+    // Painting at the easel: a stroke, FERDIG, and the picture is kept (and hangs on the wall).
+    await S(() => window.sofiaby.GAME.paint()); await page.waitForSelector('.paintwrap:not(.hidden) canvas', { timeout: 5000 });
+    const pb = await page.$eval('.paintwrap canvas', c => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+    await page.mouse.move(pb[0] + pb[2] * .2, pb[1] + pb[3] * .3); await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(pb[0] + pb[2] * (.2 + i * .05), pb[1] + pb[3] * (.3 + Math.sin(i / 2) * .2));
+    await page.mouse.up(); await shot('11-paint');
+    await page.click('.painttop .btn:not(.grey)'); await page.waitForTimeout(800);
+    check(await S(() => window.sofiaby.SAVE.paintings.length === 1 && window.sofiaby.SAVE.paintings[0].startsWith('data:image/jpeg')), 'painting at the easel: the picture is kept');
+    // The bag and giving: Ludvig wished for a flower in the letter; she has one; 🎁 GI and it makes him very happy (+3 stars, wish done).
+    await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.bag = {}; s.bag.add('BLOMST', 1); s.SAVE.wish = { from: 'ludvig', item: 'BLOMST', day: s.SAVE.day }; s.enterPlace(s.places.find(p => p.id === 'ludvig')); });
+    await page.waitForTimeout(600);
+    const starsBefore = await S(() => window.sofiaby.SAVE.stars);
+    await S(() => { const s = window.sofiaby, n = s.engine.npcs.find(n => n.id === 'ludvig'); s.GAME.talkFriend('ludvig', n); });
+    await page.waitForFunction(() => [...document.querySelectorAll('.bubble .choices button')].some(b => b.textContent.includes('GI')), null, { timeout: 6000 });
+    await page.$$eval('.bubble .choices button', bs => bs.find(b => b.textContent.includes('GI')).click());
+    await page.waitForSelector('#panel:not(.hidden) #panelBody button.card', { timeout: 5000 }); await shot('12-give');
+    await page.click('#panelBody button.card'); await page.waitForTimeout(2500);
+    check(await S((b) => { const s = window.sofiaby.SAVE; return !s.wish && !s.bag.BLOMST && s.stars === b + 3; }, starsBefore), 'giving Ludvig the flower he wished for: +3 stars, the wish is done');
+    await S(() => { window.sofiaby.ui.closeTalk(); });
     // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);
     await S(() => window.sofiaby.GAME.meal());
@@ -83,7 +107,7 @@ server.listen(0, async () => {
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'garage')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 8000 }).catch(() => { });
-    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 12; }), 'the garage: the car on its turntable and a model for each of the 12 rides');
+    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 13; }), 'the garage: the car on its turntable and a model for each of the 13 rides (the tractor too)');
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');
@@ -104,7 +128,18 @@ server.listen(0, async () => {
     for (const i of wrongIdx.slice(0, 2)) { await page.$$eval('#mgBody .fish', (fs, i) => fs[i].click(), i); misses++; await page.waitForTimeout(misses < 2 ? 3600 : 4500); }
     const dot = await page.$eval('#mgDots i', d => d.className);
     check(misses === 2 && dot === 'miss', `two wrong fish give no star (dot: ${dot})`);
-    await shot('03-fishing'); await page.click('#mgClose'); await page.waitForTimeout(500);
+    await shot('03-fishing');
+    check(await page.$$eval('#mgDots i', d => d.length) === 3, 'a word game has three words');
+    // The other two right the first time: two fish in the bag.
+    for (let r = 0; r < 2; r++) {
+      await page.waitForFunction(() => document.querySelectorAll('#mgBody .fish').length && document.querySelector('#mgDots i.now'), null, { timeout: 8000 });
+      const pic2 = (await page.textContent('#mgBody .bigpic')).trim();
+      await page.$$eval('#mgBody .fish', (fs, pic) => fs.find(f => window.sofiaby.emojiOf(f.textContent.replace('🐟', '').trim()) === pic)?.click(), pic2);
+      await page.waitForTimeout(2200);
+    }
+    await page.waitForSelector('#mgBody .btn.sun', { timeout: 8000 }); await page.click('#mgBody .btn.sun'); await page.waitForTimeout(1600);
+    while (await page.isVisible('#bannerOk')) { await page.click('#bannerOk'); await page.waitForTimeout(400); }
+    check(await S(() => window.sofiaby.SAVE.bag.FISK === 2), 'two fish caught on the right word go in the bag');
     // Writing: FERDIG does nothing until every slot is filled; a wrong word is marked, not accepted.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'barnehage')); s.GAME.play('skriv'); }); await page.waitForTimeout(900);
     const slots = await page.$$eval('#mgBody .slot', x => x.length);
@@ -143,6 +178,7 @@ server.listen(0, async () => {
     await page.waitForFunction(() => window.sofiaby.SAVE.visits.kiwi === 1, null, { timeout: 30000 }); await page.waitForTimeout(1500);
     await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.kiwi, null, { timeout: 8000 }).catch(() => { });
     check(await S(() => window.sofiaby.SAVE.visits.kiwi === 1 && !!window.sofiaby.SAVE.unlocked.kiwi), 'drove to KIWI and got the KIWI paint');
+    check(await S(() => { const p = window.sofiaby.engine.sofia.pos; return Math.hypot(p.x + 9.5, p.z - 5.6) < 1.2; }), 'after the drive she stands by the car, where she got out');
     // The first-visit card must be on top and tappable, not hidden behind the black fade.
     await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 5000 }).catch(() => { });
     check(await S(() => !document.getElementById('fade').classList.contains('on')), 'the screen is not left black after arriving');

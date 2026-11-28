@@ -14,7 +14,8 @@ export function createVehicle(T, scene) {
   const bodywork = [...car.children], skinParts = new Set([...Object.values(skins).flat(), taxi, glow]);
   const logos = Object.fromEntries(Object.entries(skins).map(([k, list]) => [k, list[0].material]));
   const rides = { cat: createCat(T, { logos }), dog: createDog(T, { logos }), duck: createRideDuck(T, { logos }), rocket: createRocket(T, { logos }), unicorn: createUnicorn(T, { logos }),
-    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: createGirlModel(T) }) };
+    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: createGirlModel(T) }),
+    tractor: createTractor(T, { logos }) };
   for (const r of Object.values(rides)) { r.group.visible = false; car.add(r.group); }
   const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = true; rides.balloon.seat.add(balloonGirl.group);
   car.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -109,10 +110,12 @@ export const ROAD_PLACE = {
     // A sign by the road with the place's name and an arrow: reading on the way.
     const sp = curve.getPointAt(.62), st = curve.getTangentAt(.62), sn = new T.Vector3(st.z, 0, -st.x);
     if (ROAD_PLACE.dest) kit.sign(`${ROAD_PLACE.dest} →`, sp.x - sn.x * 5.5, sp.z - sn.z * 5.5, { rot: Math.atan2(-st.x, -st.z) + Math.PI, w: 4.6, h: 1.2, post: 1.7, bg: '#2f6f56', fg: '#ffffff', parent: group });
-    // Where the camera ends up: back from the parked car and up, looking at the place's buildings (place-local, turned to the world).
-    const view = def?.view || { x: 0, z: -5 }, w = (x, y, z) => lm.localToWorld(new T.Vector3(x, y, z));
+    // Where the camera ends up: exactly where the place's own camera will stand when Sofia is out of the car beside it (as engine.js
+    // places it: up and back from her, looking a little ahead), so that the change from the road to the place does not jump.
+    const w = (x, y, z) => lm.localToWorld(new T.Vector3(x, y, z)), as = def?.arriveSpot || { x: -9.5, z: 5.6 }, asp = ctx.engine.camera.aspect;
+    const zoom = asp < 1 ? 1 + (1 / asp - 1) * .6 : 1;
     lm.updateMatrixWorld(true);
-    const arrive = { at: w(cs.x + (view.x - cs.x) * .35, 9, cs.z + 9.5), look: w(view.x, 1.5, view.z) };
+    const arrive = { at: w(as.x, 1 + 11.5 * zoom, as.z + 14.5 * zoom), look: w(as.x, 1.2, as.z - 1.5), spot: w(as.x, 0, as.z), heading: eh + Math.PI };
     return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len, arrive };
   },
 };
@@ -160,7 +163,7 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   if (has('horn')) ui.setActions([{ emoji: '📯', label: 'TUT', cls: 'pink', fn: () => onHorn?.() }]); else ui.setActions([]);
   return new Promise(resolve => {
     const t0 = performance.now(); // real time, so the drive takes as long on a slow machine as on a fast one
-    let parked = -1, parkedAt = 0; const camFrom = new T.Vector3(), lookFrom = new T.Vector3(), lookNow = new T.Vector3();
+    let parked = -1, parkedAt = 0, out = false; const camFrom = new T.Vector3(), lookFrom = new T.Vector3(), lookNow = new T.Vector3();
     engine.setCamera((camera, dt, time) => {
       const t = (performance.now() - t0) / 1000, k = clamp(t / DUR), e2 = k < .15 ? (k / .15) ** 2 * .075 : k > .85 ? 1 - ((1 - k) / .15) ** 2 * .075 : .075 + (k - .15) / .7 * .85;
       const ns = clamp(e2) * len; v = (ns - s) / Math.max(dt, 1e-3); s = ns;
@@ -171,14 +174,16 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
         const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
         camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
         look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
-        if (k >= 1) { // there: the car is parked, the camera swings round to the place, and its name pops up
+        if (k >= 1) { // there: the car is parked and its name pops up; the camera glides to the place's own view
           parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look);
-          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.sparkle(); vehicle.hop();
+          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.sparkle();
         }
       } else {
-        parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.5));
+        parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.6));
         camera.position.lerpVectors(camFrom, arrive.at, e); lookNow.lerpVectors(lookFrom, arrive.look, e); camera.lookAt(lookNow);
-        if (parked >= 2.4) { engine.setCamera(null); engine.setLeader(null); resolve(); }
+        // Sofia hops out of the car, beside it, where she will stand at the place.
+        if (parked >= 1.2 && !out) { out = true; const s = engine.sofia; s.pos.copy(arrive.spot); s.heading = arrive.heading; s.group.visible = true; s.act('hop', .6); sfx.door(); ghost.pos.copy(arrive.spot); }
+        if (parked >= 2.2) { engine.setCamera(null); engine.setLeader(null); resolve(); }
       }
     });
   });

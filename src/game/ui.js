@@ -118,10 +118,13 @@ export function createUI(engine) {
   }
   // Between places: a circle closes on Sofia, and opens again round her where she is now.
   function irisAt() {
-    const f = $('fade'), s = engine.sofia.pos; engine.camera.updateMatrixWorld(); const p = engine.screen(s.x, 1, s.z);
+    const f = $('fade'), s = engine.sofia.pos; engine.camera.updateMatrixWorld();
+    const p = engine.sofia.group.visible ? engine.screen(s.x, 1, s.z) : { x: innerWidth / 2, y: innerHeight * .55, behind: false }; // (in the car: round the middle)
     f.style.setProperty('--x', (p.behind ? innerWidth / 2 : clamp(p.x, 0, innerWidth)) + 'px'); f.style.setProperty('--y', (p.behind ? innerHeight / 2 : clamp(p.y, 0, innerHeight)) + 'px');
   }
+  // A quick soft blink, for changing between two views that look alike (the end of the drive and the place itself).
+  async function blink(fn) { $('blink').classList.add('on'); await wait(220); await fn?.(); await wait(60); $('blink').classList.remove('on'); await wait(220); }
   async function fade(fn) { irisAt(); $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); irisAt(); $('fade').classList.remove('on'); await wait(300); }
 
-  return { talk, closeTalk, emote, word, tick, setActions, hint, hideHint, toast, arrive, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
+  return { talk, closeTalk, emote, word, tick, setActions, hint, hideHint, toast, arrive, blink, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
 }

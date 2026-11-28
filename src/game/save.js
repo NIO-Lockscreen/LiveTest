@@ -19,6 +19,7 @@ export const UNLOCKS = {
   balloon: { kind: 'ride', name: 'BALLONG', emoji: '🎈', how: '20 tannpuss på rad', price: 0 },
   trex: { kind: 'ride', name: 'T-REX', emoji: '🦖', how: '10 tannpuss på rad', price: 0 },
   spider: { kind: 'ride', name: 'EDDERKOPP', emoji: '🕷️', how: 'Bli bestevenn med Ludvig', price: 0 },
+  tractor: { kind: 'ride', name: 'TRAKTOR', emoji: '🚜', how: 'Bondegården', price: 70 },
   kiwi: { kind: 'skin', name: 'KIWI-LAKK', emoji: '🥝', how: 'Besøk KIWI', price: 0 },
   trail: { kind: 'behind', name: 'REGNBUESPOR', emoji: '🌈', how: 'Barnehagen', price: 40 },
   bubbles: { kind: 'behind', name: 'SÅPEBOBLER', emoji: '🫧', how: 'Bli venn med Ludvig', price: 40 },
@@ -47,16 +48,17 @@ export const PARTY_MAX = 3;
 const KEY = 'sofiaby.v1';
 export function freshSave() {
   return {
-    v: 1, day: 1, t: 0, night: false,
+    v: 2, day: 1, t: 0, night: false,
     brushedMorning: false, brushedEvening: false, streak: 0, best: 0, prizes: [], germ: false, lostAt: 0, totalBrush: 0,
     stars: 0, totalStars: 0,
     unlocked: { car: true }, ride: 'car', colour: '#14171c', skin: null, behind: 'none', horn: true, hover: false,
     visits: {}, rounds: {}, kindergartenRewards: 0,
     friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { met: false, hearts: 0, fedDay: 0, gifts: 0 }])),
     party: [], pantry: [],
+    bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
-    settings: { dayMinutes: 10, music: true, voice: true, sfx: true },
+    settings: { dayMinutes: 15, music: true, voice: true, sfx: true },
     place: 'hjem', inside: true, asleep: true,
   };
 }
@@ -71,6 +73,9 @@ export function loadSave() {
       replaceSave({ ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) }, level: { ...base.level, ...(s.level || {}) },
         friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { ...base.friends[k], ...((s.friends || {})[k] || {}) }])) });
       SAVE.party = (SAVE.party || []).filter(k => FRIENDS[k] && SAVE.friends[k].met).slice(0, PARTY_MAX);
+      // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
+      if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
+      SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 4) : [];
     }
   } catch { replaceSave(freshSave()); }
   return SAVE;

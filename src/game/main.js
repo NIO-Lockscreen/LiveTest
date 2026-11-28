@@ -11,6 +11,8 @@ const mg = createMinigames({ engine, ui });
 const vehicle = createVehicle(T, engine.scene);
 const music = getMusic();
 const interact = createInteract({ engine, ui });
+const bag = createBag({ engine, ui }); GAME.bag = bag;
+const painter = createPainter();
 setSfxGate(() => SAVE.settings.sfx);
 setVoiceGate(() => SAVE.settings.voice);
 setDucking(on => music.duck(on));
@@ -35,7 +37,7 @@ function applyCar() {
   vehicle.setBehind(has(SAVE.behind) ? SAVE.behind : 'none');
   vehicle.setHover(SAVE.hover && has('hover'));
 }
-const RIDE_TEXT = { taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
+const RIDE_TEXT = { tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
 async function unlock(id, { quiet = false } = {}) {
   if (!UNLOCKS[id]) return false;
   if (has(id)) { addStars(5); ui.toast('⭐ +5'); return false; }
@@ -106,17 +108,37 @@ async function talkFriend(id, n) {
   const choices = [];
   if (id === 'ludvig' && place.id === 'ludvig') choices.push({ label: '🎲 LEKE', value: 'play' });
   if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
+  if (bag.total()) choices.push({ label: '🎁 GI', value: 'give' });
   choices.push({ label: '❤️ KOS', value: 'pet' }, { label: '👋 HADE', value: 'bye', cls: 'no' });
   const text = first ? { kylling: 'Pip pip! Hei! Jeg er KYLLINGEN.', ludvig: 'Hei, Sofia! Jeg er LUDVIG.', gris: 'Nøff! Jeg er GRISEN.', pusen: 'Mjau! Jeg er PUSEN.', anda: 'Kvakk! Jeg er ANDA.', fido: 'Voff! Jeg er FIDO.', stjerne: 'Ihihi! Jeg heter STJERNE.' }[id] : pick(LINES[id]);
   const r = await ui.talk(a, { name: F.name, text, pitch: F.pitch, choices });
   if (r === 'play') return play('simon');
   if (r === 'join') { joinParty(id); heartUp(id, 'tur'); ui.talk(a, { name: F.name, text: id === 'ludvig' ? 'Ja! Jeg blir med!' : pick(LINES[id]), pitch: F.pitch, ms: 1800 }); }
   if (r === 'pet') { a.act(id === 'ludvig' ? 'laugh' : 'hop'); ui.emote(a, '❤️'); if (!heartUp(id, 'kos')) ui.emote(a, '😊'); }
+  if (r === 'give') await giveTo(id, a);
+}
+// Giving: she picks something from the bag; it flies over to the friend. The thing a friend wished for in the letter makes them very happy
+// (a heart and three stars); a favourite gives a heart (once a day); anything else gets a thank-you.
+async function giveTo(id, a) {
+  const F = FRIENDS[id], item = await bag.choose(`GI TIL ${F.name}`); if (!item) return;
+  bag.take(item); const s = engine.sofia; s.face(a.pos.x, a.pos.z); s.act('reach', .6);
+  const from = engine.screen(s.pos.x, 1.4, s.pos.z), to = engine.screen(a.pos.x, a.h * .8, a.pos.z), f = el('div', 'flyitem', ITEMS[item].emoji);
+  f.style.left = from.x + 'px'; f.style.top = from.y + 'px'; document.body.appendChild(f);
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.left = to.x + 'px'; f.style.top = to.y + 'px'; f.classList.add('go'); }));
+  await wait(750); f.remove(); sfx.pop();
+  const wished = SAVE.wish && SAVE.wish.from === id && SAVE.wish.item === item;
+  if (wished) {
+    SAVE.wish = null; persist(); addStars(3); hud(); a.act('hop'); ui.emote(a, '😍', 2000); ui.confetti(40); sfx.fanfare(); heartUp(id, 'onske');
+    await ui.talk(a, { name: F.name, text: `${item}! Akkurat det jeg ønsket meg! Tusen takk, Sofia!`, pitch: F.pitch });
+    ui.toast('💌 Ønsket er oppfylt! +3 ⭐', 3000); checkPlaces();
+  } else if ((FAVS[id] || []).includes(item)) { a.act('hop'); ui.emote(a, '😋', 1600); heartUp(id, 'gave'); await ui.talk(a, { name: F.name, text: `Mmm, ${item}! Det er det beste jeg vet. Takk!`, pitch: F.pitch, ms: 2600 }); }
+  else { a.act('nod'); ui.emote(a, '😊', 1400); await ui.talk(a, { name: F.name, text: `${item}! Takk, Sofia!`, pitch: F.pitch, ms: 2000 }); }
 }
 async function partyMenu(m) {
   const id = m.id, F = FRIENDS[id];
-  const r = await ui.talk(m, { name: F.name, text: pick(LINES[id]), pitch: F.pitch, choices: [{ label: '❤️ KOS', value: 'pet' }, { label: '🏠 GÅ HJEM', value: 'home', cls: 'no' }] });
+  const r = await ui.talk(m, { name: F.name, text: pick(LINES[id]), pitch: F.pitch, choices: [{ label: '❤️ KOS', value: 'pet' }, ...(bag.total() ? [{ label: '🎁 GI', value: 'give' }] : []), { label: '🏠 GÅ HJEM', value: 'home', cls: 'no' }] });
   if (r === 'pet') { m.act('hop'); ui.emote(m, '❤️'); heartUp(id, 'kos'); }
+  if (r === 'give') await giveTo(id, m);
   if (r === 'home') leaveParty(id);
 }
 GAME.talkFriend = talkFriend;
@@ -143,6 +165,8 @@ async function play(id, opts) {
   const res = await mg.open(GAMES[id](opts), { place: place.id });
   if (id === 'simon') { const n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = false; }
   if (!res) return;
+  // Every fish caught on the right word goes in the bag (for Pusen, who loves fish).
+  if (id === 'fiske') { const n = res.results.filter(r => r > 0).length; if (n) bag.add('FISK', n, { x: engine.sofia.pos.x, y: 1.4, z: engine.sofia.pos.z }); }
   hud(); checkPlaces();
   if (!res.finished) return;
   // What each place gives.
@@ -152,6 +176,7 @@ async function play(id, opts) {
   if (id === 'simon') { heartUp('ludvig', 'spill'); if (!SAVE.party.includes('ludvig')) { const r = await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Det var gøy! Kan jeg bli med deg hjem og spise?', pitch: 1.15, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('ludvig'); } }
   if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris') && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
   if (id === 'rakett' && !has('rocket')) await unlock('rocket');
+  if (id === 'gard' && (SAVE.rounds.gard || 0) >= 2 && !has('tractor')) { await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Du har gitt dyra mat to ganger. Traktoren er din!', pitch: .7 }); await unlock('tractor'); }
 }
 GAME.play = play;
 GAME.afterSkate = async stars => { hud(); checkPlaces(); meet('stjerne'); heartUp('stjerne', 'spill'); if (!has('unicorn')) await unlock('unicorn'); };
@@ -173,16 +198,21 @@ GAME.mailbox = async () => {
   if (busy) return;
   if (!GAME.hasLetter()) { ui.toast('📭 Ingen brev nå. Kom igjen i morgen!'); return; }
   const met = Object.keys(FRIENDS).filter(k => SAVE.friends[k].met);
-  const from = pick(met.length ? met : ['ludvig', 'kylling']), gift = pick(LETTER_GIFTS);
+  const want = pick(WISHES), from = pick(met.length ? met : ['ludvig', 'kylling']), gift = LETTER_GIFTS.find(g => g[0] === want) || LETTER_GIFTS[0];
   let right = 0;
   const res = await mg.open(letterGame({ from, gift, onAnswered: () => { right++; } }));
-  if (res?.finished) { SAVE.letterDay = SAVE.day; persist(); if (res.stars >= 3) { meet(from); heartUp(from, 'brev'); ui.toast(`💌 ${FRIENDS[from].name} blir glad!`); } hud(); checkPlaces(); }
+  if (res?.finished) {
+    SAVE.letterDay = SAVE.day; meet(from); SAVE.wish = { from, item: gift[0], day: SAVE.day }; persist();
+    if (res.stars >= 3) { heartUp(from, 'brev'); }
+    hud(); checkPlaces();
+    await ui.banner({ icon: '💌', title: `${FRIENDS[from].name} ØNSKER SEG ${gift[0]}`, text: `${ITEMS[gift[0]]?.where || ''}. Gi den til ${FRIENDS[from].name} (🎁 GI).`, ok: 'OK 👍', sound: 'sparkle' });
+  }
 };
 
 // ---------- places and travel ----------
 // spawn: where she stands ({x, z, heading}), or the name of a spot the place gives (exit: outside its door).
 function enterPlace(def, spawn) {
-  ui.closeTalk(); ui.setActions([]); interact.clear();
+  ui.closeTalk(); ui.setActions([]); interact.clear(); GAME.onPainting = null;
   const info = engine.load(def, typeof spawn === 'string' ? { at: spawn } : spawn ? { spawn } : {});
   inside = !!def.interior;
   place = inside ? placeById(def.outer) : def;
@@ -201,10 +231,10 @@ function enterPlace(def, spawn) {
   return info;
 }
 // Arrive at a place; true the first time. The first-visit surprise (firstVisit) must come after any fade, or its card is hidden behind it.
-function arrive(def) {
+function arrive(def, spot) {
   place = def;
   SAVE.visits[def.id] = (SAVE.visits[def.id] || 0) + 1; persist();
-  enterPlace(def);
+  enterPlace(def, spot);
   return SAVE.visits[def.id] === 1;
 }
 async function goTo(def) { if (arrive(def)) await firstVisit(def.id); }
@@ -229,7 +259,7 @@ async function enterCar() {
       await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); });
       await drive;
       let first = false;
-      await ui.fade(async () => { first = arrive(dest); });
+      await ui.blink(async () => { first = arrive(dest, 'arrive'); });
       SAVE.t = Math.min(1.15, SAVE.t + .012);
       engine.setInput(true); busy = false; engine.refreshNear();
       if (first) await firstVisit(dest.id);
@@ -238,7 +268,7 @@ async function enterCar() {
     onCancel: () => { busy = false; engine.refreshNear(); },
   });
 }
-function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (m === 'tractor') { sfx.engine(); setTimeout(() => sfx.engine(), 220); setTimeout(() => sfx.coin(), 440); } else if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
 // Going in and out of a building: the door swings (or slides) open first, then the room. Every place has an inside (interiors.js);
 // at night only home is open.
 let doorBusy = false;
@@ -264,6 +294,11 @@ GAME.goIn = async def => {
   if (isNight() && def.outer !== 'hjem') return closedNow();
   doorBusy = true; sfx.door(); engine.setInput(false);
   const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true }); // into the doorway as the door opens
+  // Going in to Ludvig: he comes in with her (and so he is with her afterwards, to come home with her).
+  if (def.outer === 'ludvig' && !SAVE.party.includes('ludvig') && !isNight()) {
+    const L = engine.npcs.find(n => n.id === 'ludvig');
+    if (L && SAVE.party.length < PARTY_MAX) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
+  }
   await wait(420); await ui.fade(() => { enterPlace(def); throughDoor(); });
   doorBusy = false; engine.setInput(true);
   if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
@@ -286,6 +321,19 @@ function walkThere(x, z, stop = .3) {
     setTimeout(() => { if (!done) { engine.stop(); engine.sofia.pos.set(x, engine.sofia.pos.y, z); fin(); } }, 6000);
   });
 }
+
+// ---------- painting, at the easel (paint.js) ----------
+GAME.paint = async () => {
+  if (busy || mg.active) return;
+  busy = true; engine.setInput(false); ui.setActions([]); ui.closeTalk();
+  const url = await painter.open();
+  busy = false; engine.setInput(true); engine.refreshNear();
+  if (!url) return;
+  SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 4); persist();
+  GAME.onPainting?.(url);
+  sfx.fanfare(); ui.confetti(30); engine.sofia.act('hop'); ui.talk(engine.sofia, { text: pick(['Se, jeg har malt!', 'Så fint det ble!', 'Det skal henge på veggen!']), ms: 2200 });
+  for (const id of SAVE.party) { const a = friendActor(id); setTimeout(() => { a.act('hop'); ui.emote(a, pick(['😍', '👏', '⭐'])); }, 400); }
+};
 
 // ---------- the garage: everything from the car game ----------
 // In the garage (interiors.js) every ride stands as a model and every paint as a tin: tap one to choose it, or to buy it with stars.
@@ -432,8 +480,8 @@ GAME.bed = async () => {
 // The dream (Sofiatur's dream.js, itself from the bedtime in her space game): when she has fallen asleep, Z's rise from the pillow and a
 // bubble of night sky swells over her, with her car, a rainbow, the friends she has met and the rides she has unlocked floating in it,
 // three at a time, and a comet now and then. Tap one in the dream and its name is said; tap the comet for a sparkle.
-const DREAM_PAINT = { pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
-const DREAM_RIDES = { cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
+const DREAM_PAINT = { tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const DREAM_RIDES = { tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
 // A model fitted to a metre, standing on y = 0, turning in its holder (as inside.js does it in Sofiatur).
 function fitted(group, tick) {
   const spin = new T.Group(); spin.add(group); group.updateWorldMatrix(true, true);
@@ -462,7 +510,7 @@ function dreamBuild(id) {
 }
 function dreamList() {
   const friends = ['kylling', 'ludvig', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id].met);
-  const rides = ['cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
+  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
   return ['car', 'arc', ...friends, ...rides];
 }
 const DREAM_NAME = { car: 'BILEN', arc: 'REGNBUEN' };
@@ -557,12 +605,13 @@ function hud() {
 // ---------- the bag menu and the grown-ups' settings ----------
 $('menuBtn').onclick = () => {
   if (busy || mg.active || sleeping) return;
-  sfx.tap(); let tab = 'venner';
+  sfx.tap(); let tab = 'ting';
   ui.panel('SEKKEN', body => {
     const render = () => {
       body.innerHTML = '';
       const tabs = el('div', 'tabs'); body.appendChild(tabs);
-      for (const [k, t] of [['venner', '🐥 VENNER'], ['samling', '🏆 SAMLING'], ['steder', '🗺️ STEDER']]) { const b = el('button', tab === k ? 'on' : '', t); b.onclick = () => { sfx.tap(); tab = k; render(); }; tabs.appendChild(b); }
+      for (const [k, t] of [['ting', '🎒 TING'], ['venner', '🐥 VENNER'], ['samling', '🏆 SAMLING'], ['steder', '🗺️ STEDER']]) { const b = el('button', tab === k ? 'on' : '', t); b.onclick = () => { sfx.tap(); tab = k; render(); }; tabs.appendChild(b); }
+      if (tab === 'ting') bag.render(body);
       const g = el('div', 'grid'); body.appendChild(g);
       if (tab === 'venner') for (const [id, F] of Object.entries(FRIENDS)) { const f = SAVE.friends[id]; g.appendChild(el('div', 'card' + (f.met ? '' : ' locked'), `<span class="e">${f.met ? F.emoji : '❓'}</span><span class="t">${f.met ? F.name : '???'}</span><span class="s">${f.met ? '❤️'.repeat(f.hearts) + '🤍'.repeat(5 - f.hearts) : 'Ikke møtt ennå'}</span>`)); }
       if (tab === 'samling') for (const [id, u] of Object.entries(UNLOCKS)) { if (id === 'col_SVART') continue; g.appendChild(el('div', 'card' + (has(id) ? '' : ' locked'), `<span class="e">${u.kind === 'colour' ? `<span class="swatch" style="display:inline-block;width:48px;height:48px;background:${u.hex === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : u.hex}"></span>` : u.emoji}</span><span class="t">${u.name}</span><span class="s">${has(id) ? '✔️' : '🔒 ' + u.how}</span>`)); }
@@ -636,7 +685,9 @@ function moods(dt) {
     .filter(([, a]) => Math.hypot(a.pos.x - s.x, a.pos.z - s.z) < 9);
   if (!near.length) return;
   const [id, a] = pick(near);
-  ui.emote(a, isNight() ? '💤' : pick(MOODS[id]), 1700);
+  // A friend who wished for something in the letter thinks of it now and then (a hint of whom to give it to).
+  const wish = SAVE.wish?.from === id && ITEMS[SAVE.wish.item];
+  ui.emote(a, isNight() ? '💤' : wish && Math.random() < .6 ? '💭' + wish.emoji : pick(MOODS[id]), 1700);
   if (Math.random() < .35) babble(FRIENDS[id].say, FRIENDS[id].pitch);
 }
 function dayEvents(was) {
@@ -679,4 +730,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

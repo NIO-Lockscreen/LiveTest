@@ -14,7 +14,7 @@ const tween = (ms, fn) => new Promise(res => { const t0 = performance.now(); con
 
 // The room: floor, back and side walls, a door out on the left (on its hinge), skirting, and windows that show the sky. Returns what the
 // engine needs (spawn, bounds, camera) and an update for the windows.
-function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null } = {}) {
+function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1' } = {}) {
   const { T, kit, group } = ctx, W = 14, D = 9;
   kit.box(W, .1, D, kit.mat(floor, { rough: .8 }), 0, -.1, 0, group);
   const ln = lines || new T.Color(floor).multiplyScalar(.88).getStyle();
@@ -27,6 +27,12 @@ function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6
   const exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
   kit.box(1.1, 2.2, .1, doorCol, .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor);
   kit.box(W, .3, .25, trim, 0, 0, -D / 2 + .12, group);
+  // A cornice along the top of the walls, skirting along the sides, a mat at the door, and a lamp hanging from above.
+  kit.box(W, .14, .18, trim, 0, 3.86, -D / 2 + .1, group); for (const sx of [-1, 1]) { kit.box(.18, .14, D * .55, trim, sx * (W / 2 - .1), 3.86, -D * .225, group); kit.box(.12, .22, D * .55, trim, sx * (W / 2 - .12), 0, -D * .225, group); }
+  kit.mesh(kit.G.box, kit.mat('#8a5a3b', { rough: 1 }), -6.1, .015, 3, 1, .02, 1.3, group, false);
+  const lamp = new T.Group(); lamp.position.set(0, 0, -.6); group.add(lamp);
+  kit.cyl(.015, .9, '#4a5257', 0, 3.1, 0, lamp); kit.mesh(new T.ConeGeometry(.5, .38, 18, 1, true), new T.MeshStandardMaterial({ color: trim, roughness: .6, side: T.DoubleSide }), 0, 3.0, 0, 1, 1, 1, lamp);
+  kit.ball(.14, kit.mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.86, 0, lamp);
   ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
   ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
   // Windows in the back wall, showing the sky of the hour.
@@ -34,6 +40,8 @@ function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6
   for (const [x, w = 2.2, h = 1.4] of windows) {
     const g = new T.Group(); group.add(g); const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' }); skies.push(sky);
     kit.box(w + .3, h + .3, .12, trim, x, 2.3 - h / 2 - .15, -D / 2 + .1, g); kit.mesh(new T.PlaneGeometry(w, h), sky, x, 2.3, -D / 2 + .18, 1, 1, 1, g, false); kit.box(.07, h, .1, trim, x, 2.3 - h / 2, -D / 2 + .2, g);
+    kit.box(w + .5, .1, .2, trim, x, 2.3 - h / 2 - .2, -D / 2 + .2, g); // the sill
+    for (const sx of [-1, 1]) kit.box(.28, h + .5, .06, curtain, x + sx * (w / 2 + .12), 2.3 - h / 2 - .15, -D / 2 + .22, g);
     ctx.prop(g, 'custom', { word: 'VINDU', x, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : pick(['☀️', '🐦', '☁️'])); } });
   }
   const info = {
@@ -84,7 +92,7 @@ export const KIWI_INSIDE = {
     const bread = shelf(kit, group, -4.8, -4, 3, 1.9, .7, { levels: 3 });
     for (let i = 1; i <= 3; i++) for (let x = -1.2; x <= 1.2; x += .42) kit.mesh(kit.G.sph, kit.mat(i % 2 ? '#c98a4e' : '#a9692f'), x, i * 1.9 / 3.2 + .14, .05, .19, .12, .14, bread);
     ctx.wall(-6.4, -4.5, -3.2, -3.6);
-    ctx.prop(bread, 'thing', { word: 'BRØD', x: -4.8, z: -3, h: 2.2, r: 1.8, icon: '🍞', anim: 'squash', amp: .3 });
+    ctx.prop(bread, 'custom', { word: 'BRØD', x: -4.8, z: -3, h: 2.2, r: 1.8, use: () => { ctx.sofia.act('reach', .5); ctx.engine.poke(bread, 'squash', { amp: .3 }); GAME.bag.add(pick(['BRØD', 'BRØD', 'KAKE']), 1, { x: -4.8, y: 1.4, z: -3.8 }); } });
     // The dairy fridge, back right, with a glass door that opens.
     const fr = new T.Group(); fr.position.set(4.1, 0, -4); group.add(fr);
     kit.box(4.2, 2.3, .9, '#f4f6f8', 0, 0, 0, fr); kit.box(4, .1, .7, '#dfe3e6', 0, .75, .05, fr); kit.box(4, .1, .7, '#dfe3e6', 0, 1.45, .05, fr);
@@ -92,7 +100,7 @@ export const KIWI_INSIDE = {
     const glass = new T.Group(); glass.position.set(-2.05, 0, .47); fr.add(glass);
     kit.box(4.1, 2.2, .04, kit.mat('#cfeaf7', { rough: .05, opacity: .35 }), 2.05, .05, 0, glass); kit.box(.05, .5, .06, '#9aa7b8', 3.9, 1, .05, glass);
     ctx.wall(1.9, -4.5, 6.3, -3.5);
-    ctx.prop(fr, 'custom', { word: 'MELK', x: 4.1, z: -2.9, h: 2.4, r: 1.9, use: (p, fx) => { ctx.sofia.act('reach', .6); ctx.engine.poke(glass, 'open', { amp: .9 }); sfx.door(); setTimeout(() => fx.emote(p, pick(['🥛', '🧀', '🥛'])), 400); } });
+    ctx.prop(fr, 'custom', { word: 'MELK', x: 4.1, z: -2.9, h: 2.4, r: 1.9, use: (p, fx) => { ctx.sofia.act('reach', .6); ctx.engine.poke(glass, 'open', { amp: .9 }); sfx.door(); setTimeout(() => GAME.bag.add(pick(['MELK', 'OST']), 1, { x: 4.1, y: 1.2, z: -3.6 }), 450); } });
     // The long shelf in the middle, with things on both sides and yellow price tags: here is the shopping list game.
     const gond = new T.Group(); gond.position.set(-1.6, 0, -1.2); group.add(gond);
     kit.box(5.4, 1.5, .9, '#eceae4', 0, 0, 0, gond); kit.box(5.6, .08, 1.1, '#5fae36', 0, 1.5, 0, gond);
@@ -107,7 +115,8 @@ export const KIWI_INSIDE = {
       for (let k = 0; k < 9; k++) { const x = (k % 3 - 1) * .27, z = (Math.floor(k / 3) - 1) * .25; const m = shape === 'cone' ? kit.mesh(kit.G.cone, col, x, .82, z, .07, .26, .07, g) : kit.mesh(kit.G.sph, col, x, .8, z, shape === 'long' ? .16 : .11, .09, shape === 'long' ? .07 : .11, g); if (shape === 'cone') m.rotation.z = Math.PI / 2; }
       kit.poster(g, word, .95, .26, 0, .4, .46, { bg: '#ffffff' });
       ctx.collide(2.6 + i * 1.15, 1.4, .55);
-      ctx.prop(g, 'thing', { word, h: 1.3, r: 1.6, icon, anim: 'squash', amp: .5 });
+      const item = { EPLER: 'EPLE', BANANER: 'BANAN', GULRØTTER: 'GULROT', KIWI: 'KIWI' }[word]; void icon;
+      ctx.prop(g, 'custom', { word, h: 1.3, r: 1.6, use: () => { ctx.sofia.act('reach', .5); ctx.engine.poke(g, 'squash', { amp: .5 }); GAME.bag.add(item, 1, { x: g.position.x, y: 1, z: 1.4 }); } });
     });
     // The till, front left, with the conveyor belt and the screen. Mons works here.
     const till = new T.Group(); till.position.set(-2.8, 0, 2.9); group.add(till);
@@ -152,7 +161,7 @@ export const KINDERGARTEN_INSIDE = {
     // Books, coats on their hooks, a teddy on a beanbag, an easel with paints.
     const books = shelf(kit, group, -5, -4, 2.2, 1.5, .6, { levels: 2, col: '#7fc7ff' });
     for (let l = 0; l < 2; l++) for (let i = 0; i < 6; i++) kit.box(.16, .45, .4, COLS[(i + l) % 8], -.85 + i * .32, l * 1.5 / 2.2 + .07, 0, books);
-    ctx.wall(-6.2, -4.5, -3.8, -3.6); ctx.prop(books, 'thing', { word: 'BØKER', x: -5, z: -3.1, h: 1.8, r: 1.7, anim: 'squash', amp: .3, icon: '📖' });
+    ctx.wall(-6.2, -4.5, -3.8, -3.6); ctx.prop(books, 'custom', { word: 'BØKER', x: -5, z: -3.1, h: 1.8, r: 1.7, use: () => { ctx.sofia.act('reach', .5); ctx.engine.poke(books, 'squash', { amp: .3 }); GAME.bag.add('BOK', 1, { x: -5, y: 1.2, z: -3.9 }); } });
     const coats = new T.Group(); group.add(coats);
     for (let i = 0; i < 4; i++) { kit.box(.06, .06, .2, '#a0683f', -6.85, 2, -1.6 + i * .7, coats); kit.box(.18, .9, .55, COLS[i + 3], -6.75, 1.05, -1.6 + i * .7, coats); }
     ctx.prop(coats, 'thing', { word: 'JAKKER', x: -6, z: -.6, h: 2.2, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🧥' });
@@ -161,8 +170,11 @@ export const KINDERGARTEN_INSIDE = {
     ctx.prop(teddy, 'toy', { word: 'BAMSE', h: 1, r: 1.4, anim: 'hop', icon: '❤️' });
     const easel = new T.Group(); easel.position.set(3, 0, 3); easel.rotation.y = -.4; group.add(easel);
     for (const sx of [-.4, .4]) { const l = kit.box(.06, 1.6, .06, '#a0683f', sx, 0, 0, easel); l.rotation.z = -sx * .2; }
-    kit.box(1, .8, .04, '#ffffff', 0, .8, .05, easel); kit.ball(.12, '#ff7aa8', -.15, 1.25, .08, easel).scale.z = .1; kit.ball(.1, '#7fc7ff', .2, 1.0, .08, easel).scale.z = .1;
-    ctx.prop(easel, 'thing', { word: 'MALING', h: 1.8, r: 1.5, anim: 'wobble', icon: '🎨' });
+    kit.box(1.1, .82, .04, '#a0683f', 0, .8, .04, easel); const pic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(1, .75), pic, 0, 1.21, .07, 1, 1, 1, easel, false);
+    for (const [c, x] of [['#e5373a', -.35], ['#41a7f4', -.15], ['#ffd23a', .05], ['#5ccf66', .25]]) kit.cyl(.06, .08, c, x, .74, .14, easel);
+    ctx.thing({ id: 'easel', x: 2.4, z: 3.8, r: 1.6, h: 1.9, sign: 'MALING', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
+    const hang = url => { pic.map?.dispose(); pic.map = url ? paintingTexture(T, url) : kit.textTexture('MAL!', { w: 512, h: 384, size: 96, bg: '#ffffff', fg: '#d9c9a6' }); pic.needsUpdate = true; };
+    hang(SAVE.paintings?.[0]); GAME.onPainting = hang;
     const rug = kit.mesh(kit.G.disc, kit.mat('#7fd26b', { rough: 1 }), 0, .015, 1.8, 1.6, 1.1, 1, group, false); rug.rotation.x = -Math.PI / 2;
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
     return { ...R.info, update: R.tick };
@@ -220,7 +232,7 @@ export const KIOSK_INSIDE = {
     kit.box(4.2, .5, .06, kit.mat('#cfeaf7', { rough: .05, opacity: .4 }), 0, 1.08, .5, ctr);
     kit.poster(group, 'IS', .9, .5, 3.6, 2.6, -D / 2 + .16, { bg: '#ff9ec4', fg: '#ffffff' }); kit.poster(group, 'KIOSK', 1.6, .5, 5.4, 2.6, -D / 2 + .16, { bg: '#b8382e', fg: '#ffffff' });
     ctx.wall(1.4, -3.2, 5.8, -2);
-    ctx.thing({ id: 'ice', x: 3.6, z: -1.2, r: 2, h: 1.6, sign: 'ISKREM', emoji: '🍦', label: 'ISKREM', cls: 'pink', obj: ctr, anim: 'squash', action: () => { sfx.coin(); snack(ctx, iceCream, '🍦'); } });
+    ctx.thing({ id: 'ice', x: 3.6, z: -1.2, r: 2, h: 1.6, sign: 'ISKREM', emoji: '🍦', label: 'ISKREM', cls: 'pink', obj: ctr, anim: 'squash', action: () => { sfx.coin(); snack(ctx, iceCream, '🍦'); setTimeout(() => GAME.bag.add('IS', 1, { x: 3.6, y: 1.3, z: -2.6 }), 2600); } });
     // The aquarium, with fish swimming.
     const aq = new T.Group(); aq.position.set(-4.6, 0, -3.8); group.add(aq);
     kit.box(2.2, .8, .9, '#6b4a35', 0, 0, 0, aq); kit.box(2.1, 1.1, .8, kit.mat('#7fd0ef', { rough: .1, opacity: .55 }), 0, .8, 0, aq); kit.box(2.1, .1, .8, '#e9d6a8', 0, .8, 0, aq);
@@ -241,21 +253,32 @@ export const KIOSK_INSIDE = {
 };
 
 // ---------- the barn ----------
+// The cow and the horse (28 November 2026, rounder than they were): bodies of stretched balls, legs with hooves, heads with a muzzle,
+// ears and eyes, the cow's horns, spots, udder and a tail with a tuft; the horse's mane and tail. b: the part that bounces when tapped;
+// head: the part that nods.
 function cow(kit, T) {
-  const g = new T.Group(), b = new T.Group(); g.add(b);
-  kit.box(1.6, .8, .75, '#fbf8f0', 0, .7, 0, b); for (const [x, y, z] of [[-.3, 1.2, .38], [.4, .9, .38], [.1, 1.1, -.38], [-.5, .85, -.38]]) kit.box(.4, .3, .02, '#2b2b2b', x, y, z, b);
-  for (const [x, z] of [[-.6, -.25], [.6, -.25], [-.6, .25], [.6, .25]]) kit.box(.15, .7, .15, '#fbf8f0', x, 0, z, b);
-  const head = new T.Group(); head.position.set(.95, 1.25, 0); b.add(head); kit.box(.5, .45, .45, '#fbf8f0', 0, 0, 0, head); kit.box(.2, .28, .4, '#f2b8c6', .27, -.12, 0, head); for (const sz of [-1, 1]) { kit.box(.06, .12, .06, '#e9dcc2', -.05, .22, sz * .17, head); kit.ball(.04, '#1c1c22', .2, .08, sz * .2, head); }
-  kit.ball(.14, '#f2b8c6', -.1, .3, 0, b);
-  return { g, b, head };
+  const g = new T.Group(), b = new T.Group(); g.add(b); const W = kit.mat('#fbf8f0'), K = kit.mat('#2b2b2b'), P = kit.mat('#f2b8c6');
+  kit.mesh(kit.G.sph, W, 0, 1.05, 0, .85, .45, .42, b);
+  for (const [x, y, z, s] of [[-.3, 1.25, .36, .22], [.35, .95, .37, .18], [.1, 1.2, -.36, .2], [-.45, .95, -.35, .16], [.5, 1.3, 0, .15]]) kit.mesh(kit.G.sph, K, x, y, z, s, s * .8, .07, b);
+  for (const [x, z] of [[-.5, -.22], [.5, -.22], [-.5, .22], [.5, .22]]) { kit.mesh(kit.G.cyl, W, x, .35, z, .09, .7, .09, b); kit.mesh(kit.G.cyl, K, x, .05, z, .1, .1, .1, b); }
+  kit.mesh(kit.G.sph, P, -.2, .62, 0, .16, .1, .14, b);
+  const tail = new T.Group(); tail.position.set(-.82, 1.2, 0); b.add(tail); kit.mesh(kit.G.cyl, W, 0, -.25, 0, .025, .5, .025, tail); kit.mesh(kit.G.sph, K, 0, -.52, 0, .06, .08, .06, tail);
+  const head = new T.Group(); head.position.set(.88, 1.3, 0); b.add(head);
+  kit.mesh(kit.G.sph, W, .1, 0, 0, .26, .24, .22, head); kit.mesh(kit.G.sph, P, .32, -.1, 0, .14, .12, .17, head);
+  for (const sz of [-1, 1]) { kit.ball(.028, '#1c1c22', .37, -.08, sz * .06, head); kit.ball(.04, '#1c1c22', .22, .07, sz * .13, head); kit.mesh(kit.G.sph, W, 0, .1, sz * .3, .12, .05, .07, head); kit.mesh(kit.G.cone, kit.mat('#e9dcc2'), .05, .25, sz * .14, .04, .16, .04, head).rotation.x = sz * -.4; }
+  return { g, b, head, tail };
 }
 function horse(kit, T) {
-  const g = new T.Group(), b = new T.Group(); g.add(b);
-  kit.box(1.6, .7, .6, '#8a5a3b', 0, .95, 0, b); for (const [x, z] of [[-.6, -.2], [.6, -.2], [-.6, .2], [.6, .2]]) kit.box(.13, .95, .13, '#8a5a3b', x, 0, z, b);
-  const neck = new T.Group(); neck.position.set(.75, 1.4, 0); neck.rotation.z = -.6; b.add(neck); kit.box(.35, .8, .35, '#8a5a3b', 0, 0, 0, neck); kit.box(.12, .8, .38, '#3b2a20', -.2, 0, 0, neck);
-  const head = new T.Group(); head.position.set(.1, .8, 0); neck.add(head); head.rotation.z = 1.2; kit.box(.32, .6, .3, '#8a5a3b', 0, 0, 0, head); for (const sz of [-1, 1]) kit.ball(.04, '#1c1c22', -.1, .15, sz * .16, head);
-  kit.box(.1, .7, .1, '#3b2a20', -.85, .7, 0, b).rotation.z = -.3;
-  return { g, b, head: neck };
+  const g = new T.Group(), b = new T.Group(); g.add(b); const B = kit.mat('#8a5a3b'), M = kit.mat('#3b2a20');
+  kit.mesh(kit.G.sph, B, 0, 1.25, 0, .82, .42, .36, b);
+  for (const [x, z] of [[-.5, -.2], [.5, -.2], [-.5, .2], [.5, .2]]) { kit.mesh(kit.G.cyl, B, x, .5, z, .08, 1, .08, b); kit.mesh(kit.G.cyl, M, x, .05, z, .1, .1, .1, b); }
+  const neck = new T.Group(); neck.position.set(.62, 1.45, 0); neck.rotation.z = -.55; b.add(neck);
+  kit.mesh(kit.G.sph, B, 0, .35, 0, .18, .45, .17, neck); kit.mesh(kit.G.box, M, -.1, .4, 0, .08, .75, .1, neck);
+  const head = new T.Group(); head.position.set(.05, .75, 0); head.rotation.z = 1.35; neck.add(head);
+  kit.mesh(kit.G.sph, B, 0, .12, 0, .16, .32, .15, head); kit.mesh(kit.G.sph, kit.mat('#6b4430'), .02, .38, 0, .12, .1, .12, head);
+  for (const sz of [-1, 1]) { kit.ball(.035, '#1c1c22', -.07, .06, sz * .14, head); kit.mesh(kit.G.cone, B, -.1, -.18, sz * .07, .05, .14, .04, head); }
+  const tail = new T.Group(); tail.position.set(-.8, 1.4, 0); b.add(tail); kit.mesh(kit.G.sph, M, -.1, -.35, 0, .09, .4, .09, tail);
+  return { g, b, head: neck, tail };
 }
 export const BARN_INSIDE = {
   id: 'laave', name: 'LÅVEN', interior: true, outer: 'gard', hello: 'Dyra i låven! Trykk på dem.',
@@ -276,14 +299,14 @@ export const BARN_INSIDE = {
     const hens = [-.4, .4].map((x, i) => { const g = new T.Group(); g.position.set(x, 1.24, 0); perch.add(g); kit.ball(.2, i ? '#c9573f' : '#fbf8f0', 0, .2, 0, g); kit.ball(.12, i ? '#c9573f' : '#fbf8f0', .15, .38, 0, g); kit.box(.05, .1, .05, '#e03b3b', .15, .52, 0, g); kit.box(.08, .04, .05, '#ffb020', .28, .36, 0, g); return g; });
     ctx.prop(perch, 'hen', { word: 'HØNE', x: 5.3, z: 0, h: 1.9, r: 1.6, hopObj: hens[0] });
     const nest = new T.Group(); nest.position.set(5.6, 0, 2.2); group.add(nest); kit.cyl(.5, .25, '#e8c66a', 0, 0, 0, nest); for (let i = 0; i < 3; i++) kit.mesh(kit.G.sph, '#fff6e6', -.15 + i * .15, .32, (i % 2) * .1, .08, .1, .08, nest);
-    ctx.prop(nest, 'thing', { word: 'EGG', h: .8, r: 1.4, icon: '🥚', anim: 'squash', amp: .4 });
+    ctx.prop(nest, 'custom', { word: 'EGG', h: .8, r: 1.4, use: () => { ctx.sofia.act('sniff', .8); ctx.engine.poke(nest, 'squash', { amp: .4 }); babble('kakaka', 1.9); GAME.bag.add('EGG', 1, { x: 5.6, y: .6, z: 2.2 }); } });
     const bucket = new T.Group(); bucket.position.set(-.6, 0, .8); group.add(bucket); kit.cyl(.25, .4, '#9aa7b8', 0, 0, 0, bucket); kit.cyl(.22, .02, '#ffffff', 0, .38, 0, bucket);
     ctx.prop(bucket, 'thing', { word: 'BØTTE', h: .8, r: 1.3, icon: '🥛', anim: 'hop' });
     const ladder = new T.Group(); ladder.position.set(-6.6, 0, -1.2); ladder.rotation.z = -.15; group.add(ladder);
     for (const z of [-.3, .3]) kit.box(.08, 3.6, .08, '#a0683f', 0, 0, z, ladder); for (let y = .4; y < 3.6; y += .45) kit.box(.06, .06, .6, '#a0683f', 0, y, 0, ladder);
     ctx.prop(ladder, 'thing', { word: 'STIGE', x: -6, z: -1.2, h: 3, r: 1.5, anim: 'wobble', amp: .3, gesture: 'hop' });
     let t = 0;
-    return { ...R.info, update(dt) { t += dt; C.head.rotation.z = Math.sin(t * .8) * .15; H.head.rotation.z = -.6 + Math.sin(t * 1.1 + 1) * .1; hens.forEach((h, i) => { h.rotation.y = Math.sin(t * 1.5 + i * 2) * .5; }); } };
+    return { ...R.info, update(dt) { t += dt; C.head.rotation.z = -.1 + Math.sin(t * .8) * .15; H.head.rotation.z = -.55 + Math.sin(t * 1.1 + 1) * .1; C.tail.rotation.x = Math.sin(t * 2.3) * .4; H.tail.rotation.x = Math.sin(t * 1.7) * .3; hens.forEach((h, i) => { h.rotation.y = Math.sin(t * 1.5 + i * 2) * .5; }); } };
   },
 };
 
@@ -389,7 +412,7 @@ export const CONTROL_INSIDE = {
 // little model, with its name: the ones she has in colour, the ones she has not yet in grey, with what they cost or how to get them. Tap one
 // and the car becomes it (or, if she has the stars, buy it). The paint is on the shelf over the models: tap a tin and the car is painted.
 // The workbench has the rest (the rainbow trail, the bubbles, the horn, the hover car) in the garage menu.
-const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'];
+const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider'];
 export const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
@@ -401,8 +424,8 @@ export const GARAGE_INSIDE = {
     for (let i = 0; i < 8; i++) { const b = kit.box(.12, .055, 2.4, '#ffd34d', 0, -.02, 0, table); b.rotation.y = i * Math.PI / 8; }
     ctx.collide(TT.x, TT.z, 2.6);
     ctx.prop(table, 'custom', { word: 'BIL', h: 1.8, r: 3.2, use: (p, fx) => { s.act('reach', .5); GAME.honk?.(); fx.emote(p, '✨'); } });
-    // The pedestals: eight along the back, four down the right.
-    const spots = [...Array.from({ length: 8 }, (_, i) => [-5.3 + i * 11.4 / 7, -3.55, 0]), ...[-1.8, -.2, 1.4, 3].map(z => [5.9, z, -.8])];
+    // The pedestals: eight along the back, five down the right.
+    const spots = [...Array.from({ length: 8 }, (_, i) => [-5.3 + i * 11.4 / 7, -3.55, 0]), ...[-2, -.6, .8, 2.2, 3.6].map(z => [5.9, z, -.8])];
     const peds = GARAGE_RIDES.map((id, i) => {
       const [x, z, rot] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
       kit.cyl(.56, .5, '#f4f1ea', 0, 0, 0, ped); kit.cyl(.6, .06, '#5a3d2b', 0, .5, 0, ped);
