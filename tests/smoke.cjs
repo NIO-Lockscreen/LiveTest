@@ -67,7 +67,7 @@ server.listen(0, async () => {
     await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(400);
     check(await S(() => { const p = window.sofiaby.engine.props.find(p => p.word === 'PLANTE'); return Math.hypot(p.x + 6.3, p.z - 3) > 4; }), 'the plant at home is not in front of the door');
     // Painting at the easel: a stroke, FERDIG, and the picture is kept (and hangs on the wall).
-    await S(() => window.sofiaby.GAME.paint()); await page.waitForSelector('.paintwrap:not(.hidden) canvas', { timeout: 5000 });
+    await S(() => { window.sofiaby.GAME.paint(); }); await page.waitForSelector('.paintwrap:not(.hidden) canvas', { timeout: 5000 });
     const pb = await page.$eval('.paintwrap canvas', c => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
     await page.mouse.move(pb[0] + pb[2] * .2, pb[1] + pb[3] * .3); await page.mouse.down();
     for (let i = 1; i <= 12; i++) await page.mouse.move(pb[0] + pb[2] * (.2 + i * .05), pb[1] + pb[3] * (.3 + Math.sin(i / 2) * .2));
