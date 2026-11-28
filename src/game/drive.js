@@ -178,7 +178,7 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
         look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
         if (k >= 1) { // there: the car is parked and its name pops up; the camera glides to the place's own view
           parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look);
-          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.sparkle();
+          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.arrive();
         }
       } else {
         parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.6));

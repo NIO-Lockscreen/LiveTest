@@ -304,8 +304,10 @@ export function createEngine({ canvas }) {
   // Little puffs of dust from her feet when she walks outdoors (bigger when she runs).
   const puffGeo = new T.SphereGeometry(1, 8, 6), puffList = []; let stride = 0, foot = 1;
   function puffs(moved) {
-    if (level?.interior || camOverride) return;
+    if (camOverride) return;
     stride += moved; if (stride < (running ? .7 : .55)) return; stride = 0; foot = -foot;
+    if (foot > 0) sfx.step(level?.interior ? 'wood' : 'grass'); // a soft footstep every other foot
+    if (level?.interior) return;
     const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
     const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);
     scene.add(m); puffList.push({ m, t: 0, s: running ? .16 : .1 });

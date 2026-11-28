@@ -6,6 +6,7 @@
 // A place adds a prop with ctx.prop(obj, kind, { word, … }) (engine.js). kind is one of KINDS below, or 'custom' with its own use(p, fx).
 import { clamp, pick, rnd, wait } from './util.js';
 
+const VOICES = { sheep: 'sau', cow: 'ku', horse: 'hest', hen: 'hone', duck: 'and' };
 export function createInteract({ engine, ui }) {
   const T = engine.T, s = engine.sofia, scene = engine.scene;
   // ---- little effects: leaves, apples, petals, drops, notes, sand ----
@@ -54,7 +55,7 @@ export function createInteract({ engine, ui }) {
   function standUp() { if (!sitting) return; s.stand(); sitting = null; s.act('hop', .4); }
 
   // A sound of its own for each animal.
-  const animal = (p, text, pitch, icon) => { engine.poke(p.hopObj || p.obj, 'hop'); babble(text, pitch); ui.talk(at(p), { text, pitch, ms: 1500, read: false, sound: false }); if (icon) setTimeout(() => emote(p, icon), 500); };
+  const animal = (p, text, pitch, icon) => { engine.poke(p.hopObj || p.obj, 'hop'); if (VOICES[p.kind]) sfx.animal(VOICES[p.kind]); else babble(text, pitch); ui.talk(at(p), { text, pitch, ms: 1500, read: false, sound: false }); if (icon) setTimeout(() => emote(p, icon), 500); };
   const notes = p => { for (let i = 0; i < 3; i++) setTimeout(() => emote(p, pick(['🎵', '🎶']), 1300), i * 220); };
 
   const KINDS = {

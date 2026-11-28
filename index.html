@@ -2358,60 +2358,115 @@ const __m_game_audio_js=(function(){
 // The voice is the device's own Norwegian voice (speechSynthesis). It reads only what helps: greetings, bedtime, tooth brushing.
 // In the word games it never reads the answers: reading them is the game.
 
-let ctx = null, out = null;
+let ctx = null, out = null, fxBus = null, room = null;
 function ac() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     ctx = new C(); out = ctx.createGain(); out.gain.value = .55; out.connect(ctx.destination);
+    // (28 November 2026) The effects get a little chain of their own: a soft top, a compressor that keeps loud and quiet sounds even,
+    // and a short room for a touch of warmth (a decaying noise as the room's echo).
+    fxBus = ctx.createGain(); const top = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor();
+    top.type = 'lowpass'; top.frequency.value = 8500; comp.threshold.value = -20; comp.ratio.value = 3; comp.attack.value = .004; comp.release.value = .15;
+    fxBus.connect(top).connect(comp).connect(out);
+    const conv = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * .7), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4; }
+    conv.buffer = ir; room = ctx.createGain(); room.gain.value = .9; room.connect(conv).connect(comp);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
 function unlockAudio() { ac(); }
-// The game's own audio context and its output (the boombox plays through it: it is unlocked by START, so it may start from any tap later).
+// The game's own audio context and its output (the boombox and the soundtrack play through it: it is unlocked by START, so they may
+// start from any tap later).
 function audioOut() { const c = ac(); return c ? { ctx: c, out } : null; }
 let sfxOn = () => true;
 function setSfxGate(fn) { sfxOn = fn; }
-function tone(f, d = 0, len = .15, vol = .12, type = 'sine', slide = 0) {
+const J = (a = .04) => 1 + (Math.random() * 2 - 1) * a; // a little different each time, so the same sound never nags
+// A tone: freq, delay, length, volume, wave, slide-to; cut: a lowpass; rev: how much goes to the room.
+function tone(f, d = 0, len = .15, vol = .12, type = 'sine', slide = 0, { attack = .008, rev = .12, cut = 0, q = .7 } = {}) {
   const c = ac(); if (!c || !sfxOn()) return;
   const t = c.currentTime + d, o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + len);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + len);
-  o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .05);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+  let node = o; if (cut) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; fl.Q.value = q; node = o.connect(fl); }
+  node.connect(g); g.connect(fxBus); if (rev) { const r = c.createGain(); r.gain.value = rev; g.connect(r).connect(room); }
+  o.start(t); o.stop(t + len + .05);
 }
-function noise(d = 0, len = .3, vol = .08, freq = 900) {
+// Noise through a filter that may sweep (from freq to sweep), for whooshes, splashes, rustles and clicks.
+function noise(d = 0, len = .3, vol = .08, freq = 900, { type = 'bandpass', q = 1, sweep = 0, rev = .1, attack = .005 } = {}) {
   const c = ac(); if (!c || !sfxOn()) return;
-  const n = Math.floor(c.sampleRate * len), b = c.createBuffer(1, n, c.sampleRate), data = b.getChannelData(0);
-  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const t = c.currentTime + d, n = Math.max(1, Math.floor(c.sampleRate * len)), b = c.createBuffer(1, n, c.sampleRate), data = b.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
-  s.connect(f); f.connect(g); g.connect(out); s.start(c.currentTime + d);
+  s.buffer = b; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+  s.connect(f).connect(g); g.connect(fxBus); if (rev) { const r = c.createGain(); r.gain.value = rev; g.connect(r).connect(room); }
+  s.start(t); s.stop(t + len + .02);
+}
+// Tuned percussion: a bell (with its odd overtones), and a soft marimba.
+const bell = (f, d = 0, len = .6, vol = .06, rev = .3) => { tone(f, d, len, vol, 'sine', 0, { rev }); tone(f * 2.76, d, len * .45, vol * .22, 'sine', 0, { rev }); tone(f * 5.4, d, len * .2, vol * .08, 'sine', 0, { rev }); };
+const mallet = (f, d = 0, vol = .09) => { tone(f, d, .38, vol, 'sine', 0, { attack: .003, rev: .15 }); tone(f * 4, d, .09, vol * .18, 'sine', 0, { attack: .002, rev: 0 }); };
+// A cry that moves through pitches: [[seconds, Hz], …], for the animals (a cat's mjau, a sheep's bææ …). vib/trem: wobble in pitch/loudness.
+function cry(points, len, { type = 'sawtooth', cut = 1500, q = 1, vol = .07, vib = 0, vibHz = 6, trem = 0, tremHz = 9, d = 0, band = false } = {}) {
+  const c = ac(); if (!c || !sfxOn()) return;
+  const t = c.currentTime + d, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(points[0][1], t); for (const [at, hz] of points.slice(1)) o.frequency.linearRampToValueAtTime(hz, t + at);
+  if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = vibHz; lg.gain.value = vib; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + len + .05); }
+  f.type = band ? 'bandpass' : 'lowpass'; f.frequency.value = cut; f.Q.value = q;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.setValueAtTime(vol, t + len * .7); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+  let tail = g; if (trem) { const tg = c.createGain(), l = c.createOscillator(), lg = c.createGain(); tg.gain.value = 1 - trem; l.frequency.value = tremHz; lg.gain.value = trem; l.connect(lg).connect(tg.gain); l.start(t); l.stop(t + len + .05); g.connect(tg); tail = tg; }
+  o.connect(f).connect(g); tail.connect(fxBus); const r = c.createGain(); r.gain.value = .12; tail.connect(r).connect(room);
+  o.start(t); o.stop(t + len + .05);
 }
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const ANIMALS = {
+  katt: () => cry([[0, 520], [.18, 820], [.45, 470]], .5, { cut: 1700, q: 2, vol: .06, vib: 8 }),
+  hund: () => { for (const d of [0, .24]) { noise(d, .09, .06, 800, { type: 'lowpass' }); cry([[0, 300], [.1, 180]], .12, { type: 'square', cut: 1100, vol: .05, d }); } },
+  gris: () => { for (const d of [0, .2]) { cry([[0, 120], [.12, 85]], .16, { cut: 520, q: 3, vol: .09, d }); noise(d, .14, .035, 350, { type: 'lowpass' }); } },
+  and: () => { for (const d of [0, .22]) cry([[0, 440], [.15, 300]], .18, { cut: 1150, q: 5, vol: .08, band: true, d }); },
+  kylling: () => { for (const d of [0, .1, .2]) cry([[0, 2600], [.05, 3300]], .07, { type: 'sine', cut: 6000, vol: .05, d }); },
+  hone: () => { for (const d of [0, .12, .24, .5]) cry([[0, 760], [.06, 640]], .08, { type: 'square', cut: 2200, vol: .035, d }); },
+  sau: () => cry([[0, 330], [.6, 290]], .75, { cut: 1900, q: 2, vol: .06, trem: .5, tremHz: 9 }),
+  ku: () => cry([[0, 118], [.5, 112], [.9, 96]], 1, { cut: 650, q: 3, vol: .1, vib: 2, vibHz: 4 }),
+  hest: () => cry([[0, 620], [.25, 920], [.6, 520]], .65, { cut: 2600, q: 2, vol: .06, vib: 40, vibHz: 14 }),
+};
 const sfx = {
-  tap: () => tone(660, 0, .07, .07, 'triangle'),
-  pop: () => tone(520, 0, .09, .1, 'sine', 1150),
-  step: () => tone(180 + Math.random() * 40, 0, .05, .025, 'triangle'),
-  // A rising note for each right letter or answer in a row (Ordreisen's ladder).
-  ladder: i => { const s = PENTA[Math.min(i, PENTA.length - 1)]; tone(523 * 2 ** (s / 12), 0, .22, .1, 'triangle'); tone(1046 * 2 ** (s / 12), .02, .12, .03); },
-  right: () => { [0, 4, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), i * .07, .25, .09, 'triangle')); },
+  tap: () => { tone(1250 * J(), 0, .05, .05, 'sine', 850, { rev: .05 }); noise(0, .02, .02, 3200, { type: 'highpass', rev: 0 }); },
+  pop: () => tone(480 * J(), 0, .1, .09, 'sine', 1150 * J(), { rev: .08 }),
+  // Footsteps, very soft: a rustle on grass, a knock on a wooden floor.
+  step: (surface = 'grass') => { if (surface === 'wood') { tone(170 * J(.12), 0, .05, .028, 'sine', 115, { rev: .05 }); noise(0, .03, .01, 1600, { rev: 0 }); } else noise(0, .07, .016 * J(.3), 900 * J(.2), { q: .6, rev: 0 }); },
+  // A rising note for each right letter or answer in a row (Ordreisen's ladder), now on a marimba.
+  ladder: i => { const st = PENTA[Math.min(i, PENTA.length - 1)]; mallet(523 * 2 ** (st / 12)); },
+  right: () => { [0, 4, 7, 12].forEach((st, i) => mallet(523 * 2 ** (st / 12), i * .07, .08)); bell(2093, .3, .7, .03); },
   // Wrong: a soft "oops" (two low notes), never a buzzer.
-  wrong: () => { tone(330, 0, .16, .08, 'triangle', 300); tone(262, .14, .22, .07, 'triangle', 240); },
-  star: () => { tone(1318, 0, .14, .07); tone(1760, .08, .2, .06); },
-  coin: () => { tone(988, 0, .08, .07, 'square'); tone(1318, .07, .2, .06, 'square'); },
-  fanfare: () => { [[0, 0], [4, .12], [7, .24], [12, .36], [7, .52], [12, .62]].forEach(([s, d]) => { tone(392 * 2 ** (s / 12), d, .3, .1, 'triangle'); tone(196 * 2 ** (s / 12), d, .3, .05, 'sine'); }); },
-  door: () => { tone(300, 0, .12, .07, 'triangle', 200); noise(.05, .2, .05, 600); },
-  splash: () => noise(0, .45, .14, 1200),
-  whoosh: () => noise(0, .6, .08, 500),
-  slip: () => { tone(500, 0, .5, .08, 'sine', 120); noise(0, .3, .05, 2000); },
-  boing: () => tone(210, 0, .42, .09, 'sine', 640),
-  sparkle: () => [1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * .05, .16, .05)),
-  snore: () => { tone(110, 0, .9, .05, 'sawtooth', 90); },
-  lost: () => { [7, 4, 0, -5].forEach((s, i) => tone(392 * 2 ** (s / 12), i * .18, .35, .08, 'triangle')); noise(.6, .4, .05, 300); },
-  germ: () => { tone(880, 0, .08, .05, 'square', 1200); tone(700, .1, .1, .05, 'square', 500); },
-  launch: () => { noise(0, 2.4, .16, 300); tone(80, 0, 2.4, .08, 'sawtooth', 300); },
-  engine: () => { tone(90, 0, .5, .04, 'sawtooth', 130); },
+  wrong: () => { tone(330, 0, .18, .07, 'triangle', 300, { cut: 1400 }); tone(247, .15, .26, .065, 'triangle', 220, { cut: 1200 }); },
+  star: () => { bell(1568, 0, .5, .05); bell(2093, .08, .6, .045); },
+  coin: () => { bell(1318 * J(.02), 0, .4, .05); bell(1760 * J(.02), .07, .55, .045); },
+  fanfare: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, i * .1, .32, .055, 'sawtooth', 0, { cut: 2000, attack: .02, rev: .2 })); [523, 659, 784, 1046].forEach(f => tone(f, .42, .9, .04, 'sawtooth', 0, { cut: 1800, attack: .03, rev: .3 })); [1568, 2093, 2637].forEach((f, i) => bell(f, .5 + i * .06, .5, .025)); },
+  // Doors: a hinge that creaks a little and the latch; sliding glass doors that hiss open with the shop's chime; a garage door that rumbles up.
+  door: () => { tone(150 * J(), 0, .32, .03, 'sawtooth', 210, { cut: 900, q: 4 }); noise(0, .22, .02, 650, { q: 3 }); tone(2300, .3, .03, .035, 'square', 1500, { cut: 4000, rev: .05 }); noise(.3, .04, .04, 3000, { rev: .05 }); },
+  slide: () => { noise(0, .5, .05, 3000, { sweep: 900, q: .8 }); bell(1046, .42, .7, .035); bell(784, .6, .8, .035); },
+  roll: () => { noise(0, 1.4, .06, 240, { type: 'lowpass', q: 1.5, rev: .05 }); for (let i = 0; i < 10; i++) tone(85 * J(.1), .05 + i * .12, .06, .025, 'square', 0, { cut: 500, rev: 0 }); },
+  splash: () => { noise(0, .55, .12, 1500, { sweep: 450, q: .7, rev: .2 }); for (let i = 0; i < 5; i++) tone(1100 + Math.random() * 900, .08 + Math.random() * .35, .06, .03, 'sine', 1800, { rev: .2 }); },
+  whoosh: () => noise(0, .6, .07, 400 * J(.2), { sweep: 1700, q: 1.2, rev: .15, attack: .15 }),
+  slip: () => { tone(500, 0, .5, .07, 'sine', 120); noise(0, .3, .05, 2000); },
+  boing: () => { cry([[0, 200 * J()], [.3, 620 * J()], [.45, 560]], .45, { type: 'sine', cut: 5000, vol: .09, vib: 25, vibHz: 18 }); },
+  sparkle: () => { for (let i = 0; i < 5; i++) bell(1046 * 2 ** (PENTA[3 + Math.floor(Math.random() * 7)] / 12), i * .055, .45, .028, .45); },
+  snore: () => { tone(110, 0, .9, .05, 'sawtooth', 90, { cut: 500 }); },
+  lost: () => { [7, 4, 0, -5].forEach((st, i) => tone(392 * 2 ** (st / 12), i * .18, .38, .07, 'triangle', 0, { cut: 1600, rev: .25 })); noise(.6, .4, .04, 300); },
+  germ: () => { tone(880, 0, .08, .045, 'square', 1200, { cut: 3000 }); tone(700, .1, .1, .045, 'square', 500, { cut: 3000 }); },
+  launch: () => { noise(0, 2.4, .15, 300, { type: 'lowpass', sweep: 1200, rev: .2 }); tone(80, 0, 2.4, .07, 'sawtooth', 300, { cut: 700 }); },
+  // An engine: a few low putts (the tractor, the ice machine, the car's horn on the tractor).
+  engine: () => { for (let i = 0; i < 5; i++) tone(68 * J(.08), i * .085, .08, .07, 'square', 55, { cut: 380, rev: .03 }); },
+  // New (28 November 2026): something flying into the bag; a gift given; a stroke of the paintbrush; a panel opening; arriving at a place.
+  collect: () => { [1046, 1318, 1568].forEach((f, i) => bell(f * J(.01), i * .06, .4, .04)); bell(2093, .2, .5, .03); },
+  give: () => { [523, 659, 784].forEach((f, i) => mallet(f, i * .1, .08)); bell(1046, .32, .8, .045); },
+  brush: () => noise(0, .14, .018, 2600 * J(.2), { q: .5, rev: 0, attack: .03 }),
+  page: () => noise(0, .14, .025, 1800, { sweep: 4200, q: .7, rev: .05, attack: .02 }),
+  arrive: () => { [392, 523, 659].forEach((f, i) => mallet(f, i * .11, .09)); bell(784, .33, .9, .05); bell(1568, .4, .7, .02); },
+  // The animals' own voices: katt, hund, gris, and (duck), kylling, hone, sau, ku, hest.
+  animal: kind => ANIMALS[kind]?.(),
 };
 
 // The friends' talk: one blip per letter (vowels a little longer), pitched for the speaker. It stops if a new line starts.
@@ -2423,7 +2478,7 @@ function babble(text, pitch = 1) {
     setTimeout(() => {
       if (id !== babbleId) return;
       const v = 'AEIOUYÆØÅaeiouyæøå'.includes(ch), code = ch.toUpperCase().charCodeAt(0);
-      tone(base * (1 + ((code * 7) % 9) / 14), 0, v ? .09 : .055, .06, 'square');
+      tone(base * (1 + ((code * 7) % 9) / 14), 0, v ? .09 : .055, .055, 'square', 0, { cut: 2600, rev: .05 });
     }, i * 62);
   });
   return letters.length * 62;
@@ -3327,8 +3382,10 @@ function createEngine({ canvas }) {
   // Little puffs of dust from her feet when she walks outdoors (bigger when she runs).
   const puffGeo = new T.SphereGeometry(1, 8, 6), puffList = []; let stride = 0, foot = 1;
   function puffs(moved) {
-    if (level?.interior || camOverride) return;
+    if (camOverride) return;
     stride += moved; if (stride < (running ? .7 : .55)) return; stride = 0; foot = -foot;
+    if (foot > 0) sfx.step(level?.interior ? 'wood' : 'grass'); // a soft footstep every other foot
+    if (level?.interior) return;
     const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
     const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);
     scene.add(m); puffList.push({ m, t: 0, s: running ? .16 : .1 });
@@ -3566,7 +3623,7 @@ function createUI(engine) {
   }
   let panelClose = null;
   function panel(title, build, onClose = null) {
-    $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = '';
+    $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = ''; sfx.page();
     $('panel').classList.remove('hidden'); engine.setInput(false);
     // close(true) from a choice inside the panel; the ✕ closes it without a choice, and only then is onClose called.
     panelClose = (chosen = false) => { $('panel').classList.add('hidden'); engine.setInput(true); panelClose = null; if (!chosen) onClose?.(); };
@@ -3630,7 +3687,7 @@ function createBag({ engine, ui }) {
     const f = el('div', 'flyitem', emoji); document.body.appendChild(f);
     f.style.left = p.x + 'px'; f.style.top = p.y + 'px';
     requestAnimationFrame(() => requestAnimationFrame(() => { f.style.left = (bagEl.left + bagEl.width / 2) + 'px'; f.style.top = (bagEl.top + bagEl.height / 2) + 'px'; f.classList.add('go'); }));
-    setTimeout(() => { f.remove(); const b = $('menuBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); sfx.coin(); }, 750);
+    setTimeout(() => { f.remove(); const b = $('menuBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); sfx.collect(); }, 750);
   }
   // Put n of a thing in the bag (from: where in the world it came from). False when there is no room for it.
   function add(id, n = 1, from = null) {
@@ -3711,6 +3768,7 @@ function createPainter() {
       if (!drawing) return; const [x, y] = at(e), d = drawing;
       if (Math.hypot(x - d.x, y - d.y) < 2) return;
       hue += Math.hypot(x - d.x, y - d.y) * .6;
+      const now = performance.now(); if (now - (d.sound || 0) > 120) { d.sound = now; sfx.brush(); }
       q.strokeStyle = ink(); q.lineWidth = tool === 'rubber' ? size * 1.6 : size; q.lineCap = q.lineJoin = 'round';
       const mx = (d.x + x) / 2, my = (d.y + y) / 2; q.beginPath(); q.moveTo(d.mx, d.my); q.quadraticCurveTo(d.x, d.y, mx, my); q.stroke();
       Object.assign(d, { x, y, mx, my });
@@ -3813,6 +3871,154 @@ function createBoombox() {
 
 return{createBoombox};})();
 const {createBoombox}=__m_game_boombox_js;
+// ---- game/score.js
+const __m_game_score_js=(function(){
+// The soundtrack (28 November 2026): music for each place, made here with Web Audio (no files), instead of one music-box loop everywhere.
+// Each place has its own tune: its key, tempo, instruments and groove. Home is a cosy music box, KIWI a bouncy marimba, the kindergarten a
+// xylophone with ukulele, Ludvig's a bright synth-pop, Lianvannet a flute over harp, the farm a banjo with boom-chick bass, the ice rink a skating
+// waltz in 3/4, the rocket base a spacey arpeggio, the drive a road tune, and the night a hushed lullaby-like tune. Changing place fades from
+// one to the next; indoors the music is a little softer and duller, as if through the walls.
+// The melodies are made as they play (a seeded random walk on the scale, landing on the chord's notes on the strong beats), in phrases of
+// A A B A, so they repeat enough to stick; a new pair of phrases comes every sixteen bars.
+const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+const R = {
+  slow: [[0, 1, 2, 3], [0, 2, 3], [0, 1.5, 2, 3], [0, 2], [0, 1, 2], [0, 3], [0, .5, 1, 2]],
+  bouncy: [[0, .5, 1, 1.5, 2, 3], [0, 1, 1.5, 2.5, 3], [0, .5, 1.5, 2, 3, 3.5], [0, 1, 2, 2.5, 3], [0, .5, 1, 2, 3]],
+  waltz: [[0, 1, 2], [0, 2], [0, .5, 1, 2], [0, 1]],
+  sparse: [[0, 2], [0, 3], [0, 1.5, 3], [0], [0, 2, 3]],
+  space: [[0, 1.5, 3], [0, 2, 2.5], [0, .75, 1.5, 3], [0, 2]],
+};
+// root: the bass's root (MIDI); prog: chords as scale degrees, one a bar; lead/chords/bass: the instruments and patterns; drums: steps in the bar
+// (sixteenths) for each drum; gain: how loud.
+const THEMES = {
+  hjem: { bpm: 74, meter: 4, root: 41, scale: 'major', prog: [0, 5, 3, 4], lead: 'box', rhythm: R.slow, chords: 'pad', bass: 'roots', gain: .85 },
+  kiwi: { bpm: 104, meter: 4, root: 36, scale: 'major', prog: [0, 3, 4, 0, 5, 3, 1, 4], lead: 'marimba', rhythm: R.bouncy, chords: 'pluck', chordSteps: [2, 6, 10, 14], bass: 'walk', drums: { kick: [0, 8], clap: [4, 12], shaker: [0, 2, 4, 6, 8, 10, 12, 14] }, gain: .7 },
+  barnehage: { bpm: 98, meter: 4, root: 43, scale: 'major', prog: [0, 4, 5, 3], lead: 'xylo', rhythm: R.bouncy, chords: 'uke', chordSteps: [0, 6, 8, 14], bass: 'rootfifth', drums: { snap: [4], clap: [12], shaker: [2, 6, 10, 14] }, gain: 1.05 },
+  ludvig: { bpm: 100, meter: 4, root: 38, scale: 'major', prog: [0, 2, 3, 4], lead: 'synth', rhythm: R.bouncy, chords: 'pad', bass: 'pulse', drums: { kick: [0, 6, 8], snap: [4, 12], shaker: [2, 6, 10, 14] }, gain: .62 },
+  lianvannet: { bpm: 66, meter: 4, root: 45, scale: 'major', prog: [0, 3, 5, 4], lead: 'flute', rhythm: R.slow, chords: 'harp', bass: 'roots', pad: true, gain: .75 },
+  gard: { bpm: 112, meter: 4, root: 43, scale: 'major', prog: [0, 3, 0, 4], lead: 'banjo', rhythm: R.bouncy, chords: 'uke', chordSteps: [4, 12], bass: 'boomchick', drums: { kick: [0, 8], shaker: [2, 6, 10, 14] }, gain: 1.05 },
+  ishall: { bpm: 138, meter: 3, root: 38, scale: 'major', prog: [0, 4, 4, 0, 3, 0, 4, 0], lead: 'bell', rhythm: R.waltz, chords: 'waltz', bass: 'waltz', gain: .7 },
+  rakettbasen: { bpm: 92, meter: 4, root: 38, scale: 'minor', prog: [0, 5, 6, 0], lead: 'synth', rhythm: R.space, chords: 'arp', bass: 'roots', pad: true, drums: { kick: [0], rim: [12] }, gain: .62 },
+  veien: { bpm: 116, meter: 4, root: 36, scale: 'major', prog: [0, 4, 5, 3], lead: 'pluck', rhythm: R.bouncy, chords: 'pad', bass: 'pulse', drums: { kick: [0, 8], clap: [4, 12], shaker: [0, 2, 4, 6, 8, 10, 12, 14] }, gain: .66 },
+  natt: { bpm: 56, meter: 4, root: 41, scale: 'major', prog: [0, 3, 0, 4], lead: 'box', rhythm: R.sparse, chords: 'pad', bass: 'roots', gain: .5 },
+};
+
+function createSoundtrack() {
+  let ctx = null, master = null, bus = null, muffle = null, verb = null, echo = null, timer = null;
+  let theme = null, themeId = null, wanted = false, step = 0, next = 0, seed = 11, motifs = null, ducked = false, inside = false, swapT = null;
+  const hz = m => 440 * 2 ** ((m - 69) / 12);
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  function setup() {
+    const a = audioOut(); if (!a) return false; if (ctx) return true; ctx = a.ctx;
+    master = ctx.createGain(); master.gain.value = 0; muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 9000;
+    bus = ctx.createGain(); bus.connect(muffle).connect(master).connect(a.out);
+    // A room (a longer tail than the effects'), and an echo for the synth and the flute.
+    const conv = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
+    conv.buffer = ir; verb = ctx.createGain(); verb.gain.value = .5; verb.connect(conv).connect(muffle);
+    echo = ctx.createDelay(1); const fb = ctx.createGain(), eo = ctx.createGain(); fb.gain.value = .32; eo.gain.value = .35; echo.connect(fb).connect(echo); echo.connect(eo).connect(muffle);
+    return true;
+  }
+  // ---- the instruments: each plays a note (MIDI) at time t for len seconds at velocity v ----
+  function osc(type, f, t, len, v, { attack = .005, cut = 0, cutTo = 0, q = .7, rev = .2, ech = 0, detune = 0, vib = 0 } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; o.detune.value = detune;
+    if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(vib, t + .25); l.connect(lg).connect(o.detune); l.start(t); l.stop(t + len + .1); }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0006, t + len);
+    let node = o; if (cut) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = q; fl.frequency.setValueAtTime(cut, t); if (cutTo) fl.frequency.exponentialRampToValueAtTime(cutTo, t + Math.min(len, .3)); node = o.connect(fl); }
+    node.connect(g); g.connect(bus); if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r).connect(verb); } if (ech) { const e = ctx.createGain(); e.gain.value = ech; g.connect(e).connect(echo); }
+    o.start(t); o.stop(t + len + .05);
+  }
+  function breath(t, len, v) { const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 2400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .04); g.gain.exponentialRampToValueAtTime(.0006, t + len); s.connect(f).connect(g).connect(bus); s.start(t); s.stop(t + len); }
+  const INS = {
+    box: (m, t, len, v) => { const f = hz(m); osc('sine', f, t, 1.6, .05 * v, { rev: .6 }); osc('sine', f * 2.76, t, .5, .012 * v, { rev: .6 }); },
+    bell: (m, t, len, v) => { const f = hz(m); osc('sine', f, t, 1.4, .05 * v, { rev: .5 }); osc('sine', f * 2.76, t, .6, .015 * v, { rev: .5 }); osc('sine', f * 5.4, t, .25, .006 * v, { rev: .5 }); },
+    marimba: (m, t, len, v) => { const f = hz(m); osc('sine', f, t, .45, .07 * v, { attack: .003, rev: .2 }); osc('sine', f * 4, t, .1, .012 * v, { attack: .002, rev: 0 }); },
+    xylo: (m, t, len, v) => { const f = hz(m); osc('sine', f, t, .32, .06 * v, { attack: .002, rev: .25 }); osc('sine', f * 3, t, .12, .02 * v, { attack: .002, rev: .1 }); },
+    pluck: (m, t, len, v) => osc('sawtooth', hz(m), t, .5, .045 * v, { cut: 3000, cutTo: 500, rev: .25 }),
+    banjo: (m, t, len, v) => { osc('sawtooth', hz(m), t, .32, .04 * v, { cut: 3800, cutTo: 900, q: 2, rev: .15 }); osc('square', hz(m) * 2, t, .12, .01 * v, { cut: 4000, rev: 0 }); },
+    flute: (m, t, len, v) => { osc('sine', hz(m), t, Math.max(.3, len), .055 * v, { attack: .07, vib: 12, rev: .45, ech: .4 }); breath(t, .12, .006 * v); },
+    synth: (m, t, len, v) => osc('square', hz(m), t, Math.min(.5, len), .028 * v, { cut: 1800, cutTo: 700, rev: .25, ech: .6 }),
+    harp: (m, t, len, v) => { osc('triangle', hz(m), t, 1.5, .04 * v, { rev: .5 }); osc('sine', hz(m) * 2, t, .5, .008 * v, { rev: .5 }); },
+    bass: (m, t, len, v) => { osc('triangle', hz(m), t, Math.max(.2, len), .11 * v, { attack: .01, cut: 700, rev: .05 }); osc('sine', hz(m) / 2, t, Math.max(.2, len), .05 * v, { attack: .01, rev: 0 }); },
+    pad: (ms, t, len, v) => { for (const m of ms) for (const dt of [-7, 7]) { const o = ctx.createOscillator(), g = ctx.createGain(), fl = ctx.createBiquadFilter(); o.type = 'triangle'; o.frequency.value = hz(m); o.detune.value = dt; fl.type = 'lowpass'; fl.frequency.value = 1100;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.012 * v, t + Math.min(.8, len * .4)); g.gain.setValueAtTime(.012 * v, t + len * .8); g.gain.linearRampToValueAtTime(0, t + len + .5); o.connect(fl).connect(g); g.connect(bus); const r = ctx.createGain(); r.gain.value = .5; g.connect(r).connect(verb); o.start(t); o.stop(t + len + .6); } },
+    strings: (m, t, len, v) => osc('sawtooth', hz(m), t, .45, .018 * v, { attack: .04, cut: 1300, rev: .35 }),
+  };
+  const DRUM = {
+    kick: t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(48, t + .12); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.0006, t + .25); o.connect(g).connect(bus); o.start(t); o.stop(t + .27); },
+    hit: (t, len, v, type, f, q = .8) => { const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0006, t + len); s.connect(fl).connect(g).connect(bus); s.start(t); s.stop(t + len); },
+    clap: t => { for (const d of [0, .012, .024]) DRUM.hit(t + d, .1, .09, 'bandpass', 1500); },
+    shaker: t => DRUM.hit(t, .05, .035, 'highpass', 7000),
+    snap: t => { DRUM.hit(t, .04, .08, 'bandpass', 2800, 2); },
+    rim: t => { osc('sine', 900, t, .05, .05, { rev: .3 }); DRUM.hit(t, .03, .05, 'bandpass', 2200); },
+  };
+  // ---- the music: chords from scale degrees, a melody in phrases ----
+  const sc = () => SCALE[theme.scale];
+  const degToMidi = (deg, base) => { const s = sc(), o = Math.floor(deg / 7); return base + o * 12 + s[((deg % 7) + 7) % 7]; };
+  const chordDegs = bar => { const d = theme.prog[bar % theme.prog.length]; return [d, d + 2, d + 4]; };
+  function makeMotif(bars) {
+    const notes = []; let deg = 7 + Math.floor(rnd() * 3);
+    for (let b = 0; b < bars; b++) { const rh = theme.rhythm[Math.floor(rnd() * theme.rhythm.length)];
+      for (const beat of rh) { deg = Math.max(4, Math.min(13, deg + [-2, -1, -1, 1, 1, 2][Math.floor(rnd() * 6)])); notes.push({ bar: b, beat, deg, strong: beat === 0 || (theme.meter === 4 && beat === 2) }); } }
+    return notes;
+  }
+  function newPhrases() { seed = (seed + 7919) >>> 0; const A = makeMotif(2), B = makeMotif(2); motifs = { A, B }; }
+  // One sixteenth: everything that plays on it.
+  function play(i, t) {
+    const T = theme, spb = 60 / T.bpm, barSteps = T.meter * 4, s = i % barSteps, bar = Math.floor(i / barSteps), chord = chordDegs(bar), base = T.root, lead = T.root + 24;
+    if (bar % 16 === 0 && s === 0) newPhrases();
+    const ch = chord.map(d => degToMidi(d, base + 12));
+    // chords
+    if (s === 0 && (T.chords === 'pad' || T.pad)) INS.pad(ch.map(m => m + 12), t, spb * T.meter, 1);
+    if ((T.chords === 'pluck' || T.chords === 'uke') && (T.chordSteps || []).includes(s)) ch.forEach((m, k) => INS[T.chords === 'uke' ? 'pluck' : 'pluck'](m + 12 + (T.chords === 'uke' ? 12 : 0), t + k * .012, spb, .55));
+    if (T.chords === 'harp' && s % 2 === 0) { const order = [0, 1, 2, 1], m = ch[order[(s / 2) % 4]] + 12 + (s >= 8 ? 12 : 0); INS.harp(m, t, spb, .6); }
+    if (T.chords === 'arp') { const m = ch[s % 3] + 24 + (s % 6 >= 3 ? 12 : 0); INS.synth(m, t, spb / 4, .35); }
+    if (T.chords === 'waltz' && (s === 4 || s === 8)) ch.forEach(m => INS.strings(m + 12, t, spb, .7));
+    // bass
+    const root = degToMidi(chord[0], base), fifth = degToMidi(chord[2], base);
+    if (T.bass === 'roots' && s === 0) INS.bass(root, t, spb * T.meter * .9, 1);
+    if (T.bass === 'rootfifth' && (s === 0 || s === 8)) INS.bass(s ? fifth : root, t, spb * 1.6, 1);
+    if (T.bass === 'boomchick' && (s === 0 || s === 8)) INS.bass(s ? fifth : root, t, spb * .8, 1);
+    if (T.bass === 'pulse' && s % 2 === 0) INS.bass(root, t, spb * .45, .75);
+    if (T.bass === 'walk' && s % 4 === 0) INS.bass(degToMidi(chord[0] + [0, 2, 4, 5][s / 4], base), t, spb * .9, .9);
+    if (T.bass === 'waltz' && s === 0) INS.bass(root, t, spb * 1.5, 1);
+    // drums
+    for (const [k, steps] of Object.entries(T.drums || {})) if (steps.includes(s)) DRUM[k](t);
+    // the melody: phrase A A B A over eight bars (the last A ends on the home note)
+    const ph = bar % 8, part = ph < 4 ? 'A' : ph < 6 ? 'B' : 'A', mb = ph % 2, notes = motifs[part];
+    for (const n of notes) if (n.bar === mb && Math.round(n.beat * 4) === s) {
+      let deg = n.deg;
+      if (n.strong) { const cands = []; for (const c of chord) for (const o of [0, 7, 14]) cands.push(c + o); deg = cands.reduce((a, b) => Math.abs(b - deg) < Math.abs(a - deg) ? b : a); }
+      if (ph === 7 && n === notes.filter(x => x.bar === 1).at(-1)) deg = 7; // home
+      const nxt = notes.find(x => x.bar === n.bar && x.beat > n.beat), len = ((nxt ? nxt.beat : T.meter) - n.beat) * spb;
+      INS[T.lead](degToMidi(deg, lead - 12), t, Math.min(len, spb * 1.6), 1);
+    }
+  }
+  function tick() { if (!theme || !ctx) return; const st = 60 / theme.bpm / 4; while (next < ctx.currentTime + .2) { play(step, next); step++; next += st; } }
+  const fade = (to, s) => { if (!master) return; const now = ctx.currentTime; master.gain.cancelScheduledValues(now); master.gain.setValueAtTime(master.gain.value, now); master.gain.linearRampToValueAtTime(to, now + s); };
+  const level = () => (theme?.gain ?? .7) * 1.7 * (ducked ? .35 : 1) * (inside ? .8 : 1);
+  function start() { if (!theme || !setup()) return; if (ctx.state === 'suspended') ctx.resume(); step = 0; next = ctx.currentTime + .1; newPhrases(); clearInterval(timer); timer = setInterval(tick, 25); tick(); fade(level(), 1.4); }
+  return {
+    get theme() { return themeId; }, get playing() { return wanted; },
+    // Change to a place's tune (a short fade out and in); indoors softer and duller.
+    setTheme(id, { indoor = false } = {}) {
+      const T = THEMES[id] || THEMES.hjem, same = themeId === id;
+      inside = indoor; if (muffle && ctx) muffle.frequency.setTargetAtTime(indoor ? 2300 : 9000, ctx.currentTime, .3);
+      if (same) { if (wanted && ctx) fade(level(), .8); return; }
+      themeId = id; clearTimeout(swapT);
+      if (!wanted || !ctx || !theme) { theme = T; if (wanted) start(); return; }
+      fade(0, .6); swapT = setTimeout(() => { theme = T; if (wanted) start(); }, 650);
+    },
+    play() { wanted = true; if (!theme) theme = THEMES[themeId || 'hjem']; if (!timer) start(); else fade(level(), 1); },
+    stop() { wanted = false; if (!master) return; fade(0, .8); setTimeout(() => { if (!wanted) { clearInterval(timer); timer = null; } }, 900); },
+    duck(on) { ducked = !!on; if (wanted && master) fade(level(), on ? .25 : 1); },
+  };
+}
+
+return{THEMES,createSoundtrack};})();
+const {THEMES,createSoundtrack}=__m_game_score_js;
 // ---- game/interact.js
 const __m_game_interact_js=(function(){
 // Props: nearly everything in the town can be tapped. A prop has no button and no star: it just does something, with an animation, a sound
@@ -3823,6 +4029,7 @@ const __m_game_interact_js=(function(){
 // A place adds a prop with ctx.prop(obj, kind, { word, … }) (engine.js). kind is one of KINDS below, or 'custom' with its own use(p, fx).
 
 
+const VOICES = { sheep: 'sau', cow: 'ku', horse: 'hest', hen: 'hone', duck: 'and' };
 function createInteract({ engine, ui }) {
   const T = engine.T, s = engine.sofia, scene = engine.scene;
   // ---- little effects: leaves, apples, petals, drops, notes, sand ----
@@ -3871,7 +4078,7 @@ function createInteract({ engine, ui }) {
   function standUp() { if (!sitting) return; s.stand(); sitting = null; s.act('hop', .4); }
 
   // A sound of its own for each animal.
-  const animal = (p, text, pitch, icon) => { engine.poke(p.hopObj || p.obj, 'hop'); babble(text, pitch); ui.talk(at(p), { text, pitch, ms: 1500, read: false, sound: false }); if (icon) setTimeout(() => emote(p, icon), 500); };
+  const animal = (p, text, pitch, icon) => { engine.poke(p.hopObj || p.obj, 'hop'); if (VOICES[p.kind]) sfx.animal(VOICES[p.kind]); else babble(text, pitch); ui.talk(at(p), { text, pitch, ms: 1500, read: false, sound: false }); if (icon) setTimeout(() => emote(p, icon), 500); };
   const notes = p => { for (let i = 0; i < 3; i++) setTimeout(() => emote(p, pick(['🎵', '🎶']), 1300), i * 220); };
 
   const KINDS = {
@@ -5537,7 +5744,7 @@ const LAKE = {
     door(ctx, LAKE, { x: K.door.x + .2, z: K.door.z, obj: K.group, door: K.hinge, sign: 'KIOSK' });
     // The big duck of Lianvannet (duck.js), swimming round out on the water.
     const duck = createDuck(T); duck.group.scale.setScalar(.38); group.add(duck.group); duck.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { babble('Kvakk kvakk!', 1.1); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
+    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { sfx.animal('and'); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
     // A fishing rod and a bucket at the end of the jetty.
     const rod = new T.Group(); rod.position.set(-4.3, .26, -3.2); group.add(rod);
     const pole = kit.cyl(.03, 2.4, '#6b4a35', 0, 0, 0, rod); pole.rotation.x = -.7; pole.position.set(0, .3, -.6); kit.cyl(.08, .06, '#c9573f', 0, .25, .05, rod).rotation.z = Math.PI / 2;
@@ -5565,7 +5772,7 @@ const LAKE = {
         // The little yellow chick hides in the reeds: now and then the reeds shake, it peeks up and says pip pip (louder when she is near).
         if (ctx.chick) {
           const c = ctx.chick, d = Math.hypot(ctx.sofia.pos.x - 8.6, ctx.sofia.pos.z + 1.2); c.speed = 0; peek -= dt;
-          if (peek <= 0) { peek = d < 9 ? 3 : 6; peekT = 1.2; ctx.engine.poke(ctx.egg, 'shake', { amp: .8 }); if (d < 12) { babble('pip pip', 2.1); GAME.ui.emote({ pos: { x: 8.6, y: 0, z: -1.4 }, h: 1.3 }, d < 9 ? '🐥' : '❓', 1300); } }
+          if (peek <= 0) { peek = d < 9 ? 3 : 6; peekT = 1.2; ctx.engine.poke(ctx.egg, 'shake', { amp: .8 }); if (d < 12) { sfx.animal('kylling'); GAME.ui.emote({ pos: { x: 8.6, y: 0, z: -1.4 }, h: 1.3 }, d < 9 ? '🐥' : '❓', 1300); } }
           peekT = Math.max(0, peekT - dt); c.inner.position.y = (peekT > 0 ? Math.sin(Math.min(1, (1.2 - peekT) / 1.2) * Math.PI) * .7 : 0) + Math.abs(Math.sin(time * 5)) * .04; c.update(dt, time);
         }
       },
@@ -5913,7 +6120,7 @@ async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
         look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
         if (k >= 1) { // there: the car is parked and its name pops up; the camera glides to the place's own view
           parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look);
-          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.sparkle();
+          ui.arrive?.(`${place.emoji} ${place.name}`); sfx.arrive();
         }
       } else {
         parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.6));
@@ -5948,7 +6155,13 @@ const painter = createPainter();
 setSfxGate(() => SAVE.settings.sfx);
 setVoiceGate(() => SAVE.settings.voice);
 const boombox = createBoombox();
-setDucking(on => { music.duck(on); boombox.duck(on); });
+// The music is the soundtrack (score.js), a tune for each place; music.js is still there for the horns, the lullaby and the tooth brushing's dings.
+const soundtrack = createSoundtrack();
+setDucking(on => { soundtrack.duck(on); boombox.duck(on); });
+// Which tune: the place's, the road's on the drive, a hushed one at night; indoors a little softer.
+function tune() { soundtrack.setTheme(sleeping || isNight() ? 'natt' : engine.level?.id === 'veien' ? 'veien' : place.id, { indoor: inside && engine.level?.id !== 'veien' }); }
+// The animals' own voices (audio.js), for the friends and the shop cat and the space dog.
+const VOICE = { pusen: 'katt', fido: 'hund', gris: 'gris', anda: 'and', kylling: 'kylling', stjerne: 'hest' };
 GAME.ui = ui;
 
 // ---------- the day ----------
@@ -6037,7 +6250,7 @@ async function talkFriend(id, n) {
   if (busy || mg.active) return;
   const F = FRIENDS[id], a = n?.actor || friendActor(id), first = meet(id);
   if (isNight() && !SAVE.party.includes(id)) { a.act('sleep'); return ui.talk(a, { name: F.name, text: 'Zzz … God natt, Sofia!', pitch: F.pitch }); }
-  a.act('hop');
+  a.act('hop'); if (VOICE[id]) sfx.animal(VOICE[id]);
   const choices = [];
   if (id === 'ludvig' && place.id === 'ludvig') choices.push({ label: '🎲 LEKE', value: 'play' });
   if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
@@ -6058,7 +6271,7 @@ async function giveTo(id, a) {
   const from = engine.screen(s.pos.x, 1.4, s.pos.z), to = engine.screen(a.pos.x, a.h * .8, a.pos.z), f = el('div', 'flyitem', ITEMS[item].emoji);
   f.style.left = from.x + 'px'; f.style.top = from.y + 'px'; document.body.appendChild(f);
   requestAnimationFrame(() => requestAnimationFrame(() => { f.style.left = to.x + 'px'; f.style.top = to.y + 'px'; f.classList.add('go'); }));
-  await wait(750); f.remove(); sfx.pop();
+  await wait(750); f.remove(); sfx.give();
   const wished = SAVE.wish && SAVE.wish.from === id && SAVE.wish.item === item;
   if (wished) {
     SAVE.wish = null; persist(); addStars(3); hud(); a.act('hop'); ui.emote(a, '😍', 2000); ui.confetti(40); sfx.fanfare(); heartUp(id, 'onske');
@@ -6075,7 +6288,7 @@ async function partyMenu(m) {
   if (r === 'home') leaveParty(id);
 }
 GAME.talkFriend = talkFriend;
-GAME.chat = (actor, name, text, pitch = 1) => { actor.act('hop'); return ui.talk(actor, { name, text, pitch }); };
+GAME.chat = (actor, name, text, pitch = 1) => { actor.act('hop'); if (VOICE[actor.id]) sfx.animal(VOICE[actor.id]); return ui.talk(actor, { name, text, pitch }); };
 
 // ---------- games ----------
 const GAMES = {
@@ -6160,6 +6373,7 @@ function enterPlace(def, spawn) {
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
   $('placeName').textContent = def.name;
   SAVE.place = place.id; SAVE.inside = inside; SAVE.room = inside ? def.id : null; persist();
+  tune();
   hud(); updateGerm(true);
   return info;
 }
@@ -6189,7 +6403,7 @@ async function enterCar() {
     onPick: async dest => {
       ui.setActions([]); engine.setInput(false);
       let drive = null;
-      await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); });
+      await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); tune(); });
       await drive;
       let first = false;
       await ui.blink(async () => { first = arrive(dest, 'arrive'); });
@@ -6225,8 +6439,9 @@ function throughDoor() {
 GAME.goIn = async def => {
   if (busy || doorBusy) return;
   if (isNight() && def.outer !== 'hjem') return closedNow();
-  doorBusy = true; sfx.door(); engine.setInput(false);
-  const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true }); // into the doorway as the door opens
+  doorBusy = true; engine.setInput(false);
+  const lu = engine.lastUsed; (lu?.slide ? sfx.slide : lu?.pokes ? sfx.roll : sfx.door)(); // sliding glass, the garage door, or a door on its hinge
+  const dp = doorPoint(lu); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true }); // into the doorway as the door opens
   // Going in to Ludvig: he comes in with her (and so he is with her afterwards, to come home with her).
   if (def.outer === 'ludvig' && !SAVE.party.includes('ludvig') && !isNight()) {
     const L = engine.npcs.find(n => n.id === 'ludvig');
@@ -6465,7 +6680,8 @@ $('game').addEventListener('pointerdown', e => {
 
 async function sleep() {
   busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint();
-  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); } // the music stops when she goes to bed
+  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); if (SAVE.settings.music) soundtrack.play(); } // the music stops when she goes to bed
+  tune();
   const info = engine.info, s = engine.sofia;
   await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
   const forgot = !SAVE.brushedEvening;
@@ -6503,7 +6719,7 @@ async function sleep() {
     engine.setCamera(null); engine.resetCamera();
     await wait(700);
   });
-  sleeping = false; engine.setInput(true); busy = false; engine.refreshNear(); hud();
+  sleeping = false; engine.setInput(true); busy = false; engine.refreshNear(); hud(); tune();
   ui.toast(`☀️ God morgen! DAG ${SAVE.day}`, 3200);
   if (forgot) await loseStreak('Du sovnet uten å pusse tennene i går kveld!');
   else say('God morgen, Sofia! Husk å pusse tennene.');
@@ -6520,8 +6736,8 @@ GAME.checkRewards = checkRewards;
 // The boombox: on, and the funky tune plays until she goes to bed, wherever she goes, and everyone bounces; on again (tapped), and it stops.
 // The tune keeps to the grown-ups' music setting (no sound then, but the bounce); the background music rests while it plays.
 GAME.boombox = () => {
-  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); if (SAVE.settings.music) music.play(); sfx.tap(); ui.toast('📻 Stille igjen.'); return; }
-  boombox.start({ sound: SAVE.settings.music }); music.stop(); SAVE.boombox = true; persist();
+  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); if (SAVE.settings.music) soundtrack.play(); sfx.tap(); ui.toast('📻 Stille igjen.'); return; }
+  boombox.start({ sound: SAVE.settings.music }); soundtrack.stop(); SAVE.boombox = true; persist();
   ui.toast('📻 Musikk til du legger deg! 🎵', 3000); engine.sofia.act('dance', 1.6);
 };
 function checkPlaces() {
@@ -6579,7 +6795,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? music.play() : music.stop(); }; }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
   row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
   const lw = el('select'); for (const n of [3, 4, 5, 6]) lw.appendChild(new Option(n + ' bokstaver', n)); lw.value = SAVE.level.write;
@@ -6638,14 +6854,14 @@ function moods(dt) {
   // A friend who wished for something in the letter thinks of it now and then (a hint of whom to give it to).
   const wish = SAVE.wish?.from === id && ITEMS[SAVE.wish.item];
   ui.emote(a, isNight() ? '💤' : wish && Math.random() < .6 ? '💭' + wish.emoji : pick(MOODS[id]), 1700);
-  if (Math.random() < .35) babble(FRIENDS[id].say, FRIENDS[id].pitch);
+  if (Math.random() < .35) { if (VOICE[id] && Math.random() < .6) sfx.animal(VOICE[id]); else babble(FRIENDS[id].say, FRIENDS[id].pitch); }
 }
 function dayEvents(was) {
   const t = SAVE.t;
   if (was < .1 && t >= .1 && !SAVE.brushedMorning && !saidMorning) { saidMorning = true; ui.hint('🪥 Husk å pusse tennene før klokka 10!', 5000); }
   if (was < MORNING_DEADLINE && t >= MORNING_DEADLINE && !SAVE.brushedMorning) loseStreak('Du glemte å pusse tennene i morges!');
   if (was < EVENING_CALL && t >= EVENING_CALL && !saidEvening) { saidEvening = true; ui.banner({ icon: '🌇', title: 'DET ER KVELD', text: place.id === 'hjem' ? (inside ? 'Puss tennene og legg deg.' : 'Gå inn, puss tennene og legg deg.') : 'Kjør hjem, puss tennene og legg deg.', ok: 'OK 🏠', sound: 'sparkle', speak: 'Det er kveld, Sofia. Nå skal vi hjem, pusse tennene og legge oss.' }); }
-  if (was < 1 && t >= 1 && !saidNight) { saidNight = true; ui.toast('🌙 Nå er det natt. Alle sover. Kjør hjem og legg deg!', 5000); say('Nå er det natt. Alle sover. Kjør hjem og legg deg!'); for (const n of engine.npcs) n.actor.act('sleep', 4); }
+  if (was < 1 && t >= 1 && !saidNight) { saidNight = true; tune(); ui.toast('🌙 Nå er det natt. Alle sover. Kjør hjem og legg deg!', 5000); say('Nå er det natt. Alle sover. Kjør hjem og legg deg!'); for (const n of engine.npcs) n.actor.act('sleep', 4); }
 }
 
 engine.on('near', list => {
@@ -6690,7 +6906,7 @@ function begin() {
 $('loading').textContent = '';
 $('startBtn').onclick = async () => {
   unlockAudio(); unlockVoice(); music.preloadHorns?.();
-  if (SAVE.boombox && has('boombox')) boombox.start({ sound: SAVE.settings.music }); else if (SAVE.settings.music) music.play(); // still playing from before
+  tune(); if (SAVE.boombox && has('boombox')) boombox.start({ sound: SAVE.settings.music }); else if (SAVE.settings.music) soundtrack.play(); // still playing from before
   $('start').classList.add('hidden'); $('hud').classList.remove('hidden');
   paused = false; begin(); hud();
   if (SAVE.day === 1 && SAVE.t < .02 && !SAVE.visits.hjem) {
@@ -6703,7 +6919,7 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { sfx, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
 
 return{};})();
 const {}=__m_game_main_js;

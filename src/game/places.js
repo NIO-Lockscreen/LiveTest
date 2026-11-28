@@ -168,7 +168,7 @@ export const LAKE = {
     door(ctx, LAKE, { x: K.door.x + .2, z: K.door.z, obj: K.group, door: K.hinge, sign: 'KIOSK' });
     // The big duck of Lianvannet (duck.js), swimming round out on the water.
     const duck = createDuck(T); duck.group.scale.setScalar(.38); group.add(duck.group); duck.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { babble('Kvakk kvakk!', 1.1); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
+    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { sfx.animal('and'); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
     // A fishing rod and a bucket at the end of the jetty.
     const rod = new T.Group(); rod.position.set(-4.3, .26, -3.2); group.add(rod);
     const pole = kit.cyl(.03, 2.4, '#6b4a35', 0, 0, 0, rod); pole.rotation.x = -.7; pole.position.set(0, .3, -.6); kit.cyl(.08, .06, '#c9573f', 0, .25, .05, rod).rotation.z = Math.PI / 2;
@@ -196,7 +196,7 @@ export const LAKE = {
         // The little yellow chick hides in the reeds: now and then the reeds shake, it peeks up and says pip pip (louder when she is near).
         if (ctx.chick) {
           const c = ctx.chick, d = Math.hypot(ctx.sofia.pos.x - 8.6, ctx.sofia.pos.z + 1.2); c.speed = 0; peek -= dt;
-          if (peek <= 0) { peek = d < 9 ? 3 : 6; peekT = 1.2; ctx.engine.poke(ctx.egg, 'shake', { amp: .8 }); if (d < 12) { babble('pip pip', 2.1); GAME.ui.emote({ pos: { x: 8.6, y: 0, z: -1.4 }, h: 1.3 }, d < 9 ? '🐥' : '❓', 1300); } }
+          if (peek <= 0) { peek = d < 9 ? 3 : 6; peekT = 1.2; ctx.engine.poke(ctx.egg, 'shake', { amp: .8 }); if (d < 12) { sfx.animal('kylling'); GAME.ui.emote({ pos: { x: 8.6, y: 0, z: -1.4 }, h: 1.3 }, d < 9 ? '🐥' : '❓', 1300); } }
           peekT = Math.max(0, peekT - dt); c.inner.position.y = (peekT > 0 ? Math.sin(Math.min(1, (1.2 - peekT) / 1.2) * Math.PI) * .7 : 0) + Math.abs(Math.sin(time * 5)) * .04; c.update(dt, time);
         }
       },

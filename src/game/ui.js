@@ -98,7 +98,7 @@ export function createUI(engine) {
   }
   let panelClose = null;
   function panel(title, build, onClose = null) {
-    $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = '';
+    $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = ''; sfx.page();
     $('panel').classList.remove('hidden'); engine.setInput(false);
     // close(true) from a choice inside the panel; the ✕ closes it without a choice, and only then is onClose called.
     panelClose = (chosen = false) => { $('panel').classList.add('hidden'); engine.setInput(true); panelClose = null; if (!chosen) onClose?.(); };

@@ -149,6 +149,33 @@ Knappen med fire hjørner (øverst til høyre, og på startskjermen) gjør spill
 fullskjerm. Der den ikke finnes (iPhone), forteller knappen hvordan man legger spillet på Hjem-skjermen (Del ⬆️, «Legg til på Hjem-skjerm»),
 som åpner det i fullskjerm. Kjører spillet fra Hjem-skjermen, er knappen borte.
 
+## Lyd og musikk
+
+Alt er laget i spillet med Web Audio, uten lydfiler (unntatt tutene fra bilspillet).
+
+**Musikk for hvert sted** (`score.js`), som tones over når hun bytter sted, og er litt mykere og dempet innendørs:
+
+| Sted | Låt |
+|---|---|
+| Hjem | Koselig spilledåse over myke akkorder, F-dur, 74 slag |
+| KIWI | Hoppende marimba med gående bass, plukk på offbeat, shaker og klapp |
+| Barnehagen | Xylofon og ukulele, knips og klapp |
+| Ludvig | Glad synth-pop med pulserende bass |
+| Lianvannet | Fløyte over harpe-arpeggio, rolig |
+| Bondegården | Banjo med «bom-tsjikk»-bass |
+| Ishallen | Skøytevals i 3/4 med bjelle og strykere |
+| Rakettbasen | Romsynth med arpeggio og ekko, i moll |
+| Kjøreturen | Drivende reiselåt |
+| Natta | En dempet, langsom natt-låt |
+
+Melodiene lages mens de spilles, i fraser som A A B A, så de gjentar seg nok til å sette seg, og en ny variant kommer hvert sekstende takt.
+Boomboxen tar over når den spiller.
+
+**Lydeffekter** (`audio.js`): et lite rom og en kompressor gir varme og jevnt nivå, og hver lyd varierer litt så den ikke blir mas. Treklokk for trykk,
+bjeller for stjerner og mynter, marimba for riktig svar, ekte sus og plask. Dører knirker og smekker i lås, skyvedørene på KIWI sier pssst med
+butikkens bjelle, garasjeporten ruller. Egne lyder for å plukke opp ting, gi gaver, penselstrøk, panel, ankomst og myke skritt (gress ute, tre
+inne). Dyrene har egne stemmer: mjau, voff, nøff, kvakk, pip, kakaka, bæ, mø og vrinsk, både vennene og dyrene på gården.
+
 ## For voksne
 
 🎒 øverst til høyre åpner sekken (venner, samling, steder) og ⚙️ For voksne: dagens lengde, musikk, lyd, stemme, ordlengde for lesing og skriving, «Hopp til kveld», og nullstilling (låst bak et gangestykke). Der står også hvor mange ord hun har fått riktig på første forsøk.

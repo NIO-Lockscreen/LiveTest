@@ -40,6 +40,7 @@ export function createPainter() {
       if (!drawing) return; const [x, y] = at(e), d = drawing;
       if (Math.hypot(x - d.x, y - d.y) < 2) return;
       hue += Math.hypot(x - d.x, y - d.y) * .6;
+      const now = performance.now(); if (now - (d.sound || 0) > 120) { d.sound = now; sfx.brush(); }
       q.strokeStyle = ink(); q.lineWidth = tool === 'rubber' ? size * 1.6 : size; q.lineCap = q.lineJoin = 'round';
       const mx = (d.x + x) / 2, my = (d.y + y) / 2; q.beginPath(); q.moveTo(d.mx, d.my); q.quadraticCurveTo(d.x, d.y, mx, my); q.stroke();
       Object.assign(d, { x, y, mx, my });

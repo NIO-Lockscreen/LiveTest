@@ -27,7 +27,7 @@ export function createBag({ engine, ui }) {
     const f = el('div', 'flyitem', emoji); document.body.appendChild(f);
     f.style.left = p.x + 'px'; f.style.top = p.y + 'px';
     requestAnimationFrame(() => requestAnimationFrame(() => { f.style.left = (bagEl.left + bagEl.width / 2) + 'px'; f.style.top = (bagEl.top + bagEl.height / 2) + 'px'; f.classList.add('go'); }));
-    setTimeout(() => { f.remove(); const b = $('menuBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); sfx.coin(); }, 750);
+    setTimeout(() => { f.remove(); const b = $('menuBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); sfx.collect(); }, 750);
   }
   // Put n of a thing in the bag (from: where in the world it came from). False when there is no room for it.
   function add(id, n = 1, from = null) {
