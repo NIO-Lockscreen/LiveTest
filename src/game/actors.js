@@ -15,6 +15,11 @@ const DEFS = {
   stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
 };
 
+// The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time: squashed flat on the beat, stretched tall in the
+// little hop between, a sway from side to side every two beats, and persons pump their arms. main.js sets it every frame.
+export const GROOVE = { on: false, beat: 0 };
+export function grooveSquish(beat) { const f = beat - Math.floor(beat), sq = Math.exp(-f * 8) * .2, st = Math.sin(Math.PI * f) * .09; return { y: 1 - sq + st, w: 1 + sq * .55 - st * .35, hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) }; }
+
 export class Actor {
   constructor(T, id, opts = {}) {
     const def = DEFS[id] || DEFS.sofia;
@@ -65,7 +70,12 @@ export class Actor {
     // Lying in bed, on her back, head to the headboard (with heading π): eyes closed, a slow breath.
     if (this.pose === 'lie') { inner.rotation.set(Math.PI / 2, 0, 0); inner.position.set(0, .22 + Math.sin(time * 1.6) * .008, 0); speed = 0; wave = 0; }
     if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
-    if (this.seat != null) { speed = 0; inner.scale.y = 1; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
+    if (GROOVE.on && this.pose !== 'lie') {
+      const g = grooveSquish(GROOVE.beat);
+      inner.scale.y *= g.y; inner.scale.x *= g.w; inner.scale.z *= g.w; inner.rotation.z += g.sway * .06;
+      if (this.seat == null) inner.position.y += g.hop * (this.def.kind === 'person' ? .17 : .12) * (speed > .5 ? .5 : 1);
+    }
+    if (this.seat != null) { speed = 0; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
     this.group.rotation.y = this.heading;
     const s = this.def.scale;
     if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);
@@ -74,6 +84,7 @@ export class Actor {
     const M = this.model;
     if (M.legs && M.arms && this.def.kind === 'person') {
       if (this.seat != null) { for (const l of M.legs) { l.rotation.x = 1.35; l.rotation.z = 0; } if (!wave) for (const a of M.arms) a.rotation.x = .45; }
+      if (GROOVE.on && !wave && !this.action && this.speed < .5 && this.pose !== 'lie') { const g = grooveSquish(GROOVE.beat); M.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.5 + g.hop * .7); a.rotation.x = -.3; }); }
       if (this.action === 'reach') { const e = Math.sin(clamp(this.actT / this.actDur) * Math.PI); for (const a of M.arms) { a.rotation.x = lerp(a.rotation.x, 1.25, e); a.rotation.z *= 1 - e; } }
       if (this.arm) { const a = M.arms[1], [x, y, z] = this.arm.to, k = clamp(this.arm.k), sx = a.position.x, sy = a.position.y, sz = a.position.z;
         const dx = lerp(0, x - sx, k), dy = lerp(-1, y - sy, k), dz = lerp(-.45, z - sz, k); aimArm(a, dx, dy, dz); }

@@ -14,6 +14,8 @@ function ac() {
   return ctx;
 }
 export function unlockAudio() { ac(); }
+// The game's own audio context and its output (the boombox plays through it: it is unlocked by START, so it may start from any tap later).
+export function audioOut() { const c = ac(); return c ? { ctx: c, out } : null; }
 let sfxOn = () => true;
 export function setSfxGate(fn) { sfxOn = fn; }
 function tone(f, d = 0, len = .15, vol = .12, type = 'sine', slide = 0) {

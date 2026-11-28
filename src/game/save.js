@@ -25,6 +25,7 @@ export const UNLOCKS = {
   bubbles: { kind: 'behind', name: 'SÅPEBOBLER', emoji: '🫧', how: 'Bli venn med Ludvig', price: 40 },
   horn: { kind: 'extra', name: 'TUT', emoji: '📯', how: 'Barnehagen', price: 15 },
   hover: { kind: 'extra', name: 'SVEVEBIL', emoji: '⚡', how: '30 tannpuss på rad', price: 0 },
+  boombox: { kind: 'extra', name: 'BOOMBOX', emoji: '📻', how: 'Samle 12 ⭐', price: 0 },
 };
 for (const [name, hex] of CAR_COLOURS) if (hex !== '#14171c') UNLOCKS['col_' + name] = { kind: 'colour', name, hex, emoji: '🎨', how: 'Kjøp i garasjen', price: hex === 'rainbow' ? 45 : 6 };
 

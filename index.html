@@ -2181,6 +2181,7 @@ const UNLOCKS = {
   bubbles: { kind: 'behind', name: 'SÅPEBOBLER', emoji: '🫧', how: 'Bli venn med Ludvig', price: 40 },
   horn: { kind: 'extra', name: 'TUT', emoji: '📯', how: 'Barnehagen', price: 15 },
   hover: { kind: 'extra', name: 'SVEVEBIL', emoji: '⚡', how: '30 tannpuss på rad', price: 0 },
+  boombox: { kind: 'extra', name: 'BOOMBOX', emoji: '📻', how: 'Samle 12 ⭐', price: 0 },
 };
 for (const [name, hex] of CAR_COLOURS) if (hex !== '#14171c') UNLOCKS['col_' + name] = { kind: 'colour', name, hex, emoji: '🎨', how: 'Kjøp i garasjen', price: hex === 'rainbow' ? 45 : 6 };
 
@@ -2362,6 +2363,8 @@ function ac() {
   return ctx;
 }
 function unlockAudio() { ac(); }
+// The game's own audio context and its output (the boombox plays through it: it is unlocked by START, so it may start from any tap later).
+function audioOut() { const c = ac(); return c ? { ctx: c, out } : null; }
 let sfxOn = () => true;
 function setSfxGate(fn) { sfxOn = fn; }
 function tone(f, d = 0, len = .15, vol = .12, type = 'sine', slide = 0) {
@@ -2460,8 +2463,8 @@ function getMusic() {
   return music;
 }
 
-return{unlockAudio,setSfxGate,sfx,babble,setVoiceGate,setDucking,say,unlockVoice,hush,getMusic};})();
-const {unlockAudio,setSfxGate,sfx,babble,setVoiceGate,setDucking,say,unlockVoice,hush,getMusic}=__m_game_audio_js;
+return{unlockAudio,audioOut,setSfxGate,sfx,babble,setVoiceGate,setDucking,say,unlockVoice,hush,getMusic};})();
+const {unlockAudio,audioOut,setSfxGate,sfx,babble,setVoiceGate,setDucking,say,unlockVoice,hush,getMusic}=__m_game_audio_js;
 // ---- game/look.js
 const __m_game_look_js=(function(){
 // Light and colour through the day. Ten minutes of play go from 07:00 to 21:00 (SAVE.t from 0 to 1); after that it is night until she sleeps.
@@ -2873,6 +2876,11 @@ const DEFS = {
   stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
 };
 
+// The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time: squashed flat on the beat, stretched tall in the
+// little hop between, a sway from side to side every two beats, and persons pump their arms. main.js sets it every frame.
+const GROOVE = { on: false, beat: 0 };
+function grooveSquish(beat) { const f = beat - Math.floor(beat), sq = Math.exp(-f * 8) * .2, st = Math.sin(Math.PI * f) * .09; return { y: 1 - sq + st, w: 1 + sq * .55 - st * .35, hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) }; }
+
 class Actor {
   constructor(T, id, opts = {}) {
     const def = DEFS[id] || DEFS.sofia;
@@ -2923,7 +2931,12 @@ class Actor {
     // Lying in bed, on her back, head to the headboard (with heading π): eyes closed, a slow breath.
     if (this.pose === 'lie') { inner.rotation.set(Math.PI / 2, 0, 0); inner.position.set(0, .22 + Math.sin(time * 1.6) * .008, 0); speed = 0; wave = 0; }
     if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
-    if (this.seat != null) { speed = 0; inner.scale.y = 1; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
+    if (GROOVE.on && this.pose !== 'lie') {
+      const g = grooveSquish(GROOVE.beat);
+      inner.scale.y *= g.y; inner.scale.x *= g.w; inner.scale.z *= g.w; inner.rotation.z += g.sway * .06;
+      if (this.seat == null) inner.position.y += g.hop * (this.def.kind === 'person' ? .17 : .12) * (speed > .5 ? .5 : 1);
+    }
+    if (this.seat != null) { speed = 0; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
     this.group.rotation.y = this.heading;
     const s = this.def.scale;
     if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);
@@ -2932,6 +2945,7 @@ class Actor {
     const M = this.model;
     if (M.legs && M.arms && this.def.kind === 'person') {
       if (this.seat != null) { for (const l of M.legs) { l.rotation.x = 1.35; l.rotation.z = 0; } if (!wave) for (const a of M.arms) a.rotation.x = .45; }
+      if (GROOVE.on && !wave && !this.action && this.speed < .5 && this.pose !== 'lie') { const g = grooveSquish(GROOVE.beat); M.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.5 + g.hop * .7); a.rotation.x = -.3; }); }
       if (this.action === 'reach') { const e = Math.sin(clamp(this.actT / this.actDur) * Math.PI); for (const a of M.arms) { a.rotation.x = lerp(a.rotation.x, 1.25, e); a.rotation.z *= 1 - e; } }
       if (this.arm) { const a = M.arms[1], [x, y, z] = this.arm.to, k = clamp(this.arm.k), sx = a.position.x, sy = a.position.y, sz = a.position.z;
         const dx = lerp(0, x - sx, k), dy = lerp(-1, y - sy, k), dz = lerp(-.45, z - sz, k); aimArm(a, dx, dy, dz); }
@@ -2985,8 +2999,8 @@ function createParty(T, scene) {
   };
 }
 
-return{Actor,createGerm,createParty};})();
-const {Actor,createGerm,createParty}=__m_game_actors_js;
+return{GROOVE,grooveSquish,Actor,createGerm,createParty};})();
+const {GROOVE,grooveSquish,Actor,createGerm,createParty}=__m_game_actors_js;
 // ---- game/engine.js
 const __m_game_engine_js=(function(){
 // The world: one Three.js scene, a camera that follows Sofia from above and in front (the cosy, tilted view of a toy town),
@@ -3713,6 +3727,74 @@ function paintingTexture(T, url) {
 
 return{createPainter,paintingTexture};})();
 const {createPainter,paintingTexture}=__m_game_paint_js;
+// ---- game/boombox.js
+const __m_game_boombox_js=(function(){
+// The boombox (28 November 2026): a reward that turns up at home. Switched on, it plays a funky tune until Sofia goes to bed, wherever she
+// goes, and while it plays everyone in the town does the squish bounce to the beat (actors.js, GROOVE).
+// The tune is made here with Web Audio, no files: 112 beats a minute, four bars round and round in E (an Em7 and A7 vamp): a kick, a snare
+// with ghost notes, sixteenth hi-hats, a slap-ish bass, chord stabs on the off-beats, and a little synth hook every other two bars.
+const BPM = 112, BEAT = 60 / BPM, STEP = BEAT / 4;
+const E2 = 82.41, G2 = 98, A2 = 110, B2 = 123.47, D3 = 146.83, E3 = 164.81, A1 = 55, CS3 = 138.59;
+// [step, frequency, length in steps] for the bass, bar by bar (A: Em7, B: A7).
+const BASS_A = [[0, E2, 2], [2, E3, 1], [3, E2, 1], [6, G2, 1], [7, A2, 1], [8, E2, 2], [10, D3, 1], [11, E3, 1], [13, B2, 1], [14, A2, 1], [15, G2, 1]];
+const BASS_B = [[0, A1, 2], [2, A2, 1], [3, A1, 1], [6, E2, 1], [7, G2, 1], [8, A1, 2], [10, E2, 1], [11, A2, 1], [13, CS3, 1], [14, B2, 1], [15, G2, 1]];
+const EM7 = [164.81, 196, 246.94, 293.66], A7 = [220, 277.18, 329.63, 392];
+const HOOK = [[[0, 493.88, 2], [2, 587.33, 2], [4, 493.88, 2], [6, 440, 2], [8, 392, 3], [12, 329.63, 3]], [[0, 440, 2], [2, 493.88, 2], [4, 440, 2], [6, 392, 2], [8, 329.63, 6]]];
+
+function createBoombox() {
+  let on = false, bus = null, ctx = null, noise = null, timer = null, step = 0, next = 0, t0 = 0, wall0 = 0, mute = false, duck = false;
+  function setup() {
+    const a = audioOut(); if (!a) return false; ctx = a.ctx;
+    if (!bus) { bus = ctx.createGain(); bus.gain.value = 0; bus.connect(a.out); const n = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; noise = n; }
+    return true;
+  }
+  const env = (g, t, peak, len, attack = .004) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(.0008, t + len); };
+  function kick(t) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(44, t + .14); env(g, t, .95, .32, .002); o.connect(g).connect(bus); o.start(t); o.stop(t + .34); }
+  function hiss(t, len, vol, type, freq, q = .8) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, vol, len, .002); s.connect(f).connect(g).connect(bus); s.start(t, Math.random() * .5); s.stop(t + len + .02); }
+  function snare(t, v) { hiss(t, .17, .55 * v, 'bandpass', 1900, .7); const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + .08); env(g, t, .35 * v, .09); o.connect(g).connect(bus); o.start(t); o.stop(t + .1); }
+  function bass(t, f, len) {
+    const o = ctx.createOscillator(), s = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), d = Math.max(.1, len * STEP * .92);
+    o.type = 'sawtooth'; o.frequency.value = f; s.type = 'sine'; s.frequency.value = f / 2 > 30 ? f / 2 : f; fl.type = 'lowpass'; fl.Q.value = 9; fl.frequency.setValueAtTime(2200, t); fl.frequency.exponentialRampToValueAtTime(240, t + .12);
+    env(g, t, .42, d, .003); o.connect(fl); s.connect(fl); fl.connect(g).connect(bus); o.start(t); s.start(t); o.stop(t + d + .02); s.stop(t + d + .02);
+  }
+  function stab(t, chord) {
+    for (const f of chord) for (const det of [-6, 6]) { const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = f; o.detune.value = det; fl.type = 'lowpass'; fl.frequency.setValueAtTime(2600, t); fl.frequency.exponentialRampToValueAtTime(700, t + .15); env(g, t, .028, .17); o.connect(fl).connect(g).connect(bus); o.start(t); o.stop(t + .2); }
+  }
+  function lead(t, f, len) {
+    const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), d = len * STEP;
+    o.type = 'sawtooth'; o.frequency.value = f; v.frequency.value = 6; vg.gain.value = 5; v.connect(vg).connect(o.detune);
+    fl.type = 'bandpass'; fl.Q.value = 3; fl.frequency.setValueAtTime(600, t); fl.frequency.linearRampToValueAtTime(2400, t + d * .5); fl.frequency.linearRampToValueAtTime(900, t + d); // a little wah
+    env(g, t, .12, d, .01); o.connect(fl).connect(g).connect(bus); o.start(t); v.start(t); o.stop(t + d + .05); v.stop(t + d + .05);
+  }
+  // One sixteenth: everything that plays on it.
+  function play(i, t) {
+    const s = i % 16, bar = Math.floor(i / 16) % 4, chordBar = bar % 2;
+    if ([0, 7, 8, 13].includes(s) || (bar === 3 && s === 15)) kick(t);
+    if (s === 4 || s === 12) snare(t, 1); else if (s === 10 || s === 15) snare(t, .22);
+    hiss(t, s === 14 && bar % 2 ? .2 : .045, s % 2 ? .07 : .13, 'highpass', 7200);
+    for (const [st, f, len] of chordBar ? BASS_B : BASS_A) if (st === s) bass(t, f, len);
+    if (s === 6 || s === 14 || (s === 3 && bar % 2)) stab(t, chordBar ? A7 : EM7);
+    if (bar >= 2) for (const [st, f, len] of HOOK[bar - 2]) if (st === s) lead(t, f, len);
+  }
+  function tick() { if (!on || !ctx) return; while (next < ctx.currentTime + .15) { play(step, next); step++; next += STEP; } }
+  function level() { if (bus && ctx) bus.gain.setTargetAtTime(on && !mute ? (duck ? .22 : .62) : 0, ctx.currentTime, .08); }
+  return {
+    get on() { return on; },
+    // Switch on: sound if music is allowed (the grown-ups' setting), the beat (for the bouncing) either way.
+    start({ sound = true } = {}) {
+      if (on) return; on = true; mute = !sound; wall0 = performance.now();
+      if (setup()) { if (ctx.state === 'suspended') ctx.resume(); step = 0; next = ctx.currentTime + .08; t0 = next; level(); clearInterval(timer); timer = setInterval(tick, 25); tick(); }
+    },
+    stop() { if (!on) return; on = false; level(); clearInterval(timer); timer = null; },
+    setSound(sound) { mute = !sound; level(); },
+    duck(d) { duck = !!d; level(); },
+    // Where in the beat we are now (beats since the start): the audio clock when there is sound, else the wall clock.
+    beat() { if (!on) return 0; return ctx && !mute ? Math.max(0, (ctx.currentTime - t0) / BEAT) : (performance.now() - wall0) / 1000 / BEAT; },
+  };
+}
+
+return{createBoombox};})();
+const {createBoombox}=__m_game_boombox_js;
 // ---- game/interact.js
 const __m_game_interact_js=(function(){
 // Props: nearly everything in the town can be tapped. A prop has no button and no star: it just does something, with an animation, a sound
@@ -4533,6 +4615,22 @@ const HOUSE = {
     ctx.wall(-2.7, -4.6, -.1, -3.7);
     const lampG = new T.Group(); group.add(lampG);
     kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
+    // The boombox (a reward, at 12 stars): on the floor under the window, hot pink, with two speakers that pump to the beat, a cassette deck,
+    // buttons, a handle, an aerial and a row of lights that jump with the music. It is not there until she has it.
+    const bb = new T.Group(); bb.position.set(.8, 0, -3.65); group.add(bb);
+    const bbBody = new T.Group(); bb.add(bbBody);
+    const chrome = kit.mat('#d7dcdf', { rough: .25, metal: .7 });
+    kit.box(1.5, .74, .46, '#ff5fa2', 0, 0, 0, bbBody); kit.box(1.42, .6, .04, '#2b2b2b', 0, .07, .23, bbBody);
+    const cones = [-.44, .44].map(sx => { const c = new T.Group(); c.position.set(sx, .37, .25); bbBody.add(c);
+      kit.mesh(kit.G.torus, chrome, 0, 0, 0, .22, .22, .3, c, false); const k = kit.mesh(kit.G.cyl, kit.mat('#3a3f45'), 0, 0, 0, .2, .04, .2, c, false); k.rotation.x = Math.PI / 2; kit.ball(.06, chrome, 0, 0, .03, c); return c; });
+    kit.box(.34, .22, .03, '#cfd8e2', 0, .41, .25, bbBody); for (const sx of [-.07, .07]) { const r = kit.mesh(kit.G.cyl, kit.mat('#5a6066'), sx, .52, .27, .04, .02, .04, bbBody, false); r.rotation.x = Math.PI / 2; }
+    const eq = []; for (let i = 0; i < 6; i++) { const m = new T.MeshBasicMaterial({ color: ['#5ccf66', '#5ccf66', '#ffd23a', '#ffd23a', '#ff8a2c', '#e5373a'][i] }); eq.push(kit.mesh(kit.G.box, m, -.15 + i * .06, .14, .26, .04, .1, .02, bbBody, false)); }
+    for (let i = 0; i < 5; i++) kit.box(.12, .06, .1, ['#ffd23a', '#41a7f4', '#5ccf66', '#e5373a', '#b06ad9'][i], -.3 + i * .15, .74, .05, bbBody);
+    const hdl = kit.mesh(new T.TorusGeometry(.55, .04, 8, 24, Math.PI), chrome, 0, .74, -.05, 1, .55, 1, bbBody); void hdl;
+    const aer = kit.cyl(.012, .9, chrome, .6, .74, -.1, bbBody); aer.rotation.z = -.5;
+    ctx.collide(.8, -3.65, .7);
+    ctx.thing({ id: 'boombox', x: .8, z: -2.6, r: 1.7, h: 1.2, sign: 'BOOMBOX', emoji: '📻', label: () => GROOVE.on ? 'STOPP' : 'MUSIKK', cls: 'pink', obj: bb, anim: 'hop', when: () => has('boombox'), action: () => GAME.boombox() });
+    let bbShown = has('boombox'), lastBeat = -1; bb.visible = bbShown;
     // The front door, front left.
     ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
@@ -4542,6 +4640,12 @@ const HOUSE = {
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
+        // The boombox: there once she has it (a hop as it appears), pumping with the beat while it plays, with notes flying out.
+        if (has('boombox') !== bbShown) { bbShown = has('boombox'); bb.visible = bbShown; if (bbShown) { ctx.engine.poke(bb, 'hop'); sfx.sparkle(); } }
+        if (GROOVE.on) {
+          const g = grooveSquish(GROOVE.beat); bbBody.scale.set(g.w, g.y, g.w); for (const c of cones) c.scale.set(1 + (1 - g.y) * 1.6, 1 + (1 - g.y) * 1.6, 1 + (1 - g.y) * 4);
+          const b = Math.floor(GROOVE.beat); if (b !== lastBeat) { lastBeat = b; eq.forEach((m, i) => { m.scale.y = .03 + Math.random() * .2 * (1 - i * .08); m.position.y = .09 + m.scale.y / 2; }); if (b % 2 === 0 && bb.visible) GAME.ui.emote({ pos: { x: .8 + (Math.random() - .5), y: 0, z: -3.6 }, h: 1.1 }, Math.random() < .5 ? '🎵' : '🎶', 1300); }
+        } else if (bbBody.scale.y !== 1) { bbBody.scale.set(1, 1, 1); for (const c of cones) c.scale.set(1, 1, 1); }
         const hr = hourOf(Math.min(SAVE.t, 1.2)); minH.rotation.z = -(hr % 1) * Math.PI * 2; hourH.rotation.z = -(hr % 12) / 12 * Math.PI * 2;
         for (const hh of [hourH, minH]) { const L = hh === hourH ? .085 : .125; hh.children[0].position.set(0, L, 0); }
       },
@@ -5823,7 +5927,8 @@ const bag = createBag({ engine, ui }); GAME.bag = bag;
 const painter = createPainter();
 setSfxGate(() => SAVE.settings.sfx);
 setVoiceGate(() => SAVE.settings.voice);
-setDucking(on => music.duck(on));
+const boombox = createBoombox();
+setDucking(on => { music.duck(on); boombox.duck(on); });
 GAME.ui = ui;
 
 // ---------- the day ----------
@@ -5856,7 +5961,7 @@ async function unlock(id, { quiet = false } = {}) {
   if (id === 'hover') SAVE.hover = true;
   if (u.kind === 'colour') { SAVE.colour = u.hex; SAVE.skin = null; }
   persist(); applyCar(); hud();
-  if (!quiet) await ui.banner({ icon: u.kind === 'colour' ? '🎨' : u.emoji, title: 'NY: ' + u.name, text: u.kind === 'ride' ? RIDE_TEXT[id] || '' : u.kind === 'colour' ? 'En ny farge på bilen. Velg den i garasjen.' : id === 'kiwi' ? 'Bilen er grønn som KIWI!' : id === 'trail' ? 'Et regnbuespor bak bilen!' : id === 'bubbles' ? 'Såpebobler bak bilen!' : id === 'horn' ? 'Trykk TUT når du kjører!' : id === 'hover' ? 'Bilen svever over veien!' : '', speak: u.kind === 'ride' ? RIDE_TEXT[id] : null });
+  if (!quiet) await ui.banner({ icon: u.kind === 'colour' ? '🎨' : u.emoji, title: 'NY: ' + u.name, text: u.kind === 'ride' ? RIDE_TEXT[id] || '' : u.kind === 'colour' ? 'En ny farge på bilen. Velg den i garasjen.' : id === 'kiwi' ? 'Bilen er grønn som KIWI!' : id === 'trail' ? 'Et regnbuespor bak bilen!' : id === 'bubbles' ? 'Såpebobler bak bilen!' : id === 'horn' ? 'Trykk TUT når du kjører!' : id === 'hover' ? 'Bilen svever over veien!' : id === 'boombox' ? 'Den står hjemme i rommet ditt. Trykk på den, så danser alle!' : '', speak: u.kind === 'ride' ? RIDE_TEXT[id] : null });
   return true;
 }
 GAME.unlock = unlock;
@@ -6340,6 +6445,7 @@ $('game').addEventListener('pointerdown', e => {
 
 async function sleep() {
   busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint();
+  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); } // the music stops when she goes to bed
   const info = engine.info, s = engine.sofia;
   await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
   const forgot = !SAVE.brushedEvening;
@@ -6385,7 +6491,21 @@ async function sleep() {
 }
 
 // ---------- places opening up ----------
+// The boombox comes at 12 stars, and stands at home.
+async function checkRewards() {
+  if (has('boombox') || SAVE.totalStars < 12 || mg.active) return;
+  await unlock('boombox'); if (!inside || place.id !== 'hjem') ui.hint('📻 Boomboxen står hjemme, i rommet ditt!', 5000);
+}
+GAME.checkRewards = checkRewards;
+// The boombox: on, and the funky tune plays until she goes to bed, wherever she goes, and everyone bounces; on again (tapped), and it stops.
+// The tune keeps to the grown-ups' music setting (no sound then, but the bounce); the background music rests while it plays.
+GAME.boombox = () => {
+  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); if (SAVE.settings.music) music.play(); sfx.tap(); ui.toast('📻 Stille igjen.'); return; }
+  boombox.start({ sound: SAVE.settings.music }); music.stop(); SAVE.boombox = true; persist();
+  ui.toast('📻 Musikk til du legger deg! 🎵', 3000); engine.sofia.act('dance', 1.6);
+};
 function checkPlaces() {
+  setTimeout(checkRewards, 1200);
   for (const p of PLACES) {
     const key = 'open_' + p.id;
     if (p.need && !SAVE[key] && SAVE.totalStars >= p.need) { SAVE[key] = true; persist(); setTimeout(() => ui.banner({ icon: p.emoji, title: 'NYTT STED: ' + p.name, text: 'Sett deg i bilen og kjør dit!', speak: 'Et nytt sted! ' + p.name.toLowerCase() }), 600); }
@@ -6439,7 +6559,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') c.checked ? music.play() : music.stop(); }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? music.play() : music.stop(); }; }; }
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
   row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
   const lw = el('select'); for (const n of [3, 4, 5, 6]) lw.appendChild(new Option(n + ' bokstaver', n)); lw.value = SAVE.level.write;
@@ -6465,6 +6585,9 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
+  // The boombox's beat for everyone's bounce; the car bounces too.
+  GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
+  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat); vehicle.car.scale.set(g.w, g.y, g.w); } else if (vehicle.car.scale.y !== 1) vehicle.car.scale.set(1, 1, 1);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
   ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt); idle(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
@@ -6525,7 +6648,8 @@ function begin() {
 }
 $('loading').textContent = '';
 $('startBtn').onclick = async () => {
-  unlockAudio(); unlockVoice(); if (SAVE.settings.music) music.play(); music.preloadHorns?.();
+  unlockAudio(); unlockVoice(); music.preloadHorns?.();
+  if (SAVE.boombox && has('boombox')) boombox.start({ sound: SAVE.settings.music }); else if (SAVE.settings.music) music.play(); // still playing from before
   $('start').classList.add('hidden'); $('hud').classList.remove('hidden');
   paused = false; begin(); hud();
   if (SAVE.day === 1 && SAVE.t < .02 && !SAVE.visits.hjem) {
@@ -6538,7 +6662,7 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
 
 return{};})();
 const {}=__m_game_main_js;

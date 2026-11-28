@@ -160,6 +160,16 @@ server.listen(0, async () => {
     await page.keyboard.press('Enter'); await page.waitForTimeout(400);
     check(await page.$$eval('#mgBody .slot.good', x => x.length) === word.length, `typing ${word} on the keyboard writes it`);
     await page.click('#mgClose'); await page.waitForTimeout(500);
+    // The boombox: at 12 stars it turns up at home; switched on, everyone squish-bounces to the beat, in another place too; bed, and it stops.
+    await S(() => { const s = window.sofiaby; s.SAVE.totalStars = Math.max(12, s.SAVE.totalStars); s.GAME.checkRewards(); });
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 8000 }); await page.click('#bannerOk'); await page.waitForTimeout(400);
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE, { x: .8, z: -1.8, heading: Math.PI }); }); await page.waitForTimeout(600);
+    await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'boombox')); }); await page.waitForTimeout(1200);
+    const ys = []; for (let i = 0; i < 5; i++) { ys.push(await S(() => window.sofiaby.engine.sofia.inner.scale.y)); await page.waitForTimeout(130); }
+    await shot('13-boombox');
+    check(await S(() => window.sofiaby.GROOVE.on) && ys.some(y => Math.abs(y - 1) > .02), 'the boombox plays, and Sofia squish-bounces to the beat');
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'lianvannet')); }); await page.waitForTimeout(600);
+    check(await S(() => window.sofiaby.GROOVE.on), 'the music goes on in another place');
     // Teeth: the morning brushing counts once; sleeping without the evening brushing breaks the streak and brings the germ.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); s.brushed(); }); await page.waitForTimeout(600);
     check(await S(() => window.sofiaby.SAVE.streak === 1 && window.sofiaby.SAVE.brushedMorning), 'morning brushing: streak 1');
@@ -170,6 +180,7 @@ server.listen(0, async () => {
     check(await S(() => window.sofiaby.dream?.group.visible === true), 'she dreams when she sleeps');
     await page.click('#actions button'); await page.waitForTimeout(3000);
     check(await S(() => window.sofiaby.SAVE.day === 2 && window.sofiaby.SAVE.streak === 0 && window.sofiaby.SAVE.germ), 'sleeping without brushing: new day, streak 0, germ');
+    check(await S(() => !window.sofiaby.GROOVE.on && !window.sofiaby.SAVE.boombox), 'the boombox stopped when she went to bed');
     await shot('06-streak-lost');
     if (await page.isVisible('#bannerOk')) await page.click('#bannerOk');
     // Drive to KIWI: the first visit unlocks the KIWI paint.

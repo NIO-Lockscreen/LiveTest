@@ -91,6 +91,14 @@ Ludvig liker blomster, kake og is, Pusen fisk og melk, grisen epler og gulrøtte
 Staffeliet hjemme (i hjørnet foran til høyre) og i barnehagen: et ark, tolv fargekrukker (med regnbuepensel), tre penselstørrelser, stempler (⭐ ❤️ 🌸 ☀️ 🐥 🚗),
 viskelær, NY og FERDIG. De fire siste bildene lagres, og det siste henger i rammen over senga og på staffeliene.
 
+## Boomboxen
+
+En belønning på 12 ⭐: en rosa boombox dukker opp hjemme, på gulvet under vinduet. Trykk MUSIKK, så spiller den en funky låt (laget i spillet med
+Web Audio, ingen filer: 112 slag i minuttet, trommer, slap-bass, akkordstøt og en liten synth-melodi i E), helt til hun legger seg, også når hun
+kjører andre steder. Mens den spiller, gjør alle squish-bounce i takt: Sofia, vennene, dyrene og bilen klemmes flate på slaget og strekker seg i
+det lille hoppet mellom, svaier, og personene pumper armene. Høyttalerne pumper og lysene hopper. STOPP slår den av. Den følger voksen-innstillingen
+for musikk (uten lyd danser de likevel), og bakgrunnsmusikken hviler mens den spiller.
+
 ## Traktoren
 
 En egen traktor (store bakhjul med mønster, panser med grill og lys, førerhus med vinduer, eksos som puffer) står på Bondegården. Gir hun dyra mat to

@@ -15,7 +15,8 @@ const bag = createBag({ engine, ui }); GAME.bag = bag;
 const painter = createPainter();
 setSfxGate(() => SAVE.settings.sfx);
 setVoiceGate(() => SAVE.settings.voice);
-setDucking(on => music.duck(on));
+const boombox = createBoombox();
+setDucking(on => { music.duck(on); boombox.duck(on); });
 GAME.ui = ui;
 
 // ---------- the day ----------
@@ -48,7 +49,7 @@ async function unlock(id, { quiet = false } = {}) {
   if (id === 'hover') SAVE.hover = true;
   if (u.kind === 'colour') { SAVE.colour = u.hex; SAVE.skin = null; }
   persist(); applyCar(); hud();
-  if (!quiet) await ui.banner({ icon: u.kind === 'colour' ? '🎨' : u.emoji, title: 'NY: ' + u.name, text: u.kind === 'ride' ? RIDE_TEXT[id] || '' : u.kind === 'colour' ? 'En ny farge på bilen. Velg den i garasjen.' : id === 'kiwi' ? 'Bilen er grønn som KIWI!' : id === 'trail' ? 'Et regnbuespor bak bilen!' : id === 'bubbles' ? 'Såpebobler bak bilen!' : id === 'horn' ? 'Trykk TUT når du kjører!' : id === 'hover' ? 'Bilen svever over veien!' : '', speak: u.kind === 'ride' ? RIDE_TEXT[id] : null });
+  if (!quiet) await ui.banner({ icon: u.kind === 'colour' ? '🎨' : u.emoji, title: 'NY: ' + u.name, text: u.kind === 'ride' ? RIDE_TEXT[id] || '' : u.kind === 'colour' ? 'En ny farge på bilen. Velg den i garasjen.' : id === 'kiwi' ? 'Bilen er grønn som KIWI!' : id === 'trail' ? 'Et regnbuespor bak bilen!' : id === 'bubbles' ? 'Såpebobler bak bilen!' : id === 'horn' ? 'Trykk TUT når du kjører!' : id === 'hover' ? 'Bilen svever over veien!' : id === 'boombox' ? 'Den står hjemme i rommet ditt. Trykk på den, så danser alle!' : '', speak: u.kind === 'ride' ? RIDE_TEXT[id] : null });
   return true;
 }
 GAME.unlock = unlock;
@@ -532,6 +533,7 @@ $('game').addEventListener('pointerdown', e => {
 
 async function sleep() {
   busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint();
+  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); } // the music stops when she goes to bed
   const info = engine.info, s = engine.sofia;
   await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
   const forgot = !SAVE.brushedEvening;
@@ -577,7 +579,21 @@ async function sleep() {
 }
 
 // ---------- places opening up ----------
+// The boombox comes at 12 stars, and stands at home.
+async function checkRewards() {
+  if (has('boombox') || SAVE.totalStars < 12 || mg.active) return;
+  await unlock('boombox'); if (!inside || place.id !== 'hjem') ui.hint('📻 Boomboxen står hjemme, i rommet ditt!', 5000);
+}
+GAME.checkRewards = checkRewards;
+// The boombox: on, and the funky tune plays until she goes to bed, wherever she goes, and everyone bounces; on again (tapped), and it stops.
+// The tune keeps to the grown-ups' music setting (no sound then, but the bounce); the background music rests while it plays.
+GAME.boombox = () => {
+  if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); if (SAVE.settings.music) music.play(); sfx.tap(); ui.toast('📻 Stille igjen.'); return; }
+  boombox.start({ sound: SAVE.settings.music }); music.stop(); SAVE.boombox = true; persist();
+  ui.toast('📻 Musikk til du legger deg! 🎵', 3000); engine.sofia.act('dance', 1.6);
+};
 function checkPlaces() {
+  setTimeout(checkRewards, 1200);
   for (const p of PLACES) {
     const key = 'open_' + p.id;
     if (p.need && !SAVE[key] && SAVE.totalStars >= p.need) { SAVE[key] = true; persist(); setTimeout(() => ui.banner({ icon: p.emoji, title: 'NYTT STED: ' + p.name, text: 'Sett deg i bilen og kjør dit!', speak: 'Et nytt sted! ' + p.name.toLowerCase() }), 600); }
@@ -631,7 +647,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') c.checked ? music.play() : music.stop(); }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? music.play() : music.stop(); }; }; }
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
   row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
   const lw = el('select'); for (const n of [3, 4, 5, 6]) lw.appendChild(new Option(n + ' bokstaver', n)); lw.value = SAVE.level.write;
@@ -657,6 +673,9 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
+  // The boombox's beat for everyone's bounce; the car bounces too.
+  GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
+  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat); vehicle.car.scale.set(g.w, g.y, g.w); } else if (vehicle.car.scale.y !== 1) vehicle.car.scale.set(1, 1, 1);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
   ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt); idle(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }
@@ -717,7 +736,8 @@ function begin() {
 }
 $('loading').textContent = '';
 $('startBtn').onclick = async () => {
-  unlockAudio(); unlockVoice(); if (SAVE.settings.music) music.play(); music.preloadHorns?.();
+  unlockAudio(); unlockVoice(); music.preloadHorns?.();
+  if (SAVE.boombox && has('boombox')) boombox.start({ sound: SAVE.settings.music }); else if (SAVE.settings.music) music.play(); // still playing from before
   $('start').classList.add('hidden'); $('hud').classList.remove('hidden');
   paused = false; begin(); hud();
   if (SAVE.day === 1 && SAVE.t < .02 && !SAVE.visits.hjem) {
@@ -730,4 +750,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

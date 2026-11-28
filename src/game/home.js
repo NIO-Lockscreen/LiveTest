@@ -175,6 +175,22 @@ export const HOUSE = {
     ctx.wall(-2.7, -4.6, -.1, -3.7);
     const lampG = new T.Group(); group.add(lampG);
     kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
+    // The boombox (a reward, at 12 stars): on the floor under the window, hot pink, with two speakers that pump to the beat, a cassette deck,
+    // buttons, a handle, an aerial and a row of lights that jump with the music. It is not there until she has it.
+    const bb = new T.Group(); bb.position.set(.8, 0, -3.65); group.add(bb);
+    const bbBody = new T.Group(); bb.add(bbBody);
+    const chrome = kit.mat('#d7dcdf', { rough: .25, metal: .7 });
+    kit.box(1.5, .74, .46, '#ff5fa2', 0, 0, 0, bbBody); kit.box(1.42, .6, .04, '#2b2b2b', 0, .07, .23, bbBody);
+    const cones = [-.44, .44].map(sx => { const c = new T.Group(); c.position.set(sx, .37, .25); bbBody.add(c);
+      kit.mesh(kit.G.torus, chrome, 0, 0, 0, .22, .22, .3, c, false); const k = kit.mesh(kit.G.cyl, kit.mat('#3a3f45'), 0, 0, 0, .2, .04, .2, c, false); k.rotation.x = Math.PI / 2; kit.ball(.06, chrome, 0, 0, .03, c); return c; });
+    kit.box(.34, .22, .03, '#cfd8e2', 0, .41, .25, bbBody); for (const sx of [-.07, .07]) { const r = kit.mesh(kit.G.cyl, kit.mat('#5a6066'), sx, .52, .27, .04, .02, .04, bbBody, false); r.rotation.x = Math.PI / 2; }
+    const eq = []; for (let i = 0; i < 6; i++) { const m = new T.MeshBasicMaterial({ color: ['#5ccf66', '#5ccf66', '#ffd23a', '#ffd23a', '#ff8a2c', '#e5373a'][i] }); eq.push(kit.mesh(kit.G.box, m, -.15 + i * .06, .14, .26, .04, .1, .02, bbBody, false)); }
+    for (let i = 0; i < 5; i++) kit.box(.12, .06, .1, ['#ffd23a', '#41a7f4', '#5ccf66', '#e5373a', '#b06ad9'][i], -.3 + i * .15, .74, .05, bbBody);
+    const hdl = kit.mesh(new T.TorusGeometry(.55, .04, 8, 24, Math.PI), chrome, 0, .74, -.05, 1, .55, 1, bbBody); void hdl;
+    const aer = kit.cyl(.012, .9, chrome, .6, .74, -.1, bbBody); aer.rotation.z = -.5;
+    ctx.collide(.8, -3.65, .7);
+    ctx.thing({ id: 'boombox', x: .8, z: -2.6, r: 1.7, h: 1.2, sign: 'BOOMBOX', emoji: '📻', label: () => GROOVE.on ? 'STOPP' : 'MUSIKK', cls: 'pink', obj: bb, anim: 'hop', when: () => has('boombox'), action: () => GAME.boombox() });
+    let bbShown = has('boombox'), lastBeat = -1; bb.visible = bbShown;
     // The front door, front left.
     ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
@@ -184,6 +200,12 @@ export const HOUSE = {
       update(dt, time) {
         const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
+        // The boombox: there once she has it (a hop as it appears), pumping with the beat while it plays, with notes flying out.
+        if (has('boombox') !== bbShown) { bbShown = has('boombox'); bb.visible = bbShown; if (bbShown) { ctx.engine.poke(bb, 'hop'); sfx.sparkle(); } }
+        if (GROOVE.on) {
+          const g = grooveSquish(GROOVE.beat); bbBody.scale.set(g.w, g.y, g.w); for (const c of cones) c.scale.set(1 + (1 - g.y) * 1.6, 1 + (1 - g.y) * 1.6, 1 + (1 - g.y) * 4);
+          const b = Math.floor(GROOVE.beat); if (b !== lastBeat) { lastBeat = b; eq.forEach((m, i) => { m.scale.y = .03 + Math.random() * .2 * (1 - i * .08); m.position.y = .09 + m.scale.y / 2; }); if (b % 2 === 0 && bb.visible) GAME.ui.emote({ pos: { x: .8 + (Math.random() - .5), y: 0, z: -3.6 }, h: 1.1 }, Math.random() < .5 ? '🎵' : '🎶', 1300); }
+        } else if (bbBody.scale.y !== 1) { bbBody.scale.set(1, 1, 1); for (const c of cones) c.scale.set(1, 1, 1); }
         const hr = hourOf(Math.min(SAVE.t, 1.2)); minH.rotation.z = -(hr % 1) * Math.PI * 2; hourH.rotation.z = -(hr % 12) / 12 * Math.PI * 2;
         for (const hh of [hourH, minH]) { const L = hh === hourH ? .085 : .125; hh.children[0].position.set(0, L, 0); }
       },
