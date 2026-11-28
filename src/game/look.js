@@ -42,14 +42,22 @@ export function createLook({ T, renderer, scene }) {
   const lamp = new T.PointLight('#ffd7a0', 0, 18, 1.4); lamp.position.set(0, 4.2, 1); scene.add(lamp);
   scene.fog = new T.Fog('#d9f0ff', 40, 110);
   let interior = false, last = null;
-  function update(t, focus) {
+  const STEP = .6 * Math.PI / 180, UP = new T.Vector3(0, 1, 0), right = new T.Vector3(), up = new T.Vector3(), centre = new T.Vector3();
+  function update(t, focus, yaw = 0) {
     const L = dayLook(t); last = L;
     const az = Math.PI * clamp((L.h - 6) / 16), el = L.elev * Math.PI / 180;
     // At night the "sun" is the moon, high in the south.
-    const dir = L.night > .6 ? new T.Vector3(-.3, Math.sin(el), .8) : new T.Vector3(Math.cos(az), Math.sin(el), Math.sin(az) * .9 + .25);
-    dir.normalize();
-    sun.position.set(focus.x + dir.x * 40, dir.y * 40 + 2, focus.z + dir.z * 40);
-    sun.target.position.set(focus.x, 0, focus.z);
+    // The sun moves in small steps, not a little every frame: a shadow map that turns all the time makes the edges of the shadows shimmer.
+    const q = a => Math.round(a / STEP) * STEP;
+    const dir = L.night > .6 ? new T.Vector3(-.3, Math.sin(q(el)), .8) : new T.Vector3(Math.cos(q(az)), Math.sin(q(el)), Math.sin(q(az)) * .9 + .25);
+    dir.normalize(); if (yaw) dir.applyAxisAngle(UP, yaw);
+    // The shadow box follows Sofia (or the drive's car) in whole shadow-map pixels, across the sun's view: so the shadows stand still as
+    // she walks, instead of crawling and flickering at their edges.
+    right.crossVectors(UP, dir).normalize(); up.crossVectors(dir, right);
+    const a = focus.x * right.x + focus.z * right.z, b = focus.x * up.x + focus.z * up.z, ss = (sc.right - sc.left) / sun.shadow.mapSize.x;
+    centre.set(focus.x, 0, focus.z).addScaledVector(right, Math.round(a / ss) * ss - a).addScaledVector(up, Math.round(b / ss) * ss - b);
+    sun.position.copy(centre).addScaledVector(dir, 40);
+    sun.target.position.copy(centre);
     sun.color.set(L.sun); sun.intensity = interior ? L.sunI * .55 : L.sunI;
     hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = interior ? Math.max(.75, L.hemiI) : L.hemiI;
     lamp.intensity = interior ? lerp(6, 26, clamp(L.night * 1.4 + (L.h > 18 ? .3 : 0))) : 0;

@@ -16,34 +16,46 @@ function homeFacade(kit, T, g) {
   return { H, garage, gd };
 }
 
+// The garden round the house: the path to the door, the stone wall along the road, flowers, bushes, the apple tree, the bench, a ball,
+// the trees round the edge and the lamps. The same at home (D: things to tap) and at the end of the drive home (drawn only), so they are
+// there already when she arrives.
+function homeGarden(kit, T, g, D = null) {
+  const tree = D ? D.tree : (x, z, o) => kit.tree(g, x, z, o), flowers = D ? D.flowers : (x, z, n, sp, seed) => kit.flowers(g, x, z, n, sp, seed);
+  const bush = D ? D.bush : (x, z, sc, c) => kit.bush(g, x, z, sc, c), lamp = D ? D.lamp : (x, z) => kit.lampPost(g, x, z), bench = D ? D.bench : (x, z, r) => kit.bench(g, x, z, r);
+  kit.path(g, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3', y: .04 });
+  // The stone wall along the road, with the planted slope above it.
+  const stones = new T.Group(); g.add(stones);
+  for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, stones); }
+  for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) flowers(x, z, 7, 1.1, x);
+  bush(-12, 7.5, 1.2); bush(12.5, 7.8, 1); bush(-5.8, -2.4, .9, '#4e9a46');
+  // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
+  tree(-9, 1, { kind: 'apple', s: 1.25 });
+  bench(-6.5, 3.5, .4);
+  flowers(-2.4, -2.2, 6, .6, 2); flowers(2.4, -2.2, 6, .6, 5);
+  const ball = kit.ball(.32, '#ff7aa8', -3, .32, 5, g); kit.ball(.325, '#ffffff', -3, .32, 5, g).scale.set(.33, .33, .1);
+  // Trees round the edge (spruce and birch, as on Byåsen).
+  for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; tree(x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
+  for (const z of [-8, -3, 2, 6]) { tree(-15.5, z, { kind: 'spruce', s: 1.4 }); tree(15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
+  lamp(-13, 4); lamp(12.6, 0);
+  return { stones, ball };
+}
+
 export const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
   carSpot: { x: 6.5, z: 2.2 }, arriveSpot: { x: 4.5, z: 2.6 }, view: { x: 2, z: -6 },
-  landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' }); kit.mailbox(g, -3.2, 9.3, 0); for (const [x, z] of [[-10, 8.3], [-4, 8.2]]) kit.flowers(g, x, z, 7, 1.1, x); },
+  ground: { w: 140, d: 140, seed: 3 },
+  landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 }); kit.mailbox(g, -3.2, 9.3, 0); homeGarden(kit, T, g); },
   build(ctx) {
     const { T, kit, group } = ctx, D = decorate(ctx);
-    kit.ground(group, { w: 140, d: 140, color: '#86c266', color2: '#a2d27b', seed: 3 });
-    // The road in front, the drive up to the garage, and a path to the door.
-    kit.path(group, [[-60, 13], [60, 13]], { w: 6, color: '#70757a' });
-    kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c' });
-    kit.path(group, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3' });
+    kit.ground(group, { color: '#86c266', color2: '#a2d27b', ...this.ground });
+    // The road in front, the drive up to the garage on it, and a path to the door on that (a centimetre apart, so they do not flicker).
+    kit.path(group, [[-60, 13], [60, 13]], { w: 6, color: '#70757a', y: .02 });
+    kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 });
     const { H, garage, gd } = homeFacade(kit, T, group);
     ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
-    // The stone wall along the road, with the planted slope above it.
-    const stones = new T.Group(); group.add(stones);
-    for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, stones); }
-    ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6);
-    for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) D.flowers(x, z, 7, 1.1, x);
-    D.bush(-12, 7.5, 1.2); D.bush(12.5, 7.8, 1); D.bush(-5.8, -2.4, .9, '#4e9a46');
-    // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
-    D.tree(-9, 1, { kind: 'apple', s: 1.25 }); ctx.collide(-9, 1, .6);
-    D.bench(-6.5, 3.5, .4);
-    D.flowers(-2.4, -2.2, 6, .6, 2); D.flowers(2.4, -2.2, 6, .6, 5);
-    const ball = kit.ball(.32, '#ff7aa8', -3, .32, 5, group); kit.ball(.325, '#ffffff', -3, .32, 5, group).scale.set(.33, .33, .1); ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
-    // Trees round the edge (spruce and birch, as on Byåsen).
-    for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; D.tree(x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
-    for (const z of [-8, -3, 2, 6]) { D.tree(-15.5, z, { kind: 'spruce', s: 1.4 }); D.tree(15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
-    D.lamp(-13, 4); D.lamp(12.6, 0);
+    const { stones, ball } = homeGarden(kit, T, group, D);
+    ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6); ctx.collide(-9, 1, .6);
+    ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // The mailbox by the road; its flag is up when there is a letter.
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
     ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });

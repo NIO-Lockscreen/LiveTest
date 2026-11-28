@@ -8,31 +8,40 @@
 import { clamp, pick, rnd, wait } from './util.js';
 
 // Common scenery: ground, the road along the front where the car parks, and trees round the edge (all of them can be tapped).
+export const LAYER = { road: .02, strip: .03, yard: .04 };
 const KEEP = {}; // characters who live at a place but are not friends: made once
 function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12 } = {}) {
   const { kit, group } = ctx, D = decorate(ctx);
   kit.ground(group, { w: 160, d: 160, color, color2, seed });
-  kit.path(group, [[-70, 13], [70, 13]], { w: 6, color: '#70757a' });
-  kit.path(group, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096' });
-  for (let i = 0; i < 18; i++) { const x = x0 + i * ((x1 - x0) / 17); D.tree(x + (i % 2) * .7, back - (i % 3) * .9, { kind: trees === 'spruce' || i % 3 === 0 ? 'spruce' : i % 3 === 1 ? 'round' : 'birch', s: 1.3 + (i % 4) * .15, seed: seed * 100 + i }); }
-  for (const z of [-8, -3, 2, 7]) { D.tree(x0 - .8, z, { kind: 'spruce', s: 1.4, seed: seed + z }); D.tree(x1 + .8, z + 1, { kind: z % 2 ? 'round' : 'spruce', s: 1.3, seed: seed - z }); }
-  D.lamp(x0 + 1.2, -2); D.lamp(x1 - 1.5, 4); D.lamp(-4, back + 3.5);
+  // Flat things lie in layers a centimetre apart: the road, the parking strip on it, a place's own yard on that (layers at one height
+  // fight over who is drawn and flicker as the camera moves).
+  kit.path(group, [[-70, 13], [70, 13]], { w: 6, color: '#70757a', y: LAYER.road });
+  kit.path(group, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+  edge(D.tree, D.lamp, { seed, trees, x0, x1, back });
   return { D, car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, arrive: { x: -9.5, z: 5.6, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
 }
+// The trees round the edge and the lamps: the same at the place (to tap) and at the end of the drive (placeEdge), so they are there already.
+function edge(tree, lamp, { seed = 1, trees = 'mixed', x0 = -15, x1 = 15, back = -12 } = {}) {
+  for (let i = 0; i < 18; i++) { const x = x0 + i * ((x1 - x0) / 17); tree(x + (i % 2) * .7, back - (i % 3) * .9, { kind: trees === 'spruce' || i % 3 === 0 ? 'spruce' : i % 3 === 1 ? 'round' : 'birch', s: 1.3 + (i % 4) * .15, seed: seed * 100 + i }); }
+  for (const z of [-8, -3, 2, 7]) { tree(x0 - .8, z, { kind: 'spruce', s: 1.4, seed: seed + z }); tree(x1 + .8, z + 1, { kind: z % 2 ? 'round' : 'spruce', s: 1.3, seed: seed - z }); }
+  lamp(x0 + 1.2, -2); lamp(x1 - 1.5, 4); lamp(-4, back + 3.5);
+}
+export function placeEdge(kit, g, ground) { edge((x, z, o) => kit.tree(g, x, z, o), (x, z) => kit.lampPost(g, x, z), ground); }
 const door = (ctx, def, o) => ctx.thing({ id: 'door', r: 2, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', anim: false, ...o, action: () => GAME.goIn(def.inside) });
 const exitAt = (p, dz = .3) => ({ x: p.x, z: p.z + dz, heading: Math.PI });
 
 // ---------- KIWI ----------
 function kiwiFacade(kit, T, g) {
-  kit.path(g, [[-12, 4], [12, 4]], { w: 9, color: '#7d8287' });
-  for (let x = -10; x <= 10; x += 2.6) kit.box(.12, .02, 3, '#f4f0e0', x, .03, 4, g);
+  kit.path(g, [[-12, 4], [12, 4]], { w: 9, color: '#7d8287', y: LAYER.yard });
+  for (let x = -10; x <= 10; x += 2.6) kit.box(.12, .012, 3, '#f4f0e0', x, LAYER.yard + .002, 4, g);
   return kit.kiwiStore(g, { x: 1, z: -5.5, pylon: [9.6, 9.2] });
 }
 export const KIWI = {
+  ground: { seed: 11 },
   id: 'kiwi', name: 'KIWI', view: { x: 1, z: -5.5 },  emoji: '🛒', blurb: 'Handle mat etter lista', need: 0,
   landmark: (kit, T, g) => kiwiFacade(kit, T, g),
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 11 }), D = base.D;
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
     const shop = kiwiFacade(kit, T, group);
     ctx.wall(-6.5, -9.5, 8.5, -1.5); ctx.collide(-5.2, .6, 1.3); ctx.collide(9.6, 9.2, .5);
     for (const t of shop.trolleys) ctx.prop(t, 'custom', { word: 'HANDLEVOGN', h: 1.2, r: 1.6, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.whoosh(); ctx.engine.poke(t, 'squash', { dur: 1.2, fn: (o, k, tt, b) => { o.position.z = b.p.z + Math.sin(k * Math.PI) * .8; } }); } });
@@ -49,42 +58,44 @@ export const KIWI = {
 };
 
 // ---------- the kindergarten ----------
-function kindergartenFacade(kit, T, g) {
+function kindergartenFacade(kit, T, g, D = sketch(kit, g)) {
   const H = kit.house(g, { x: 0, z: -6.5, w: 13, d: 6, h: 3.2, wall: '#f2c94c', roof: '#7a3f32', trim: '#fbf7ee', windows: 4, chimney: false, roofH: 2 });
   const sign = kit.sign('SKJERMVEGEN BARNEHAGE', -4.5, -2.4, { w: 4.6, h: .9, post: 1.1, bg: '#c98938', fg: '#ffffff', parent: g });
-  return { H, sign };
+  kit.fence(g, [[-13, 9.5], [-11, 9.5]]); const fence = kit.fence(g, [[-6.5, 9.5], [13, 9.5]]);
+  // The playground: a sandbox, a slide and a swing (drawn here, so the drive's end shows it too).
+  const sand = kit.mesh(kit.G.box, '#f1dca0', 6, .08, 2.5, 3, .16, 3, g); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 1, g); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 4, g);
+  const ball = kit.ball(.25, '#ff7aa8', 5.5, .25, 2.4, g), bucket = kit.box(.4, .3, .4, '#7fc7ff', 6.8, .1, 3, g);
+  const slide = new T.Group(); slide.position.set(-7, 0, 1); g.add(slide);
+  kit.box(1.2, 2, 1.2, '#ff8a5c', 0, 0, 0, slide); const ramp = kit.box(1, .12, 3.2, '#7fd1c7', 0, .9, 2, slide); ramp.rotation.x = .55; kit.box(.12, 1.2, .12, '#ffffff', -.5, 2, -.5, slide);
+  const sw = new T.Group(); sw.position.set(0, 0, 3); g.add(sw);
+  for (const s of [-1.4, 1.4]) { const p = kit.box(.12, 2.8, .12, '#a0683f', s, 0, 0, sw); p.rotation.z = s * .1; }
+  kit.box(3, .12, .12, '#a0683f', 0, 2.75, 0, sw);
+  const seat = new T.Group(); seat.position.set(0, 2.7, 0); sw.add(seat); kit.box(.04, 2, .04, '#666', -.3, -2, 0, seat); kit.box(.04, 2, .04, '#666', .3, -2, 0, seat); kit.box(.8, .08, .4, '#ff7aa8', 0, -2.05, 0, seat);
+  const board = new T.Group(); g.add(board);
+  kit.box(2.4, 1.6, .12, '#2f5a46', 3.2, 1, -3.3, board); kit.box(2.6, .1, .3, '#a0683f', 3.2, .9, -3.2, board);
+  D.flowers(-2, -2.6, 6, .7, 3); D.flowers(2, -2.6, 6, .7, 8); D.bush(9.5, -2.8, 1);
+  return { H, sign, fence, sand, ball, bucket, slide, sw, seat, board };
 }
 export const KINDERGARTEN = {
+  ground: { seed: 21, color: '#8cc96a' },
   id: 'barnehage', view: { x: 0, z: -6 },  name: 'BARNEHAGEN', emoji: '🏫', blurb: 'Skriv ord med Fido', need: 0,
-  landmark: (kit, T, g) => kindergartenFacade(kit, T, g),
+  landmark: (kit, T, g) => { kindergartenFacade(kit, T, g); },
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 21, color: '#8cc96a' }), D = base.D;
-    const { H, sign } = kindergartenFacade(kit, T, group);
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, sign, fence, sand, ball, bucket, slide, sw, seat, board } = kindergartenFacade(kit, T, group, D);
     ctx.wall(-6.5, -9.5, 6.5, -3.5); ctx.collide(-4.5, -2.4, .5);
     ctx.prop(sign, 'sign', { word: 'BARNEHAGE', h: 2.2, r: 1.6 });
-    const f1 = kit.fence(group, [[-13, 9.5], [-11, 9.5]]), f2 = kit.fence(group, [[-6.5, 9.5], [13, 9.5]]); void f1;
-    ctx.prop(f2, 'fence', { word: 'GJERDE', x: 3, z: 9.5, h: 1, r: 1.4, spread: true });
-    // The playground: a sandbox, a slide and a swing.
-    const sand = kit.mesh(kit.G.box, '#f1dca0', 6, .08, 2.5, 3, .16, 3, group); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 1, group); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 4, group);
+    ctx.prop(fence, 'fence', { word: 'GJERDE', x: 3, z: 9.5, h: 1, r: 1.4, spread: true });
     ctx.prop(sand, 'sand', { word: 'SANDKASSE', x: 6, z: 2.5, h: .4, r: 2 });
-    const ball = kit.ball(.25, '#ff7aa8', 5.5, .25, 2.4, group); ctx.prop(ball, 'ball', { word: 'BALL', h: .5, r: 1.3 });
-    const bucket = kit.box(.4, .3, .4, '#7fc7ff', 6.8, .1, 3, group); ctx.prop(bucket, 'toy', { word: 'BØTTE', h: .5, r: 1.3, anim: 'hop' });
-    const slide = new T.Group(); slide.position.set(-7, 0, 1); group.add(slide);
-    kit.box(1.2, 2, 1.2, '#ff8a5c', 0, 0, 0, slide); const ramp = kit.box(1, .12, 3.2, '#7fd1c7', 0, .9, 2, slide); ramp.rotation.x = .55; kit.box(.12, 1.2, .12, '#ffffff', -.5, 2, -.5, slide);
+    ctx.prop(ball, 'ball', { word: 'BALL', h: .5, r: 1.3 });
+    ctx.prop(bucket, 'toy', { word: 'BØTTE', h: .5, r: 1.3, anim: 'hop' });
     ctx.collide(-7, 1, 1); ctx.collide(-7, 2.6, .7);
-    const sw = new T.Group(); sw.position.set(0, 0, 3); group.add(sw);
-    for (const s of [-1.4, 1.4]) { const p = kit.box(.12, 2.8, .12, '#a0683f', s, 0, 0, sw); p.rotation.z = s * .1; }
-    kit.box(3, .12, .12, '#a0683f', 0, 2.75, 0, sw);
-    const seat = new T.Group(); seat.position.set(0, 2.7, 0); sw.add(seat); kit.box(.04, 2, .04, '#666', -.3, -2, 0, seat); kit.box(.04, 2, .04, '#666', .3, -2, 0, seat); kit.box(.8, .08, .4, '#ff7aa8', 0, -2.05, 0, seat);
     ctx.collide(-1.4, 3, .3); ctx.collide(1.4, 3, .3);
     let swingT = -1, slideT = -1;
-    const board = new T.Group(); group.add(board);
-    kit.box(2.4, 1.6, .12, '#2f5a46', 3.2, 1, -3.3, board); kit.box(2.6, .1, .3, '#a0683f', 3.2, .9, -3.2, board);
     ctx.thing({ id: 'board', x: 3.2, z: -2.5, r: 2.2, h: 2.4, sign: 'SKRIVE', emoji: '✏️', label: 'SKRIV', cls: 'sun', obj: board, anim: 'wobble', action: () => GAME.play('skriv') });
     ctx.thing({ id: 'swing', x: 0, z: 4.4, r: 1.8, h: 1.2, emoji: '🛝', label: 'HUSKE', cls: 'mint', obj: sw, anim: false, gesture: false, action: () => { swingT = 0; GAME.ride('swing'); } });
     ctx.thing({ id: 'slide', x: -7, z: 4.6, r: 1.8, h: 1.2, emoji: '🛝', label: 'SKLI', cls: 'mint', obj: slide, anim: false, gesture: false, action: () => { slideT = 0; GAME.ride('slide'); } });
     door(ctx, KINDERGARTEN, { x: H.door.x, z: H.door.z - .4, obj: H.group, door: H.hinge });
-    D.flowers(-2, -2.6, 6, .7, 3); D.flowers(2, -2.6, 6, .7, 8); D.bush(9.5, -2.8, 1);
     ctx.npc('fido', 2.6, -1.2, { wander: 3, talk: n => GAME.talkFriend('fido', n) });
     return {
       ...base, exit: exitAt(H.door, .1),
@@ -99,9 +110,9 @@ export const KINDERGARTEN = {
 };
 
 // ---------- Ludvig ----------
-function ludvigFacade(kit, T, g) {
+function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   // Bøckmans veg 102: a white house in vertical boards with a dark grey roof and dark timber steps, a gravel yard in front.
-  kit.path(g, [[-12, 4], [8, 4]], { w: 7, color: '#c9bfae' });
+  kit.path(g, [[-12, 4], [8, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
   kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, g);
   const sign = kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: g });
@@ -109,22 +120,24 @@ function ludvigFacade(kit, T, g) {
   const tramp = new T.Group(); tramp.position.set(8, 0, 0); g.add(tramp);
   kit.cyl(1.9, .1, '#2f3336', 0, .7, 0, tramp); kit.cyl(1.95, .12, '#3b8fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 24, 1, true));
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; kit.box(.08, .7, .08, '#6a6f74', Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8, tramp); }
-  return { H, sign, tramp };
+  // The garden: an apple tree, flowers, a bush and a football.
+  D.tree(-6, -4, { kind: 'apple', s: 1.2 }); D.flowers(-4, -1.8, 8, 1); D.bush(6.2, -3.2, 1.1);
+  const football = kit.ball(.28, '#ffffff', 4.5, .28, 1.5, g); kit.ball(.285, '#2f3336', 4.5, .28, 1.5, g).scale.set(.12, .285, .285);
+  return { H, sign, tramp, football };
 }
 export const LUDVIG = {
+  ground: { seed: 31 },
   id: 'ludvig', name: 'LUDVIG', view: { x: 2.5, z: -5 },  emoji: '👦', blurb: 'Lek «Ludvig sier»', need: 0,
-  landmark: (kit, T, g) => ludvigFacade(kit, T, g),
+  landmark: (kit, T, g) => { ludvigFacade(kit, T, g); },
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 31 }), D = base.D;
-    const { H, sign, tramp } = ludvigFacade(kit, T, group);
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, sign, tramp, football } = ludvigFacade(kit, T, group, D);
     ctx.wall(-3.5, -9, 5.5, -3); ctx.collide(-2.6, -2.6, .4);
     ctx.prop(sign, 'sign', { word: '102', h: 2, r: 1.4 });
     let jumpT = -1;
     ctx.thing({ id: 'tramp', x: 8, z: 2.4, r: 2.2, h: 1.2, emoji: '🤸', label: 'HOPPE', cls: 'mint', obj: tramp, anim: 'squash', gesture: false, action: () => { jumpT = 0; GAME.ride('tramp'); } });
     door(ctx, LUDVIG, { x: H.door.x, z: H.door.z - .2, obj: H.group, door: H.hinge });
-    D.tree(-6, -4, { kind: 'apple', s: 1.2 }); ctx.collide(-6, -4, .6);
-    D.flowers(-4, -1.8, 8, 1); D.bush(6.2, -3.2, 1.1);
-    const football = kit.ball(.28, '#ffffff', 4.5, .28, 1.5, group); kit.ball(.285, '#2f3336', 4.5, .28, 1.5, group).scale.set(.12, .285, .285);
+    ctx.collide(-6, -4, .6);
     ctx.prop(football, 'ball', { word: 'FOTBALL', h: .6, r: 1.3 });
     // The spider hides behind the bush once Ludvig is her best friend (5 hearts): the car game's last ride.
     if (SAVE.friends.ludvig.hearts >= 5 && !has('spider')) {
@@ -152,15 +165,27 @@ function lakeFacade(kit, T, g) {
   // The kiosk on the shore: a little red boathouse with a white door and an ice-cream sign.
   const K = kit.house(g, { x: 9.2, z: 3.2, rot: -Math.PI / 2, w: 4.4, d: 3.6, h: 2.6, wall: '#b8382e', roof: '#3b3f44', trim: '#ffffff', door: '#ffffff', windows: 1, chimney: false, roofH: 1.4 });
   const sign = kit.sign('KIOSK', 7, 5.6, { w: 1.8, h: .6, post: 1, bg: '#ffffff', fg: '#b8382e', rot: -.3, parent: g });
-  return { water, K, sign };
+  // A fishing rod and a bucket at the end of the jetty.
+  const rod = new T.Group(); rod.position.set(-4.3, .26, -3.2); g.add(rod);
+  const pole = kit.cyl(.03, 2.4, '#6b4a35', 0, 0, 0, rod); pole.rotation.x = -.7; pole.position.set(0, .3, -.6); kit.cyl(.08, .06, '#c9573f', 0, .25, .05, rod).rotation.z = Math.PI / 2;
+  kit.cyl(.22, .35, '#7fc7ff', -.9, 0, .3, rod);
+  // Reeds along the shore.
+  const reeds = new T.Group(); g.add(reeds);
+  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, x = 1 + Math.cos(a) * 12.6, z = -7 + Math.sin(a) * 5.9; if (z > -2.5 && x > -7 && x < -3) continue; if (z < -11) continue; kit.cyl(.04, .9 + (i % 3) * .3, '#5f8f3a', x, 0, z, reeds); kit.cyl(.06, .22, '#7a5236', x, .9 + (i % 3) * .3, z, reeds); }
+  return { water, K, sign, rod, reeds };
 }
+const LAKE_ROCKS = [[8, -1.6], [10, -2.6], [-10, -3]];
 export const LAKE = {
+  ground: { seed: 41, trees: 'spruce', back: -16 },
   id: 'lianvannet', view: { x: 3, z: -4 },  name: 'LIANVANNET', emoji: '🦆', blurb: 'Fisk ord ved vannet', need: 0,
-  landmark: (kit, T, g) => { lakeFacade(kit, T, g); const d = createDuck(T); d.group.scale.setScalar(.38); d.group.position.set(2, 0, -7); g.add(d.group); },
+  landmark: (kit, T, g) => {
+    lakeFacade(kit, T, g); for (const [x, z] of LAKE_ROCKS) kit.rock(g, x, z, 1.2); kit.bench(g, 4, 2, 0);
+    const d = createDuck(T); d.group.scale.setScalar(.38); d.group.position.set(7, 0, -8); d.group.rotation.y = Math.PI; d.update?.(0, 0); g.add(d.group);
+  },
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 41, trees: 'spruce', back: -16 }), D = base.D;
-    let peek = 2, peekT = 0;
-    const { water, K, sign } = lakeFacade(kit, T, group);
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    let peek = 2, peekT = 0, duckT0 = null; // the duck sets off from where it is at the end of the drive (x 7, z -8)
+    const { water, K, sign, rod, reeds } = lakeFacade(kit, T, group);
     ctx.collide(1, -7.5, 5.3); for (const x of [-8, -4, 4, 9]) ctx.collide(x, -7.5, 4.2);
     ctx.prop(water, 'water', { word: 'VANN', x: 1, z: -2.2, h: .4, r: 2.4, spread: true });
     ctx.wall(7.4, 1, 11, 5.4); ctx.collide(7, 5.6, .4);
@@ -169,16 +194,10 @@ export const LAKE = {
     // The big duck of Lianvannet (duck.js), swimming round out on the water.
     const duck = createDuck(T); duck.group.scale.setScalar(.38); group.add(duck.group); duck.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { sfx.animal('and'); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
-    // A fishing rod and a bucket at the end of the jetty.
-    const rod = new T.Group(); rod.position.set(-4.3, .26, -3.2); group.add(rod);
-    const pole = kit.cyl(.03, 2.4, '#6b4a35', 0, 0, 0, rod); pole.rotation.x = -.7; pole.position.set(0, .3, -.6); kit.cyl(.08, .06, '#c9573f', 0, .25, .05, rod).rotation.z = Math.PI / 2;
-    kit.cyl(.22, .35, '#7fc7ff', -.9, 0, .3, rod);
     ctx.thing({ id: 'fish', x: -5, z: -2.2, r: 2, h: 1.2, sign: 'FISKE', emoji: '🎣', label: 'FISKE', cls: 'sky', obj: rod, anim: 'wobble', action: () => GAME.play('fiske') });
-    // Reeds along the shore, and the little yellow chick hiding in them (the first time).
-    const reeds = new T.Group(); group.add(reeds);
-    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, x = 1 + Math.cos(a) * 12.6, z = -7 + Math.sin(a) * 5.9; if (z > -2.5 && x > -7 && x < -3) continue; if (z < -11) continue; kit.cyl(.04, .9 + (i % 3) * .3, '#5f8f3a', x, 0, z, reeds); kit.cyl(.06, .22, '#7a5236', x, .9 + (i % 3) * .3, z, reeds); }
+    // The reeds along the shore, and the little yellow chick hiding in them (the first time).
     ctx.prop(reeds, 'thing', { word: 'SIV', x: -9, z: -3, h: 1.4, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🐸', spread: true });
-    for (const [x, z] of [[8, -1.6], [10, -2.6], [-10, -3]]) D.rock(x, z, 1.2);
+    for (const [x, z] of LAKE_ROCKS) D.rock(x, z, 1.2);
     D.bench(4, 2, 0);
     if (!SAVE.friends.kylling.met) {
       const egg = new T.Group(); egg.position.set(8.6, 0, -1.2); group.add(egg);
@@ -191,7 +210,7 @@ export const LAKE = {
     return {
       ...base, bounds: { ...base.bounds, z0: -10 }, exit: { x: K.door.x - .4, z: K.door.z, heading: Math.PI / 2 },
       update(dt, time) {
-        const a = time * .12; duck.group.position.set(1 + Math.cos(a) * 6, 0, -8 + Math.sin(a) * 2.4); duck.group.rotation.y = -a + Math.PI; duck.update(dt, time);
+        duckT0 ??= time; const a = (time - duckT0) * .12; duck.group.position.set(1 + Math.cos(a) * 6, 0, -8 + Math.sin(a) * 2.4); duck.group.rotation.y = -a + Math.PI; duck.update(dt, time);
         duckProp.x = duck.group.position.x; duckProp.z = Math.max(-3, duck.group.position.z + 4);
         // The little yellow chick hides in the reeds: now and then the reeds shake, it peeks up and says pip pip (louder when she is near).
         if (ctx.chick) {
@@ -216,21 +235,24 @@ function farmFacade(kit, T, g) {
   // The tractor (tractor.js), parked in the yard in farm red.
   const T0 = createTractor(T); T0.group.scale.setScalar(.85); T0.group.position.set(9.3, 0, 7); T0.group.rotation.y = -.7; g.add(T0.group); T0.update(0, 0, 0, new T.Color('#d33a2c'));
   T0.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return { H, bd, tr: T0.group, tractor: T0 };
+  // Hay bales and a trough.
+  const hay = [[-8, -2], [-9.2, -1.2], [-8.5, -3.2]].map(([x, z]) => { const b = kit.cyl(.7, 1.1, '#e8c66a', x, 0, z, g); b.rotation.z = Math.PI / 2; b.position.y = .7; return [b, x, z]; });
+  kit.box(2, .6, .7, '#8a5a3b', 7.5, 0, -2.8, g);
+  return { H, bd, tr: T0.group, tractor: T0, hay };
 }
 export const FARMPLACE = {
+  ground: { seed: 51, color: '#93c96c', color2: '#b5d77e' },
   id: 'gard', view: { x: 0, z: -5 },  name: 'BONDEGÅRDEN', emoji: '🚜', blurb: 'Gi dyra mat', need: 6,
   landmark: (kit, T, g) => farmFacade(kit, T, g),
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 51, color: '#93c96c', color2: '#b5d77e' }), D = base.D;
-    const { H, bd, tr, tractor } = farmFacade(kit, T, group);
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, bd, tr, tractor, hay } = farmFacade(kit, T, group);
     ctx.wall(-7, -9.8, 3, -3.2);
     ctx.wall(2.8, -4.2, 12.2, -3.8); ctx.wall(11.8, -4, 12.2, 4); ctx.wall(2.8, 3.8, 12.2, 4.2); ctx.wall(2.8, 1.5, 3.2, 4);
     const slideBarn = (o, k, t, b) => { o.position.x = b.p.x + 2.7 * Math.min(1, k / .2, (1 - k) / .3); };
     door(ctx, FARMPLACE, { x: -2, z: -2, obj: H.group, sign: 'LÅVE', pokes: [[bd, 'none', { dur: 1.9, fn: slideBarn }]] });
-    // Hay bales, a trough, the tractor, and a box of apples.
-    for (const [x, z] of [[-8, -2], [-9.2, -1.2], [-8.5, -3.2]]) { const b = kit.cyl(.7, 1.1, '#e8c66a', x, 0, z, group); b.rotation.z = Math.PI / 2; b.position.y = .7; ctx.collide(x, z, .8); ctx.prop(b, 'hay', { word: 'HØY', h: 1.4, r: 1.6 }); }
-    kit.box(2, .6, .7, '#8a5a3b', 7.5, 0, -2.8, group);
+    // The hay bales (the facade draws them, with the trough and the tractor), and a box of apples.
+    for (const [b, x, z] of hay) { ctx.collide(x, z, .8); ctx.prop(b, 'hay', { word: 'HØY', h: 1.4, r: 1.6 }); }
     ctx.collide(9.1, 6.8, 1.6); ctx.collide(9.9, 7.7, 1.2);
     // The tractor: it putters; once she has fed the animals twice it is hers, to drive (choose it in the garage).
     ctx.prop(tr, 'custom', { word: 'TRAKTOR', x: 9.3, z: 4.6, h: 2.8, r: 2.6, use: (p, fx) => {
@@ -272,7 +294,7 @@ export const FARMPLACE = {
 
 // ---------- the rocket base ----------
 function rocketFacade(kit, T, g) {
-  kit.path(g, [[-12, 3], [12, 3]], { w: 10, color: '#b9bfc4' });
+  kit.path(g, [[-12, 3], [12, 3]], { w: 10, color: '#b9bfc4', y: LAYER.yard });
   kit.cyl(3.4, .35, '#7d8287', 3, 0, -4, g);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.3, .05, .3, '#ffd34d', 3 + Math.cos(a) * 3, .36, -4 + Math.sin(a) * 3, g); }
   // The rocket from the car game, standing on its tail on the pad, nose up (it faces −z, as the rides do).
@@ -287,10 +309,11 @@ function rocketFacade(kit, T, g) {
   return { rk, holder, tower, B, dish };
 }
 export const ROCKET = {
+  ground: { seed: 61, color: '#a8c98a', color2: '#c3d6a0' },
   id: 'rakettbasen', view: { x: -1, z: -4.5 },  name: 'RAKETTBASEN', emoji: '🚀', blurb: 'Fly til planetene', need: 25,
   landmark: (kit, T, g) => rocketFacade(kit, T, g),
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 61, color: '#a8c98a', color2: '#c3d6a0' });
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground);
     const { rk, holder, tower, B, dish } = rocketFacade(kit, T, group);
     ctx.collide(3, -4, 3.5); ctx.collide(6.6, -4, .9); ctx.wall(-10, -9.3, -2, -3.7);
     let launch = -1, spin = .3; const red = new T.Color('#d94a4a');
@@ -320,10 +343,11 @@ function rinkFacade(kit, T, g) {
   return { B, rink, goals };
 }
 export const RINK = {
+  ground: { seed: 71, color: '#a9cf8e', color2: '#e8f2f5' },
   id: 'ishall', view: { x: 0, z: -6 },  name: 'ISHALLEN', emoji: '⛸️', blurb: 'Skøyt bokstavene', need: 15,
   landmark: (kit, T, g) => rinkFacade(kit, T, g),
   build(ctx) {
-    const { kit, group, T } = ctx, base = outdoor(ctx, { seed: 71, color: '#a9cf8e', color2: '#e8f2f5' });
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground);
     const { B, rink, goals } = rinkFacade(kit, T, group);
     ctx.wall(-10, -12, 10, -7);
     // The rink: ice, white boards, a gap to skate in at the front.
@@ -353,6 +377,7 @@ KIWI.inside = KIWI_INSIDE; KINDERGARTEN.inside = KINDERGARTEN_INSIDE; LUDVIG.ins
 export const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, LAKE, FARMPLACE, RINK, ROCKET];
 for (const p of PLACES) {
   p.need = p.need || 0;
+  p.ground = p.ground || {};
   p.carSpot = p.carSpot || { x: -11.5, z: 5.2 };
   p.arriveSpot = p.arriveSpot || { x: -9.5, z: 5.6 }; // where she gets out of the car
   if (!p.open) p.open = () => SAVE.totalStars >= p.need || (SAVE.visits[p.id] || 0) > 0;

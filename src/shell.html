@@ -22,6 +22,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:va
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;}
 button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;}
+#xfade{position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none;}
 .hidden{display:none!important;}
 
 /* ---------- HUD ---------- */
@@ -180,8 +181,6 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .wishcard{display:flex;gap:14px;align-items:center;background:#fff3f8;border:3px dashed var(--pink);border-radius:20px;padding:10px 16px;margin-bottom:14px;font-size:22px;font-weight:800;}
 .wishcard .e{font-size:40px;} .wishcard small{font-size:15px;color:var(--ink2);font-weight:700;}
 .emptybag{text-align:center;font-size:24px;font-weight:900;padding:20px;} .emptybag small{font-size:16px;color:var(--ink2);font-weight:700;}
-#blink{position:fixed;inset:0;background:#fff8e8;opacity:0;pointer-events:none;z-index:49;transition:opacity .2s;}
-#blink.on{opacity:1;}
 
 /* ---------- painting ---------- */
 .paintwrap{position:fixed;inset:0;z-index:35;background:radial-gradient(ellipse at 50% 40%,#fff6e0,#f3dfbf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(10px + var(--safe-t)) 10px calc(10px + var(--safe-b));}
@@ -235,6 +234,10 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 /* fullscreen: corners out to go in, corners in to come out; hidden when it cannot be used or the game runs from the home screen */
 .fsbtn{color:var(--ink);} .fsbtn .out{display:none;} body.fs .fsbtn .in{display:none;} body.fs .fsbtn .out{display:inline;}
 #fsStart{position:absolute;top:calc(14px + var(--safe-t));right:calc(14px + var(--safe-r));}
+/* the grown-ups' settings: a quiet button on the start screen (in the game: hold the clock) */
+#grownStart{position:absolute;bottom:calc(14px + var(--safe-b));left:calc(14px + var(--safe-l));font-size:16px;font-weight:800;color:var(--ink2);background:rgba(255,255,255,.55);border:0;border-radius:16px;padding:8px 14px;font-family:inherit;}
+#clock.hold{box-shadow:0 0 0 5px #ffd23a;transition:box-shadow 3s linear;}
+#grown{z-index:70;}
 body.standalone .fsbtn{display:none!important;}
 
 /* grown-up menu */
@@ -296,7 +299,6 @@ body.standalone .fsbtn{display:none!important;}
 <div id="arrive"></div>
 <canvas id="confetti"></canvas>
 <div id="night"></div>
-<div id="blink"></div>
 <div id="fade"><div class="hole"></div></div>
 
 <div id="start">
@@ -305,6 +307,7 @@ body.standalone .fsbtn{display:none!important;}
   <div class="sub" id="startSub">En liten by med venner, bil og bokstaver</div>
   <button class="btn pink" id="startBtn">START ▶</button>
   <button class="roundbtn fsbtn" id="fsStart" title="Fullskjerm" aria-label="Fullskjerm"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+  <button id="grownStart">⚙️ For voksne</button>
   <div id="loading">Laster …</div>
 </div>
 

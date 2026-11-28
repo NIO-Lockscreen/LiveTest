@@ -267,7 +267,7 @@ async function enterCar() {
       await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); tune(); });
       await drive;
       let first = false;
-      await ui.blink(async () => { first = arrive(dest, 'arrive'); });
+      await engine.crossfade(() => { first = arrive(dest, 'arrive'); }); // the last picture of the drive fades into the place
       SAVE.t = Math.min(1.15, SAVE.t + .012);
       engine.setInput(true); busy = false; engine.refreshNear();
       if (first) await firstVisit(dest.id);
@@ -641,14 +641,16 @@ $('menuBtn').onclick = () => {
       if (tab === 'venner') for (const [id, F] of Object.entries(FRIENDS)) { const f = SAVE.friends[id]; g.appendChild(el('div', 'card' + (f.met ? '' : ' locked'), `<span class="e">${f.met ? F.emoji : '❓'}</span><span class="t">${f.met ? F.name : '???'}</span><span class="s">${f.met ? '❤️'.repeat(f.hearts) + '🤍'.repeat(5 - f.hearts) : 'Ikke møtt ennå'}</span>`)); }
       if (tab === 'samling') for (const [id, u] of Object.entries(UNLOCKS)) { if (id === 'col_SVART') continue; g.appendChild(el('div', 'card' + (has(id) ? '' : ' locked'), `<span class="e">${u.kind === 'colour' ? `<span class="swatch" style="display:inline-block;width:48px;height:48px;background:${u.hex === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : u.hex}"></span>` : u.emoji}</span><span class="t">${u.name}</span><span class="s">${has(id) ? '✔️' : '🔒 ' + u.how}</span>`)); }
       if (tab === 'steder') for (const p of PLACES) g.appendChild(el('div', 'card' + (p.open() ? '' : ' locked'), `<span class="e">${p.emoji}</span><span class="t">${p.name}</span><span class="s">${p.open() ? (SAVE.visits[p.id] ? `Besøkt ${SAVE.visits[p.id]} ganger` : 'Ikke besøkt ennå') : p.lockText()}</span>`));
-      const foot = el('div', 'row'); foot.style.marginTop = '16px'; body.appendChild(foot);
-      const gb = el('button', 'btn grey', '⚙️ For voksne'); gb.style.fontSize = '18px'; gb.onclick = () => { ui.closePanel(); grownUps(); }; foot.appendChild(gb);
     };
     render();
   });
 };
+// The grown-ups' settings are not in the bag (where Sofia would find them): they open from a quiet button on the start screen, or in the
+// game by holding a finger on the clock for three seconds.
+let grownWasPaused = false;
 function grownUps() {
-  paused = true; engine.setInput(false);
+  if (!$('grown').classList.contains('hidden')) return;
+  grownWasPaused = paused; paused = true; engine.setInput(false);
   $('grown').classList.remove('hidden');
   const b = $('grownBody'); b.innerHTML = '';
   const total = Object.values(SAVE.words).reduce((a, w) => a + w.ok + w.miss, 0), ok = Object.values(SAVE.words).reduce((a, w) => a + w.ok, 0);
@@ -667,8 +669,15 @@ function grownUps() {
   const r = el('div', 'row'); r.style.marginTop = '12px'; r.append(ev, rs); b.appendChild(r);
   b.appendChild(el('div', 'small', '<br>Ordspillene er laget slik at gjetting ikke lønner seg: svarene leses aldri opp, feil gir en liten tenkepause, og bare riktig på første eller andre forsøk gir stjerner. Skriving sjekkes først når hele ordet er skrevet.'));
 }
-function closeGrown() { $('grown').classList.add('hidden'); paused = false; engine.setInput(true); }
+function closeGrown() { $('grown').classList.add('hidden'); paused = grownWasPaused; engine.setInput(true); }
 $('grownClose').onclick = closeGrown;
+$('grownStart').onclick = () => { sfx.tap(); grownUps(); };
+{
+  const c = $('clock'); let hold = null;
+  const stop = () => { clearTimeout(hold); hold = null; c.classList.remove('hold'); };
+  c.addEventListener('pointerdown', e => { e.preventDefault(); stop(); c.classList.add('hold'); hold = setTimeout(() => { stop(); if (!busy && !mg.active && !sleeping) { sfx.tap(); grownUps(); } }, 3000); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) c.addEventListener(ev, stop);
+}
 
 // ---------- each frame ----------
 let hudT = 0;

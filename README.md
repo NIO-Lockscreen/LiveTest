@@ -61,8 +61,14 @@ til (🔒 60 ⭐, 🔒 10 TANNPUSS PÅ RAD …). Trykk på en modell, så blir b
 Arbeidsbenken (VERKTØY) har resten i garasjemenyen: regnbuesporet, såpeboblene, tuten og svevebilen. GÅ UT, og hun står ved garasjeporten.
 
 **Kjøreturen ender på stedet**: veien går rett inn til stedets egne bygninger (tegnet av den samme koden som stedet), og bilen stopper akkurat
-der den står parkert når hun kommer fram. Navnet spretter opp stort, kameraet glir til akkurat der stedets eget kamera vil stå, Sofia hopper ut
-ved siden av bilen, og så byttes det til stedet med et kort, mykt blunk, så bildet ikke hopper.
+der den står parkert når hun kommer fram. Navnet spretter opp stort, kameraet glir mykt til akkurat der stedets eget kamera vil stå, og Sofia
+går ut av bildøra og bort til plassen sin. Enden av veien er tegnet helt som stedet: det samme gresset, trærne og lyktene rundt, lekeplassen,
+hagen, sivet og høyballene, og sola står likt, så skyggene faller på samme måte. Så tones det over til stedet (det siste bildet av kjøreturen
+fades ut over stedet), og de to bildene er nesten helt like, så det ikke blir noe hopp.
+
+**Ingen flimring**: veien, parkeringsstripa og stedets egen plass ligger i lag én centimeter over hverandre (før lå de i samme høyde og
+kjempet om hvem som skulle vises, så asfalten flimret når kameraet beveget seg). Skyggene følger Sofia i hele skygge-piksler, og sola flytter
+seg i små trinn, så skyggekantene står stille i stedet for å krype og flimre.
 
 Alt som har en pris, kan også kjøpes for stjerner i garasjen, så stjernene alltid er verdt noe.
 
@@ -178,7 +184,7 @@ inne). Dyrene har egne stemmer: mjau, voff, nøff, kvakk, pip, kakaka, bæ, mø 
 
 ## For voksne
 
-🎒 øverst til høyre åpner sekken (venner, samling, steder) og ⚙️ For voksne: dagens lengde, musikk, lyd, stemme, ordlengde for lesing og skriving, «Hopp til kveld», og nullstilling (låst bak et gangestykke). Der står også hvor mange ord hun har fått riktig på første forsøk.
+🎒 øverst til høyre åpner sekken (ting, venner, samling, steder). Innstillingene for voksne ligger ikke i sekken, der Sofia ville funnet dem: de åpnes med den lille knappen ⚙️ For voksne nede i hjørnet på startskjermen, eller midt i spillet ved å holde fingeren på klokka i tre sekunder (den får en gul ring mens du holder). Der er dagens lengde, musikk, lyd, stemme, ordlengde for lesing og skriving, «Hopp til kveld», og nullstilling (låst bak et gangestykke). Der står også hvor mange ord hun har fått riktig på første forsøk.
 
 Fremgangen lagres på enheten (`localStorage`, nøkkel `sofiaby.v1`).
 
@@ -194,6 +200,6 @@ Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) set
 - `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (bilen og kjøreturen), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.

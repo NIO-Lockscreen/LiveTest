@@ -77,22 +77,27 @@ export const ROAD_PLACE = {
   id: 'veien', name: 'PÅ VEIEN',
   build(ctx) {
     const { T, kit, group } = ctx;
-    kit.ground(group, { w: 260, d: 260, color: '#8cc66b', color2: '#9fd07a', seed: 7 });
+    // The grass is the place's own colours all the way (and at the end exactly the place's grass, below), so nothing changes colour on arrival.
+    const def = ROAD_PLACE.destDef, gr = { color: '#86c266', color2: '#a2d27b', w: 160, d: 160, ...def?.ground };
+    kit.ground(group, { w: 260, d: 260, color: gr.color, color2: gr.color2, seed: 7 });
     const pts = []; for (let i = 0; i <= 14; i++) { const z = 60 - i * 9; pts.push(new T.Vector3(Math.sin(i * .7) * 9 + Math.sin(i * .23) * 6, 0, z)); }
     const curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', .3);
-    const samples = curve.getSpacedPoints(120).map(p => [p.x, p.z]);
-    kit.path(group, samples, { w: 7, color: '#6f7378', y: .02 });
-    kit.path(group, samples, { w: .25, color: '#f4f0e0', y: .03 });
     const len = curve.getLength(), rows = Math.floor(len / 11);
+    // The road is drawn as far as the place's own road, under the layers of the place (the car drives on along the parking strip).
+    const samples = curve.getSpacedPoints(120).filter((p, i, all) => p.distanceTo(all[all.length - 1]) > 8.6).map(p => [p.x, p.z]);
+    kit.path(group, samples, { w: 7, color: '#6f7378', y: .008 });
+    kit.path(group, samples, { w: .25, color: '#f4f0e0', y: .012 });
     // The place at the end of the road, turned so that its parking spot is where the road ends, facing along it.
-    const end = curve.getPointAt(1), et = curve.getTangentAt(1), eh = Math.atan2(-et.x, -et.z), def = ROAD_PLACE.destDef;
+    const end = curve.getPointAt(1), et = curve.getTangentAt(1), eh = Math.atan2(-et.x, -et.z);
     const lm = new T.Group(); lm.rotation.y = eh; group.add(lm);
     const cs = def?.carSpot || { x: -11.5, z: 5.2 }, off = new T.Vector3(cs.x, 0, cs.z).applyAxisAngle(new T.Vector3(0, 1, 0), eh);
     lm.position.set(end.x - off.x, 0, end.z - off.z);
     if (def?.landmark) {
-      kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: .025 });
-      if (def.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: .03 });
-      for (let i = 0; i < 12; i++) kit.tree(lm, -15 + i * 2.7, -13 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .12 });
+      kit.ground(lm, { ...gr, y: .004 }); // the place's own grass, laid exactly as at the place
+      kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: LAYER.road });
+      if (def.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+      // The trees round the place and its lamps, as at the place (home's are in its garden, in its landmark).
+      if (def.id !== 'hjem') placeEdge(kit, lm, def.ground);
       def.landmark(kit, T, lm);
     }
     // Nothing else is built on the place, nor right by the last stretch of road (where the camera comes close).
@@ -118,7 +123,8 @@ export const ROAD_PLACE = {
     const zoom = asp < 1 ? 1 + (1 / asp - 1) * .6 : 1;
     lm.updateMatrixWorld(true);
     const arrive = { at: w(as.x, 1 + 11.5 * zoom, as.z + 14.5 * zoom), look: w(as.x, 1.2, as.z - 1.5), spot: w(as.x, 0, as.z), heading: eh + Math.PI };
-    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len, arrive };
+    // yaw: the place is turned to face along the road, so the sun is turned with it (the shadows fall as they will at the place).
+    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len, arrive, yaw: eh };
   },
 };
 
@@ -150,7 +156,7 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   const T = engine.T;
   ROAD_PLACE.dest = place.name; ROAD_PLACE.destDef = place;
   document.getElementById('placeName').textContent = '🚗 ' + place.name;
-  const info = engine.load(ROAD_PLACE);
+  const info = engine.load(ROAD_PLACE); engine.setSunYaw(info.yaw);
   const { curve, len, arrive } = info;
   engine.sofia.group.visible = false;
   vehicle.setVisible(true);
@@ -166,27 +172,40 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   return new Promise(resolve => {
     const t0 = performance.now(); // real time, so the drive takes as long on a slow machine as on a fast one
     let parked = -1, parkedAt = 0, out = false; const camFrom = new T.Vector3(), lookFrom = new T.Vector3(), lookNow = new T.Vector3();
+    // The shadows are centred on the car as it drives, and move over to where Sofia will stand as the camera glides to the place: so at the
+    // change to the place itself (centred on her there) they are the same.
+    const sunAt = new T.Vector3(), sunFrom = new T.Vector3(), door = new T.Vector3();
     engine.setCamera((camera, dt, time) => {
       const t = (performance.now() - t0) / 1000, k = clamp(t / DUR), e2 = k < .15 ? (k / .15) ** 2 * .075 : k > .85 ? 1 - ((1 - k) / .15) ** 2 * .075 : .075 + (k - .15) / .7 * .85;
       const ns = clamp(e2) * len; v = (ns - s) / Math.max(dt, 1e-3); s = ns;
       const u = clamp(s / len, 0, .999), p = curve.getPointAt(u), tg = curve.getTangentAt(u);
       vehicle.update(dt, time, p, tg, parked >= 0 ? 0 : v);
       ghost.pos.copy(p);
+      if (parked < 0) sunAt.copy(p);
       if (parked < 0) {
         const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
         camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
         look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
         if (k >= 1) { // there: the car is parked and its name pops up; the camera glides to the place's own view
-          parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look);
+          parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look); sunFrom.copy(sunAt);
           ui.arrive?.(`${place.emoji} ${place.name}`); sfx.arrive();
         }
       } else {
-        parked = (performance.now() - parkedAt) / 1000; const e = smooth(clamp(parked / 1.6));
+        parked = (performance.now() - parkedAt) / 1000; const e = smooth(smooth(clamp(parked / 1.9)));
         camera.position.lerpVectors(camFrom, arrive.at, e); lookNow.lerpVectors(lookFrom, arrive.look, e); camera.lookAt(lookNow);
-        // Sofia hops out of the car, beside it, where she will stand at the place.
-        if (parked >= 1.2 && !out) { out = true; const s = engine.sofia; s.pos.copy(arrive.spot); s.heading = arrive.heading; s.group.visible = true; s.act('hop', .6); sfx.door(); ghost.pos.copy(arrive.spot); }
-        if (parked >= 2.2) { engine.setCamera(null); engine.setLeader(null); resolve(); }
+        sunAt.lerpVectors(sunFrom, arrive.spot, e);
+        // Sofia gets out by the car's door and steps over to where she will stand at the place, turning to face the camera.
+        const girl = engine.sofia;
+        if (parked >= 1 && !out) {
+          out = true; door.copy(p).lerp(arrive.spot, .45); girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
+          girl.group.visible = true; girl.act('hop', .5); sfx.door(); ghost.pos.copy(arrive.spot);
+        }
+        if (out) {
+          const k = smooth(clamp((parked - 1.15) / .6)); girl.pos.lerpVectors(door, arrive.spot, k); girl.speed = k > 0 && k < 1 ? 2.2 : 0;
+          if (k >= 1) girl.heading = turnToward(girl.heading, arrive.heading, Math.min(1, dt * 7));
+        }
+        if (parked >= 2.35) { girl.action = null; girl.speed = 0; girl.pos.copy(arrive.spot); girl.heading = arrive.heading; engine.setCamera(null); engine.setLeader(null); resolve(); }
       }
-    });
+    }, sunAt);
   });
 }

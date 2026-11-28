@@ -114,6 +114,13 @@ export function createInteract({ engine, ui }) {
 
 // Scenery that can be tapped: the kit's trees, bushes, flowers, benches, rocks and lamps, each made a prop with its word.
 const TREE_WORD = { spruce: 'GRAN', birch: 'BJØRK', apple: 'EPLETRE', round: 'TRE' };
+// The same things drawn only, with nothing to tap: for the end of the drive, where a place's landmark shows what is there.
+export function sketch(kit, g) {
+  return {
+    tree: (x, z, o) => kit.tree(g, x, z, o), bush: (x, z, s, c) => kit.bush(g, x, z, s, c), flowers: (x, z, n, spread, seed) => kit.flowers(g, x, z, n, spread, seed),
+    bench: (x, z, rot) => kit.bench(g, x, z, rot), rock: (x, z, s) => kit.rock(g, x, z, s), lamp: (x, z) => kit.lampPost(g, x, z),
+  };
+}
 export function decorate(ctx) {
   const { kit, group } = ctx;
   return {

@@ -18,9 +18,23 @@ server.listen(0, async () => {
   const shot = n => page.screenshot({ path: path.join(SHOTS, n + '.png') });
   try {
     await page.goto(url); await page.waitForTimeout(600);
+    // The grown-ups' settings: from the quiet button on the start screen (not from the bag).
+    await page.click('#grownStart'); await page.waitForTimeout(300);
+    check(await page.isVisible('#grownBody label'), 'the start screen opens the grown-ups\' settings');
+    await page.click('#grownClose'); await page.waitForTimeout(200);
     await page.click('#startBtn'); await page.waitForTimeout(1200); await shot('01-home-inside');
     check(await S(() => window.sofiaby.SAVE.day === 1), 'starts on day 1');
     check(await S(() => window.sofiaby.SAVE.settings.dayMinutes === 15), 'a day is 15 minutes');
+    // The bag has no way to the grown-ups' settings; holding the clock for three seconds opens them.
+    await page.click('#menuBtn'); await page.waitForTimeout(300);
+    check(await S(() => !/voksne/i.test(document.getElementById('panelBody').textContent)), 'the bag has no grown-ups\' button');
+    await page.click('#panelClose'); await page.waitForTimeout(300);
+    const clk = await page.locator('#clock').boundingBox();
+    await page.mouse.move(clk.x + clk.width / 2, clk.y + clk.height / 2); await page.mouse.down(); await page.waitForTimeout(1200);
+    const early = await page.isVisible('#grownBody label'); await page.waitForTimeout(2200); await page.mouse.up();
+    check(!early && await page.isVisible('#grownBody label'), 'holding the clock for three seconds opens the grown-ups\' settings');
+    await page.click('#grownClose'); await page.waitForTimeout(200);
+    check(await S(() => document.getElementById('grown').classList.contains('hidden')), 'the grown-ups\' settings close again');
     // The fullscreen button: there, and a tap goes full-screen (and back).
     await page.click('#fsBtn'); await page.waitForTimeout(500);
     const fsOn = await S(() => !!document.fullscreenElement); await page.click('#fsBtn'); await page.waitForTimeout(500);
@@ -196,6 +210,7 @@ server.listen(0, async () => {
     await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.kiwi, null, { timeout: 8000 }).catch(() => { });
     check(await S(() => window.sofiaby.SAVE.visits.kiwi === 1 && !!window.sofiaby.SAVE.unlocked.kiwi), 'drove to KIWI and got the KIWI paint');
     check(await S(() => { const p = window.sofiaby.engine.sofia.pos; return Math.hypot(p.x + 9.5, p.z - 5.6) < 1.2; }), 'after the drive she stands by the car, where she got out');
+    check(await S(() => getComputedStyle(document.getElementById('xfade')).display === 'none'), 'the cross-fade from the drive to the place is over');
     // The first-visit card must be on top and tappable, not hidden behind the black fade.
     await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 5000 }).catch(() => { });
     check(await S(() => !document.getElementById('fade').classList.contains('on')), 'the screen is not left black after arriving');

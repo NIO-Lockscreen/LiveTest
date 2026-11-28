@@ -35,6 +35,7 @@ export function createEngine({ canvas }) {
   let frameShift = { k: 1, z: 0 };
   let leader = null, leaderOpts = {}, leaderStill = () => true;
   let input = true, camDist = 11, camHeight = 8.2, camTarget = new T.Vector3(), camOverride = null;
+  let sunYaw = 0, camFocus = null; // where the sun's shadows are centred while a scripted camera runs (the drive): else round Sofia
   const listeners = { tapActor: () => { }, near: () => { }, frame: () => { }, prop: () => { } };
 
   function resize() {
@@ -57,7 +58,7 @@ export function createEngine({ canvas }) {
       kit.forget?.(levelGroup);
     }
     for (const n of npcs) scene.remove(n.actor.group);
-    colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
+    sunYaw = 0; colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
   function load(def, opts = {}) {
     clear();
@@ -316,6 +317,20 @@ export function createEngine({ canvas }) {
     for (let i = puffList.length - 1; i >= 0; i--) { const p = puffList[i]; p.t += dt; const k = p.t / .6; p.m.scale.setScalar(p.s * (1 + k * 1.6)); p.m.position.y += dt * .25; p.m.material.opacity = .45 * (1 - k); if (k >= 1) { scene.remove(p.m); p.m.material.dispose(); puffList.splice(i, 1); } }
   }
 
+  // A soft change from one scene to the next: the last picture of the old one is kept on top and fades away over the new one.
+  // (Drawn right after a render, while the picture is still there, so the canvas needs no preserveDrawingBuffer.)
+  const xf = document.createElement('canvas'); xf.id = 'xfade'; document.body.insertBefore(xf, renderer.domElement.nextSibling);
+  async function crossfade(fn, ms = 520) {
+    renderer.render(scene, camera);
+    xf.width = renderer.domElement.width; xf.height = renderer.domElement.height;
+    xf.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    xf.style.transition = 'none'; xf.style.opacity = '1'; xf.style.display = 'block';
+    await fn?.();
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    xf.style.transition = `opacity ${ms}ms ease-in-out`; xf.style.opacity = '0';
+    await new Promise(r => setTimeout(r, ms + 30)); xf.style.display = 'none';
+  }
+
   function placeCamera(k) {
     if (camOverride) return;
     const cl = levelInfo?.camera?.clamp; // indoors the camera keeps the whole room in view
@@ -408,7 +423,7 @@ export function createEngine({ canvas }) {
     // Camera, light, night glow, and draw.
     stepGlows(time); stepPointer(time);
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
-    const L = look.update(dayT, camOverride ? camera.position : sofia.pos);
+    const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
     renderer.render(scene, camera);
   }
@@ -424,7 +439,9 @@ export function createEngine({ canvas }) {
     setInput(on) { input = on; if (!on) { holding = false; } },
     get input() { return input; },
     setDay(t) { dayT = t; },
-    setCamera(fn) { camOverride = fn; },
+    setSunYaw(y = 0) { sunYaw = y; },
+    setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
+    crossfade,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },
     // Who the friends follow: Sofia (null), or the car on the drive.
     setLeader(obj, opts = {}, still = () => true) { leader = obj; leaderOpts = opts; leaderStill = still; },
