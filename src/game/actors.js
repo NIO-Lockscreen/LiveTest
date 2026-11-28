@@ -15,10 +15,15 @@ const DEFS = {
   stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
 };
 
-// The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time: squashed flat on the beat, stretched tall in the
-// little hop between, a sway from side to side every two beats, and persons pump their arms. main.js sets it every frame.
+// The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time. On the beat they are squashed flat and wide
+// (about a third lower), then they spring back like jelly: tall and thin in the hop, a little short, a little tall, dying away before the next
+// beat. Width follows height so the volume stays the same. A sway from side to side every two beats, and persons pump their arms.
+// amp: how much (the car takes a little less). main.js sets GROOVE every frame.
 export const GROOVE = { on: false, beat: 0 };
-export function grooveSquish(beat) { const f = beat - Math.floor(beat), sq = Math.exp(-f * 8) * .2, st = Math.sin(Math.PI * f) * .09; return { y: 1 - sq + st, w: 1 + sq * .55 - st * .35, hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) }; }
+export function grooveSquish(beat, amp = 1) {
+  const f = beat - Math.floor(beat), spring = Math.exp(-f * 5.5) * Math.cos(f * Math.PI * 4.4), y = 1 - .36 * amp * spring;
+  return { y, w: 1 / Math.sqrt(y), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
+}
 
 export class Actor {
   constructor(T, id, opts = {}) {
@@ -71,9 +76,9 @@ export class Actor {
     if (this.pose === 'lie') { inner.rotation.set(Math.PI / 2, 0, 0); inner.position.set(0, .22 + Math.sin(time * 1.6) * .008, 0); speed = 0; wave = 0; }
     if (this.waveT > 0) { this.waveT -= dt; wave = Math.max(wave, Math.min(1, this.waveT * 3)); }
     if (GROOVE.on && this.pose !== 'lie') {
-      const g = grooveSquish(GROOVE.beat);
-      inner.scale.y *= g.y; inner.scale.x *= g.w; inner.scale.z *= g.w; inner.rotation.z += g.sway * .06;
-      if (this.seat == null) inner.position.y += g.hop * (this.def.kind === 'person' ? .17 : .12) * (speed > .5 ? .5 : 1);
+      const g = grooveSquish(GROOVE.beat, speed > .5 ? .6 : 1);
+      inner.scale.y *= g.y; inner.scale.x *= g.w; inner.scale.z *= g.w; inner.rotation.z += g.sway * .07;
+      if (this.seat == null) inner.position.y += g.hop * (this.def.kind === 'person' ? .24 : .16) * (speed > .5 ? .5 : 1);
     }
     if (this.seat != null) { speed = 0; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
     this.group.rotation.y = this.heading;

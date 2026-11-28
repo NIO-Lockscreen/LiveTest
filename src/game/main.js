@@ -675,7 +675,7 @@ engine.on('frame', (dt, time) => {
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   // The boombox's beat for everyone's bounce; the car bounces too.
   GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
-  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat); vehicle.car.scale.set(g.w, g.y, g.w); } else if (vehicle.car.scale.y !== 1) vehicle.car.scale.set(1, 1, 1);
+  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .55); vehicle.car.scale.set(g.w, g.y, g.w); } else if (vehicle.car.scale.y !== 1) vehicle.car.scale.set(1, 1, 1);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
   ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt); idle(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }

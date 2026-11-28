@@ -95,8 +95,9 @@ viskelær, NY og FERDIG. De fire siste bildene lagres, og det siste henger i ram
 
 En belønning på 12 ⭐: en rosa boombox dukker opp hjemme, på gulvet under vinduet. Trykk MUSIKK, så spiller den en funky låt (laget i spillet med
 Web Audio, ingen filer: 112 slag i minuttet, trommer, slap-bass, akkordstøt og en liten synth-melodi i E), helt til hun legger seg, også når hun
-kjører andre steder. Mens den spiller, gjør alle squish-bounce i takt: Sofia, vennene, dyrene og bilen klemmes flate på slaget og strekker seg i
-det lille hoppet mellom, svaier, og personene pumper armene. Høyttalerne pumper og lysene hopper. STOPP slår den av. Den følger voksen-innstillingen
+kjører andre steder. Mens den spiller, gjør alle squish-bounce i takt: Sofia, vennene, dyrene og bilen klemmes flate og brede på slaget (omtrent en
+tredjedel lavere, like mye volum), og fjærer så tilbake som gelé: høye og tynne i hoppet, så litt lave, litt høye, til det dør ut før neste
+slag. De svaier, og personene pumper armene (bilen bouncer litt mindre). Høyttalerne pumper og lysene hopper. STOPP slår den av. Den følger voksen-innstillingen
 for musikk (uten lyd danser de likevel), og bakgrunnsmusikken hviler mens den spiller.
 
 ## Traktoren
