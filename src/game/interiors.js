@@ -216,7 +216,7 @@ export const LUDVIG_INSIDE = {
     let carSpeed = 1;
     ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
     let a = 0;
-    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
+    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
   },
 };
 
@@ -495,7 +495,7 @@ export const GARAGE_INSIDE = {
     let time = 0;
     return {
       ...R.info, showcar: { x: TT.x, z: TT.z, heading: -.6 },
-      update(dt) { R.tick(); refresh(); time += dt; table.rotation.y += dt * .35; for (const P of peds) if (P.model) { P.model.spin.rotation.y = time * (SAVE.ride === P.id ? .9 : .35) + P.ped.position.x; P.model.tick?.(dt, time); } },
+      update(dt) { R.tick(); refresh(); time += dt; table.rotation.y += dt * .35; for (const P of peds) if (P.model) { P.model.spin.rotation.y = time * (SAVE.ride === P.id ? .9 : .35) + P.ped.position.x; P.model.tick?.(dt, time); grooveModel(P.model.group, 1.15, .7, .12); } },
     };
   },
 };

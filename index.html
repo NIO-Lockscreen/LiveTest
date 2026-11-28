@@ -2892,6 +2892,13 @@ function grooveSquish(beat, amp = 1) {
   return { y, w: 1 / Math.sqrt(y), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
 }
 
+// The same for any model that is not an actor (the tractor on the farm, the models in the garage, the toy car): base is its own scale.
+function grooveModel(obj, base = 1, amp = .6, hop = .2) {
+  if (!obj) return;
+  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, amp); obj.scale.set(base * g.w, base * g.y, base * g.w); obj.userData.grooveY ??= obj.position.y; obj.position.y = obj.userData.grooveY + g.hop * hop; }
+  else if (obj.userData.grooveY != null) { obj.scale.setScalar(base); obj.position.y = obj.userData.grooveY; obj.userData.grooveY = null; }
+}
+
 class Actor {
   constructor(T, id, opts = {}) {
     const def = DEFS[id] || DEFS.sofia;
@@ -3010,8 +3017,8 @@ function createParty(T, scene) {
   };
 }
 
-return{GROOVE,grooveSquish,Actor,createGerm,createParty};})();
-const {GROOVE,grooveSquish,Actor,createGerm,createParty}=__m_game_actors_js;
+return{GROOVE,grooveSquish,grooveModel,Actor,createGerm,createParty};})();
+const {GROOVE,grooveSquish,grooveModel,Actor,createGerm,createParty}=__m_game_actors_js;
 // ---- game/engine.js
 const __m_game_engine_js=(function(){
 // The world: one Three.js scene, a camera that follows Sofia from above and in front (the cosy, tilted view of a toy town),
@@ -5072,7 +5079,7 @@ const LUDVIG_INSIDE = {
     let carSpeed = 1;
     ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
     let a = 0;
-    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
+    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
   },
 };
 
@@ -5351,7 +5358,7 @@ const GARAGE_INSIDE = {
     let time = 0;
     return {
       ...R.info, showcar: { x: TT.x, z: TT.z, heading: -.6 },
-      update(dt) { R.tick(); refresh(); time += dt; table.rotation.y += dt * .35; for (const P of peds) if (P.model) { P.model.spin.rotation.y = time * (SAVE.ride === P.id ? .9 : .35) + P.ped.position.x; P.model.tick?.(dt, time); } },
+      update(dt) { R.tick(); refresh(); time += dt; table.rotation.y += dt * .35; for (const P of peds) if (P.model) { P.model.spin.rotation.y = time * (SAVE.ride === P.id ? .9 : .35) + P.ped.position.x; P.model.tick?.(dt, time); grooveModel(P.model.group, 1.15, .7, .12); } },
     };
   },
 };
@@ -5624,7 +5631,7 @@ const FARMPLACE = {
     return {
       ...base, exit: { x: -2, z: -1.6, heading: Math.PI },
       update(dt, time) {
-        puff = Math.max(0, puff - dt); tractor.update(dt, puff > 0 ? .6 : 0, time);
+        puff = Math.max(0, puff - dt); tractor.update(dt, puff > 0 ? .6 : 0, time); grooveModel(tr, .85, .6, .28);
         sheep.forEach((g, i) => { g.rotation.y = Math.sin(time * .3 + i * 2) * 1.5; g.position.y = Math.abs(Math.sin(time * 1.5 + i)) * .03; });
         hens.forEach((g, i) => { const a = time * .5 + i * 1.7; g.position.x = -4 + i * 1.3 + Math.sin(a) * .8; g.rotation.y = Math.cos(a) > 0 ? -Math.PI / 2 : Math.PI / 2; g.head.position.y = .58 - Math.max(0, Math.sin(time * 6 + i)) * .12; g.prop.x = g.position.x; });
       },
@@ -5790,6 +5797,8 @@ function createVehicle(T, scene) {
       carHover(model === 'firetruck' ? 0 : hv, time); rides.firetruck.hover?.(model === 'firetruck' ? hv : 0, time);
       car.position.copy(at); car.position.y = hv * (.85 + Math.sin(time * 2.3) * .07);
       if (hopT > 0) { hopT = Math.max(0, hopT - dt); car.position.y += Math.sin(Math.PI * hopT / .55) * .45; }
+      // The boombox's squish bounce (actors.js): squashed on the beat, a hop and a jelly wobble between, parked or driving.
+      if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); car.scale.set(g.w, g.y, g.w); car.position.y += g.hop * .32; } else if (car.scale.y !== 1) car.scale.set(1, 1, 1);
       q.setFromEuler(e.set(0, heading, 0)); car.quaternion.slerp(q, 1 - Math.exp(-dt * 9));
       wheels.forEach(w => w.rotation.x -= v * dt / .39);
     },
@@ -6596,9 +6605,8 @@ engine.on('frame', (dt, time) => {
   engine.setDay(SAVE.t);
   if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
-  // The boombox's beat for everyone's bounce; the car bounces too.
+  // The boombox's beat for everyone's bounce (the actors, and the car in drive.js).
   GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
-  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .55); vehicle.car.scale.set(g.w, g.y, g.w); } else if (vehicle.car.scale.y !== 1) vehicle.car.scale.set(1, 1, 1);
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
   ui.tick(); moods(dt); dreamFrame(dt, time); interact.update(dt); idle(dt);
   hudT -= dt; if (hudT <= 0) { hudT = .5; hud(); }

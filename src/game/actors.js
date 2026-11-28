@@ -25,6 +25,13 @@ export function grooveSquish(beat, amp = 1) {
   return { y, w: 1 / Math.sqrt(y), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
 }
 
+// The same for any model that is not an actor (the tractor on the farm, the models in the garage, the toy car): base is its own scale.
+export function grooveModel(obj, base = 1, amp = .6, hop = .2) {
+  if (!obj) return;
+  if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, amp); obj.scale.set(base * g.w, base * g.y, base * g.w); obj.userData.grooveY ??= obj.position.y; obj.position.y = obj.userData.grooveY + g.hop * hop; }
+  else if (obj.userData.grooveY != null) { obj.scale.setScalar(base); obj.position.y = obj.userData.grooveY; obj.userData.grooveY = null; }
+}
+
 export class Actor {
   constructor(T, id, opts = {}) {
     const def = DEFS[id] || DEFS.sofia;

@@ -62,6 +62,8 @@ export function createVehicle(T, scene) {
       carHover(model === 'firetruck' ? 0 : hv, time); rides.firetruck.hover?.(model === 'firetruck' ? hv : 0, time);
       car.position.copy(at); car.position.y = hv * (.85 + Math.sin(time * 2.3) * .07);
       if (hopT > 0) { hopT = Math.max(0, hopT - dt); car.position.y += Math.sin(Math.PI * hopT / .55) * .45; }
+      // The boombox's squish bounce (actors.js): squashed on the beat, a hop and a jelly wobble between, parked or driving.
+      if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); car.scale.set(g.w, g.y, g.w); car.position.y += g.hop * .32; } else if (car.scale.y !== 1) car.scale.set(1, 1, 1);
       q.setFromEuler(e.set(0, heading, 0)); car.quaternion.slerp(q, 1 - Math.exp(-dt * 9));
       wheels.forEach(w => w.rotation.x -= v * dt / .39);
     },

@@ -262,7 +262,7 @@ export const FARMPLACE = {
     return {
       ...base, exit: { x: -2, z: -1.6, heading: Math.PI },
       update(dt, time) {
-        puff = Math.max(0, puff - dt); tractor.update(dt, puff > 0 ? .6 : 0, time);
+        puff = Math.max(0, puff - dt); tractor.update(dt, puff > 0 ? .6 : 0, time); grooveModel(tr, .85, .6, .28);
         sheep.forEach((g, i) => { g.rotation.y = Math.sin(time * .3 + i * 2) * 1.5; g.position.y = Math.abs(Math.sin(time * 1.5 + i)) * .03; });
         hens.forEach((g, i) => { const a = time * .5 + i * 1.7; g.position.x = -4 + i * 1.3 + Math.sin(a) * .8; g.rotation.y = Math.cos(a) > 0 ? -Math.PI / 2 : Math.PI / 2; g.head.position.y = .58 - Math.max(0, Math.sin(time * 6 + i)) * .12; g.prop.x = g.position.x; });
       },
