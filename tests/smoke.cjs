@@ -99,9 +99,11 @@ server.listen(0, async () => {
     await S(() => window.sofiaby.GAME.peg());
     await page.waitForFunction(() => [...document.querySelectorAll('#actions button')].some(b => b.textContent.includes('START')), null, { timeout: 15000 });
     check(await S(() => window.sofiaby.engine.sofia.seat != null), 'PEG: she sits at her place and the pump waits for START');
+    while (await page.isVisible('#bannerOk')) { await page.click('#bannerOk'); await page.waitForTimeout(400); } // (Ludvig's gift at three hearts)
     await page.click('#actions button'); await page.waitForTimeout(2500); await shot('09-peg');
     await page.waitForFunction(() => !window.sofiaby.meals.busy, null, { timeout: 20000 }).catch(() => { });
     check(await S(() => !window.sofiaby.meals.busy && window.sofiaby.engine.input && window.sofiaby.engine.sofia.seat == null), 'PEG finishes and she can walk again');
+    while (await page.isVisible('#bannerOk')) { await page.click('#bannerOk'); await page.waitForTimeout(400); }
     // The garage: in through the garage door, the car on the turntable, a model for every ride. Buy the cat with stars and the car is the cat;
     // tap the car's own model and it is a car again. Out again, and she is by the garage door.
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);

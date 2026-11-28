@@ -146,6 +146,26 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .fish.caught{transition:transform .6s,opacity .6s;transform:translateY(-200px) scale(1.4)!important;opacity:0;}
 .fish.splash{animation:shake .4s;background:#ffd7d0;}
 .planet{width:min(17vw,130px);height:min(17vw,130px);border-radius:50%;position:relative;}
+/* FLY TIL …: a starry sky, planets that differ in colour and in what they have, and a rocket that flies to the right one */
+.space{position:relative;width:100%;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;border-radius:26px;padding:16px 10px 40px;
+  background:radial-gradient(1.5px 1.5px at 12% 20%,#fff,transparent),radial-gradient(2px 2px at 30% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 55% 15%,#fff,transparent),
+  radial-gradient(2px 2px at 78% 40%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 80%,#fff,transparent),radial-gradient(1.5px 1.5px at 45% 88%,#fff,transparent),
+  radial-gradient(ellipse at 50% 120%,#3b2f7a,#141a3a 60%,#0b0f24);}
+.space .sentence{background:#fff;}
+.planet-btn{background:transparent!important;box-shadow:none!important;min-width:min(20vw,150px)!important;min-height:min(20vw,150px)!important;}
+.planet-btn.wrong{background:rgba(255,120,120,.25)!important;border-radius:50%;}
+.planet-btn.right{background:rgba(160,255,200,.22)!important;border-radius:50%;}
+.pl{position:relative;width:calc(min(15vw,118px) * var(--s));height:calc(min(15vw,118px) * var(--s));}
+.pl .ball{position:absolute;inset:0;border-radius:50%;box-shadow:inset -8px -10px 18px rgba(0,0,0,.35),0 0 24px rgba(255,255,255,.18);overflow:hidden;}
+.pl .ball i{position:absolute;width:20%;height:20%;border-radius:50%;background:rgba(0,0,0,.28);box-shadow:inset 2px 2px 3px rgba(0,0,0,.3);}
+.pl .rg{position:absolute;left:-24%;top:38%;width:148%;height:24%;border-radius:50%;border:7px solid #f3e2b0;transform:rotate(-14deg);box-shadow:0 0 0 2px rgba(0,0,0,.15);}
+.pl .mn{position:absolute;right:-18%;top:-14%;width:30%;height:30%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#c9c9c4 60%,#8d8d88);}
+.planet-btn.landed .pl{animation:plBounce .6s cubic-bezier(.2,1.6,.4,1);}
+@keyframes plBounce{0%{transform:scale(1);}40%{transform:scale(1.18);}100%{transform:scale(1);}}
+.planet-btn .hi{position:absolute;top:-18px;right:-6px;font-size:44px;animation:popIn .4s cubic-bezier(.2,1.6,.4,1);}
+.planet-btn{position:relative;}
+.rkt{position:absolute;font-size:54px;transform:translate(-50%,-50%) rotate(-45deg);pointer-events:none;z-index:2;filter:drop-shadow(0 0 10px #ffb84a);}
+.rkt.go{transition:left 1s cubic-bezier(.5,0,.4,1),top 1s cubic-bezier(.5,0,.4,1),transform 1s;transform:translate(-50%,-50%) rotate(-45deg) scale(.6);}
 .ring:after{content:"";position:absolute;left:-22%;top:40%;width:144%;height:20%;border-radius:50%;border:6px solid #e8d7a6;transform:rotate(-14deg);}
 .sentence{font-size:min(7vh,50px);font-weight:900;letter-spacing:4px;background:#fff;border-radius:22px;padding:10px 26px;box-shadow:0 6px 0 #e6d6b8;text-align:center;}
 

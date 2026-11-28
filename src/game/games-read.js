@@ -159,22 +159,59 @@ export function farmGame({ ui, pig } = {}) {
   };
 }
 
-// The rocket base: the sign says where to fly (FLY TIL MARS); she picks that planet among painted planets without names.
-// The planets are the ones from her space game.
+// The rocket base: FLY TIL … (28 November 2026, made again). The old one asked for a planet by its name (VENUS, PLUTO) among planets that
+// look much alike, which only someone who knows the planets can answer. Now the words say what to look for, and the planets are clearly
+// different, so reading is the way to the answer: a colour (FLY TIL DEN RØDE), a thing it has (… DEN MED RINGER: rings, spots, stripes, a moon)
+// or both (… DEN BLÅ MED PRIKKER, with planets that share the colour or the thing as the wrong ones). Shorter words first, the longer ones
+// and both together as she reads more. A right answer sends the rocket up from the bottom to the planet, the planet bounces, and someone
+// who lives there says hello.
+const P_COL = [['RØDE', '#ff8a6a', '#e0482a', '#9a2412'], ['BLÅ', '#8fd0ff', '#2f7fd6', '#173f8a'], ['GULE', '#fff2a0', '#ffc81a', '#d08a00'], ['ROSA', '#ffd0e6', '#ff7aaf', '#c9407a'],
+  ['LILLA', '#e0c6ff', '#9b6ad9', '#5a2f99'], ['GRØNNE', '#b8f0a0', '#4fbf5a', '#21752e']];
+const P_FEAT = [['MÅNE', 'moon'], ['RINGER', 'ring'], ['PRIKKER', 'dots'], ['STRIPER', 'stripes']];
+function planetHtml(p) {
+  const [, a, b, c] = p.col, size = p.big ? 1 : .78;
+  const stripes = p.feat === 'stripes' ? `,repeating-linear-gradient(165deg,transparent 0 14%,${c}aa 14% 22%)` : '';
+  return `<div class="pl" style="--s:${size}"><div class="ball" style="background:radial-gradient(circle at 35% 30%,${a},${b} 55%,${c})${stripes}">${p.feat === 'dots' ? '<i style="left:22%;top:30%"></i><i style="left:58%;top:22%;width:16%;height:16%"></i><i style="left:44%;top:60%;width:22%;height:22%"></i><i style="left:16%;top:62%;width:12%;height:12%"></i>' : ''}</div>${p.feat === 'ring' ? '<div class="rg"></div>' : ''}${p.feat === 'moon' ? '<div class="mn"></div>' : ''}</div>`;
+}
 export function planetGame({ onLaunch } = {}) {
+  let launched = false;
   return {
     id: 'rakett', title: 'FLY TIL …', icon: '🚀', rounds: 3, kind: 'read', thinker: '👩‍🚀',
     task(api) {
-      const L = maxLen(api), n = L <= 3 ? 3 : 4;
-      const pool = PLANETS.filter(p => p.w.length <= Math.max(4, L + 1));
-      const P = pick(pool), options = shuffle([P, ...shuffle(PLANETS.filter(p => p !== P)).slice(0, n - 1)]);
-      api.body.appendChild(el('div', 'sentence', `FLY TIL ${P.w}`));
-      api.msg('Hvilken er det?');
-      const html = p => `<div class="planet ${p.ring ? 'ring' : ''}" style="background:${p.css};box-shadow:0 0 30px ${p.glow || 'rgba(0,0,0,.2)'}"></div>`;
-      return pickTask(api, {
-        options: options.map(p => ({ html: html(p), p })), isRight: o => o.p === P, word: P.w, cls: 'choice',
-        onRight: async () => { api.msg('3 … 2 … 1 … AVGANG! 🚀'); sfx.launch(); onLaunch?.(P); await wait(1500); },
-        reveal: async rb => { if (rb) rb.appendChild(el('div', '', `<b style="font-size:22px;letter-spacing:2px">${P.w}</b>`)); api.msg('Det var denne.'); },
+      const L = maxLen(api), n = L <= 3 ? 3 : 4, cols = shuffle(P_COL.filter(c => c[0].length <= Math.max(4, L))), feats = shuffle(P_FEAT.filter(f => f[0].length <= Math.max(4, L + 1)));
+      const kind = L <= 3 ? 'col' : L === 4 ? pick(['col', 'feat']) : pick(['col', 'feat', 'both', 'both']);
+      let options, target, words;
+      if (kind === 'col' || !feats.length) { // all different colours, things at random
+        options = cols.slice(0, n).map(col => ({ col, feat: pick([null, ...P_FEAT.map(f => f[1])]), big: Math.random() < .5 }));
+        target = options[0]; words = `DEN ${target.col[0]}`;
+      } else if (kind === 'feat') { // all different things (one maybe with none), colours at random
+        const fs = shuffle([...feats.slice(0, n).map(f => f[1]), null]).slice(0, n); if (!fs.some(Boolean)) fs[0] = feats[0][1];
+        options = fs.map(feat => ({ col: pick(P_COL), feat, big: Math.random() < .5 })); target = options.find(o => o.feat);
+        words = `DEN MED ${P_FEAT.find(f => f[1] === target.feat)[0]}`;
+      } else { // both: the wrong ones share the colour or the thing
+        const [c1, c2] = cols, [f1, f2] = feats.length > 1 ? feats : [feats[0], P_FEAT.find(f => f !== feats[0])];
+        target = { col: c1, feat: f1[1], big: true };
+        options = [target, { col: c1, feat: f2[1], big: true }, { col: c2, feat: f1[1], big: true }, { col: c2, feat: f2[1], big: true }].slice(0, n);
+        words = `DEN ${c1[0]} MED ${f1[0]}`;
+      }
+      options = shuffle(options);
+      const space = el('div', 'space'); api.body.appendChild(space);
+      space.appendChild(el('div', 'sentence', `FLY TIL ${words}`));
+      api.msg('Les, og trykk på planeten!');
+      const rocket = el('div', 'rkt', '🚀');
+      return pickTask({ ...api, body: space }, {
+        options: options.map(p => ({ html: planetHtml(p), p })), isRight: o => o.p === target, word: words.split(' ').pop(), cls: 'choice planet-btn',
+        onRight: async (o, b) => {
+          // The rocket flies up from the bottom to the planet, the planet bounces, and someone says hello.
+          space.appendChild(rocket); const sr = space.getBoundingClientRect(), br = b.getBoundingClientRect();
+          rocket.style.left = (sr.width / 2) + 'px'; rocket.style.top = (sr.height - 20) + 'px'; rocket.classList.remove('go');
+          sfx.launch(); if (!launched) { launched = true; onLaunch?.(); }
+          requestAnimationFrame(() => requestAnimationFrame(() => { rocket.classList.add('go'); rocket.style.left = (br.left - sr.left + br.width / 2) + 'px'; rocket.style.top = (br.top - sr.top + br.height / 2) + 'px'; }));
+          await wait(1100); rocket.remove(); b.classList.add('landed'); sfx.boing();
+          const hi = el('div', 'hi', pick(['👽', '🐙', '🤖', '👾', '🐱‍🚀'])); b.appendChild(hi); babble('hei hei', 1.6); api.msg('Framme! 🎉');
+          await wait(900);
+        },
+        reveal: async rb => { api.msg('Det var denne.'); rb?.classList.add('landed'); },
       });
     },
   };

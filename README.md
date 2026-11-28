@@ -46,7 +46,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 | 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · andebilen (etter to runder) |
 | 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Låven: ku, hest, høner og egg, høy, stige | Grisen blir med · grisebilen (3 ❤️) |
 | ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
-| 🚀 Rakettbasen | 25 ⭐ | Fly til …: les navnet, velg planeten | Kontrollrommet: den røde knappen (3, 2, 1 …), skjermer, globus, romdrakt, teleskop, FLY | Raketten |
+| 🚀 Rakettbasen | 25 ⭐ | Fly til …: les hva du ser etter (FLY TIL DEN RØDE, … DEN MED RINGER, … DEN BLÅ MED PRIKKER), og raketten flyr dit | Kontrollrommet: den røde knappen (3, 2, 1 …), skjermer, globus, romdrakt, teleskop, FLY | Raketten |
 
 Om natta er alt stengt unntatt hjemme, også dørene.
 
@@ -107,6 +107,11 @@ hennes vises, og vennene som er med, tar de andre stolene (Ludvig spiser det sam
   til knappen på magen, lampa på pumpa blinker gult til hun trykker START, så er den grønn og maten renner i slangen, og den piper når den er ferdig.
 
 Begge gir vennene ved bordet et hjerte (én gang om dagen).
+
+**Fly til …** (laget på nytt 28. november 2026): planetene er tydelig forskjellige (farge, ringer, prikker, striper, en egen måne, stor eller
+liten), og setningen sier hva hun skal se etter, så det er lesingen som gir svaret, ikke å kunne planetene. Korte fargeord først, så kjennetegn,
+så begge deler, der feil planeter deler fargen eller kjennetegnet. Riktig svar sender raketten fra bunnen opp til planeten, og noen som bor der
+sier hei.
 
 ## Lesing og skriving uten gjetting
 
