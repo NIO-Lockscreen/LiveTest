@@ -35,7 +35,7 @@ export function createEngine({ canvas }) {
   let frameShift = { k: 1, z: 0 };
   let leader = null, leaderOpts = {}, leaderStill = () => true;
   let input = true, camDist = 11, camHeight = 8.2, camTarget = new T.Vector3(), camOverride = null;
-  let sunYaw = 0, camFocus = null; // where the sun's shadows are centred while a scripted camera runs (the drive): else round Sofia
+  let sunYaw = 0, camFocus = null, drawing = true; // drawing: false while something covers the whole screen (the painting) // where the sun's shadows are centred while a scripted camera runs (the drive): else round Sofia
   const listeners = { tapActor: () => { }, near: () => { }, frame: () => { }, prop: () => { } };
 
   function resize() {
@@ -425,7 +425,7 @@ export function createEngine({ canvas }) {
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
-    renderer.render(scene, camera);
+    if (drawing) renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
 
@@ -440,6 +440,7 @@ export function createEngine({ canvas }) {
     get input() { return input; },
     setDay(t) { dayT = t; },
     setSunYaw(y = 0) { sunYaw = y; },
+    setDrawing(on) { drawing = !!on; },
     setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
     crossfade,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },

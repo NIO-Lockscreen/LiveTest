@@ -3199,7 +3199,7 @@ function createEngine({ canvas }) {
   let frameShift = { k: 1, z: 0 };
   let leader = null, leaderOpts = {}, leaderStill = () => true;
   let input = true, camDist = 11, camHeight = 8.2, camTarget = new T.Vector3(), camOverride = null;
-  let sunYaw = 0, camFocus = null; // where the sun's shadows are centred while a scripted camera runs (the drive): else round Sofia
+  let sunYaw = 0, camFocus = null, drawing = true; // drawing: false while something covers the whole screen (the painting) // where the sun's shadows are centred while a scripted camera runs (the drive): else round Sofia
   const listeners = { tapActor: () => { }, near: () => { }, frame: () => { }, prop: () => { } };
 
   function resize() {
@@ -3589,7 +3589,7 @@ function createEngine({ canvas }) {
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
-    renderer.render(scene, camera);
+    if (drawing) renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
 
@@ -3604,6 +3604,7 @@ function createEngine({ canvas }) {
     get input() { return input; },
     setDay(t) { dayT = t; },
     setSunYaw(y = 0) { sunYaw = y; },
+    setDrawing(on) { drawing = !!on; },
     setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
     crossfade,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },
@@ -7049,8 +7050,9 @@ function walkThere(x, z, stop = .3) {
 GAME.paint = async () => {
   if (busy || mg.active) return;
   busy = true; engine.setInput(false); ui.setActions([]); ui.closeTalk();
+  engine.setDrawing(false); // the paper covers the screen: the world is not drawn under it, so the brush runs smoothly
   const url = await painter.open();
-  busy = false; engine.setInput(true); engine.refreshNear();
+  engine.setDrawing(true); busy = false; engine.setInput(true); engine.refreshNear();
   if (!url) return;
   SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 5); persist(); // the five newest hang at home
   GAME.onPainting?.(url);
@@ -7458,7 +7460,9 @@ let hudT = 0;
 engine.on('frame', (dt, time) => {
   if (!paused && !sleeping && !brushingNow && !document.hidden) {
     const was = SAVE.t;
-    SAVE.t = Math.min(1.15, SAVE.t + dt / (SAVE.settings.dayMinutes * 60));
+    // While she paints, the day goes slowly (a quarter of the pace), so a picture does not use up the afternoon.
+    const pace = painter.open_ ? .25 : 1;
+    SAVE.t = Math.min(1.15, SAVE.t + dt * pace / (SAVE.settings.dayMinutes * 60));
     if (Math.floor(was * 400) !== Math.floor(SAVE.t * 400)) persist();
     dayEvents(was);
   }

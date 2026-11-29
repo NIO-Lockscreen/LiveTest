@@ -348,8 +348,9 @@ function walkThere(x, z, stop = .3) {
 GAME.paint = async () => {
   if (busy || mg.active) return;
   busy = true; engine.setInput(false); ui.setActions([]); ui.closeTalk();
+  engine.setDrawing(false); // the paper covers the screen: the world is not drawn under it, so the brush runs smoothly
   const url = await painter.open();
-  busy = false; engine.setInput(true); engine.refreshNear();
+  engine.setDrawing(true); busy = false; engine.setInput(true); engine.refreshNear();
   if (!url) return;
   SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 5); persist(); // the five newest hang at home
   GAME.onPainting?.(url);
@@ -757,7 +758,9 @@ let hudT = 0;
 engine.on('frame', (dt, time) => {
   if (!paused && !sleeping && !brushingNow && !document.hidden) {
     const was = SAVE.t;
-    SAVE.t = Math.min(1.15, SAVE.t + dt / (SAVE.settings.dayMinutes * 60));
+    // While she paints, the day goes slowly (a quarter of the pace), so a picture does not use up the afternoon.
+    const pace = painter.open_ ? .25 : 1;
+    SAVE.t = Math.min(1.15, SAVE.t + dt * pace / (SAVE.settings.dayMinutes * 60));
     if (Math.floor(was * 400) !== Math.floor(SAVE.t * 400)) persist();
     dayEvents(was);
   }
