@@ -35,7 +35,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   Sofia synes der det gir mening: i traktoren sitter hun i førerhuset med hendene på rattet, og på dyrene (katten, hunden, anda, grisen,
   enhjørningen, T-rexen og edderkoppen) sitter hun oppå ryggen og holder seg fast, med musefletter som blafrer i farta. I ballongen står hun i kurven.
   I bilen, drosjen, brannbilen og raketten er hun inni. Når bilen er parkert, er hun ute og går.
-  Kjører hun som T-rex og Ludvig er med, bærer T-rexen ham i skjorta i munnviken (som i bilspillet), med beina som spreller i lufta, og setter
+  Kjører hun som T-rex og Ludvig er med, bærer T-rexen ham i skjorta i venstre munnvik (der kameraet ser ham), med beina som spreller i lufta, og setter
   ham ned når de er framme.
   Bytter hun bil i garasjen, får den nye sine egne farger igjen (rød traktor, oransje katt, rosa gris, grønn T-rex …); malingen fra hylla kan tas på etterpå.
 - **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
@@ -55,9 +55,9 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 | 🏠 Hjem | alltid | Postkassen: dagens brev (lese og svare) | Huset: seng, tannbørste, bordet (SPISE) og PEG-sekken, bamse, speil, plante · Garasjen (se under) | Garasjen: alt fra bilturen |
 | 🛒 KIWI | alltid | Handlelista: lese ord, finne varene (inne, ved hylla) | Brød, meierikjøleskap med glassdør, frukt og grønt, kassa med Mons, handlevogner | KIWI-lakk (første besøk) |
 | 🏫 Barnehagen | alltid | Skriv ordet (tastatur, ute eller på tavla inne) · huske, sklie, sandkasse | Tavla, klosser som velter, xylofon, bøker, jakker, bamse, maling | Tut → katt → regnbuespor → hund → brannbil, én for hver runde med stjerner |
-| 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · fotballmål (sparke ballen i mål) | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
-| 🧑‍🦰 William | 3 ⭐ | Hopp med William: han sier HOPP TRE!, hun leser tallet og velger prikkene, og så hopper de like mange ganger sammen på trampolinen · trampolinen (HOPPE) · sykkel, dinosaur | Rommet hans: seng å hoppe i, lekekasse, dinosaurer, tromme, sittesekk, rakett i taket | William blir med · oransje lakk (3 ❤️) |
-| 👱‍♀️ Vilde | 8 ⭐ | Vildes blomster: PLANT EN RØD BLOMST, hun leser fargen og velger blomsten, og den vokser opp i blomsterbedet foran det røde huset, og blir stående · vannkanne, lekestue, dukkevogn | Rommet hennes: seng å hoppe i, dukkehus med lys, bamse, piano, teselskap med to stoler, speil | Vilde blir med · rosa lakk (3 ❤️) |
+| 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · fotballmål (sparke ballen i mål) · fuglekasse, vannspreder (hun danser i vannet), sparkesykkel (en runde på grusen) | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane, bokhylle (en bok i sekken), robot som går og piper, lampe | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
+| 🧑‍🦰 William | 3 ⭐ | Hopp med William: han sier HOPP TRE!, hun leser tallet og velger prikkene, og så hopper de like mange ganger sammen på trampolinen · trampolinen (HOPPE) · sykkel, dinosaur, sandkasse med gravemaskin, basketkurv, såpebobler | Rommet hans: seng å hoppe i, lekekasse, dinosaurer, tromme, sittesekk, rakett i taket, togbane, nattlampe med stjerner på veggen, ballkurv | William blir med · oransje lakk (3 ❤️) |
+| 👱‍♀️ Vilde | 8 ⭐ | Vildes blomster: PLANT EN RØD BLOMST, hun leser fargen og velger blomsten, og den vokser opp i blomsterbedet foran det røde huset, og blir stående · vannkanne, lekestue, paradis (hun hopper), dekkhuske, fuglebad · dukkevogna (TRILLE: den trilles foran henne) | Rommet hennes: seng å hoppe i, dukkehus med lys, bamse, piano hun spiller på, teselskap med to stoler, speil, utkledningskiste (krone, tiara), lysslynge, spilledåse med ballerina | Vilde blir med · rosa lakk (3 ❤️) · barnevogna (trill dukkevogna 35 meter) |
 | 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · andebilen (etter to runder) |
 | 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Låven: ku, hest, høner og egg, høy, stige | Grisen blir med · grisebilen (3 ❤️) |
 | ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge (kjører hun derfra midt i, slutter leken og ordet forsvinner) | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
@@ -115,6 +115,18 @@ De fem siste bildene lagres og henger i rammer på veggen over senga hjemme, tre
 den minner om staffeliet). Trykk på et bilde for å se det stort: ✓ BEHOLD eller 🗑️ FJERN (da tas det ned, og de andre rykker opp). Det nyeste står også på staffeliene.
 Mens hun maler, går klokka i spillet bare en firedel så fort, så et bilde ikke spiser opp ettermiddagen (og verden bak arket tegnes ikke imens,
 så penselen går lett).
+
+## Pianoet
+
+Hos Vilde står et piano med en krakk. Trykk SPILLE: Sofia setter seg, og et tastatur kommer opp nederst på skjermen, med åtte hvite tangenter
+(C til C, hver med sin fargeprikk) og fem svarte, og ekte pianolyd. Dra fingeren over tangentene for å spille mange etter hverandre. 🎵 SANG
+lyser opp neste tangent i «Bæ, bæ, lille lam», så hun kan spille den selv; til slutt blir det applaus. Hendene hennes slår an tangentene.
+
+## Barnevogna
+
+Dukkevogna hos Vilde kan trilles: TRILLE, og den ruller foran henne dit hun går (SLIPP for å slippe). Når hun har trillet 35 meter til sammen,
+sier Vilde at hun er flink, og bilen kan bli en barnevogn: en stor gammeldags barnevogn med kurv, kalesje, store eikehjul og håndtak, rosa som
+standard, der Sofia sitter i kurven når hun kjører. Den står i garasjen sammen med de andre.
 
 ## Boomboxen
 

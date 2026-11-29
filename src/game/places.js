@@ -127,7 +127,18 @@ function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   D.tree(-6, -4, { kind: 'apple', s: 1.2 }); D.flowers(-4, -1.8, 8, 1); D.bush(6.2, -3.2, 1.1);
   const football = new T.Group(); football.position.set(4.5, .28, 1.5); g.add(football);
   kit.ball(.28, '#ffffff', 0, 0, 0, football); kit.ball(.285, '#2f3336', 0, 0, 0, football).scale.set(.12, .285, .285);
-  return { H, sign, goal, football };
+  // A bird box on a post, a sprinkler on the lawn, and his kick scooter on the gravel.
+  const birdbox = new T.Group(); birdbox.position.set(-8.4, 0, -1.2); g.add(birdbox);
+  kit.box(.12, 1.8, .12, '#8a5a3b', 0, 0, 0, birdbox); kit.box(.6, .6, .5, '#5aa0d8', 0, 1.8, 0, birdbox);
+  const bbr = kit.mesh(kit.prism, '#c9573f', 0, 2.4, 0, .62, .35, .72, birdbox); bbr.rotation.y = Math.PI / 2; kit.ball(.08, '#1c1c22', 0, 2.12, .26, birdbox);
+  const sprinkler = new T.Group(); sprinkler.position.set(-1.4, 0, -1.6); g.add(sprinkler);
+  kit.cyl(.25, .08, '#2f7fd6', 0, 0, 0, sprinkler); kit.cyl(.05, .3, '#9aa1a6', 0, .08, 0, sprinkler);
+  const spArm = new T.Group(); spArm.position.y = .38; sprinkler.add(spArm); kit.box(.7, .05, .06, '#ffd23a', 0, 0, 0, spArm);
+  const scooter = new T.Group(); scooter.position.set(-2.4, 0, 2.6); scooter.rotation.y = .4; g.add(scooter);
+  kit.box(.22, .06, .9, '#e5373a', 0, .1, 0, scooter);
+  for (const z of [-.42, .42]) kit.mesh(kit.G.cyl, '#1c1c22', 0, .09, z, .09, .06, .09, scooter).rotation.z = Math.PI / 2;
+  kit.box(.05, .9, .05, '#9aa1a6', 0, .13, -.42, scooter); kit.box(.5, .05, .05, '#1c1c22', 0, 1.03, -.42, scooter);
+  return { H, sign, goal, football, birdbox, sprinkler, spArm, scooter };
 }
 export const LUDVIG = {
   ground: { seed: 31 },
@@ -135,7 +146,15 @@ export const LUDVIG = {
   landmark: (kit, T, g) => { ludvigFacade(kit, T, g); },
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
-    const { H, sign, goal, football } = ludvigFacade(kit, T, group, D);
+    const { H, sign, goal, football, birdbox, sprinkler, spArm, scooter } = ludvigFacade(kit, T, group, D);
+    ctx.collide(-8.4, -1.2, .4);
+    ctx.prop(birdbox, 'custom', { word: 'FUGLEKASSE', h: 2.6, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(birdbox, 'wobble', { amp: .4 }); babble('pip pip', 2.3); setTimeout(() => fx.emote({ x: p.x, z: p.z, h: 2.9 }, pick(['🐦', '🐣', '🪺'])), 300); } });
+    // The sprinkler: it turns and sprays for a few seconds, and she dances in it.
+    let spray = 0, sprayFx = null;
+    ctx.prop(sprinkler, 'custom', { word: 'VANNSPREDER', h: .6, r: 1.4, use: (p, fx) => { spray = 3.5; sprayFx = fx; sfx.splash(); ctx.sofia.act('dance', 2.4); } });
+    // The kick scooter: a lap round the gravel on it.
+    let scoot = -1; const scHome = scooter.position.clone(), scRot = scooter.rotation.y, scC = { x: scHome.x + 1.8, z: scHome.z };
+    ctx.prop(scooter, 'custom', { word: 'SPARKESYKKEL', h: 1.2, r: 1.4, use: () => { if (scoot >= 0) return; scoot = 0; GAME.ride('scooter'); sfx.whoosh(); } });
     ctx.wall(-3.5, -9, 5.5, -3); ctx.collide(-2.6, -2.6, .4);
     ctx.prop(sign, 'sign', { word: '102', h: 2, r: 1.4 });
     // The goal: a tap and she kicks the ball into the net (and it rolls back).
@@ -158,7 +177,19 @@ export const LUDVIG = {
     if (!SAVE.party.includes('ludvig')) ctx.npc('ludvig', 2, 1, { wander: 3, talk: n => GAME.talkFriend('ludvig', n) });
     return {
       ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
-      update(dt, time) { ctx.anim?.(dt, time); },
+      update(dt, time) {
+        ctx.anim?.(dt, time);
+        if (spray > 0) {
+          spray -= dt; spArm.rotation.y += dt * 7;
+          for (const e of [-1, 1]) if (Math.random() < .7) { const a = spArm.rotation.y, ex = Math.cos(a) * .35 * e, ez = -Math.sin(a) * .35 * e; sprayFx?.bit('drop', '#9fd8ff', sprinkler.position.x + ex, .45, sprinkler.position.z + ez, { vx: ex * 6, vy: 3, vz: ez * 6, size: .05, life: .9, g: -9, geom: 'ball' }); }
+        }
+        if (scoot >= 0) {
+          scoot += dt; const k = Math.min(1, scoot / 2.8), a = Math.PI + k * Math.PI * 2, s = ctx.sofia;
+          s.pos.set(scC.x + Math.cos(a) * 1.8, 0, scC.z + Math.sin(a) * 1.8); s.heading = Math.PI - a; // facing along the circle
+          s.inner.position.y = .14; scooter.position.set(s.pos.x, 0, s.pos.z); scooter.rotation.y = s.heading;
+          if (k >= 1) { scoot = -1; s.inner.position.y = 0; scooter.position.copy(scHome); scooter.rotation.y = scRot; s.pos.set(scHome.x + .9, 0, scHome.z + .5); }
+        }
+      },
     };
   },
 };
@@ -188,7 +219,22 @@ function williamFacade(kit, T, g, D = sketch(kit, g)) {
   for (let i = 0; i < 4; i++) kit.mesh(kit.G.cone, '#ffd23a', 0, .7 - i * .02, -.15 + i * .2, .06, .14, .06, dino);
   kit.ball(.025, '#1c1c22', .1, .84, -.58, dino); kit.ball(.025, '#1c1c22', -.1, .84, -.58, dino);
   D.tree(-8.5, -3, { kind: 'birch', s: 1.25 }); D.bush(2.6, -3.1, .9); D.flowers(-3.4, -2.9, 6, .7, 4); D.flowers(1.4, -2.9, 6, .7, 9);
-  return { H, sign, tramp, bike, dino };
+  // A sandbox with a yellow toy digger, a basketball hoop behind the trampoline, and a pot of soap bubbles on the gravel.
+  const sand = new T.Group(); sand.position.set(-6.6, 0, -.9); g.add(sand);
+  kit.mesh(kit.G.box, '#f1dca0', 0, .08, 0, 2.4, .16, 2.2, sand); for (const z of [-1.1, 1.1]) kit.box(2.6, .28, .12, '#a0683f', 0, 0, z, sand); for (const x of [-1.25, 1.25]) kit.box(.12, .28, 2.2, '#a0683f', x, 0, 0, sand);
+  const digger = new T.Group(); digger.position.set(.3, .16, .1); digger.rotation.y = -.5; sand.add(digger);
+  kit.box(.6, .22, .4, '#ffd23a', 0, .1, 0, digger); kit.box(.3, .3, .3, '#ffd23a', -.1, .32, 0, digger); kit.box(.26, .2, .02, '#9fd8ff', -.1, .38, .16, digger);
+  for (const z of [-.2, .2]) kit.box(.66, .12, .1, '#2b2b2b', 0, 0, z, digger);
+  const boom = new T.Group(); boom.position.set(.25, .3, 0); digger.add(boom); kit.box(.6, .07, .07, '#e8b800', .3, 0, 0, boom).rotation.z = .4;
+  const bucket = new T.Group(); bucket.position.set(.56, .22, 0); boom.add(bucket); kit.box(.16, .14, .2, '#e8b800', 0, -.1, 0, bucket);
+  const hoop = new T.Group(); hoop.position.set(6.2, 0, -2.4); g.add(hoop);
+  kit.box(.12, 3, .12, '#6a6f74', 0, 0, 0, hoop); kit.box(1.2, .8, .06, '#ffffff', 0, 2.9, .1, hoop); kit.box(.5, .36, .07, '#e5373a', 0, 2.95, .11, hoop);
+  const ring = kit.mesh(new T.TorusGeometry(.26, .03, 6, 18), '#ff8a2c', 0, 2.72, .42, 1, 1, 1, hoop); ring.rotation.x = Math.PI / 2;
+  kit.mesh(new T.CylinderGeometry(.26, .18, .3, 12, 1, true), new T.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .55, side: T.DoubleSide }), 0, 2.56, .42, 1, 1, 1, hoop, false); // the net
+  const bubblePot = new T.Group(); bubblePot.position.set(-2.8, 0, 2.8); g.add(bubblePot);
+  kit.cyl(.16, .3, '#41a7f4', 0, 0, 0, bubblePot); kit.cyl(.17, .05, '#ffffff', 0, .3, 0, bubblePot);
+  const wand = kit.mesh(new T.TorusGeometry(.09, .015, 6, 14), '#ff7aa8', .05, .55, 0, 1, 1, 1, bubblePot); kit.box(.02, .35, .02, '#ff7aa8', .05, .3, 0, bubblePot); void wand;
+  return { H, sign, tramp, bike, dino, sand, digger, boom, hoop, bubblePot };
 }
 export const WILLIAM = {
   ground: { seed: 81 },
@@ -196,7 +242,26 @@ export const WILLIAM = {
   landmark: (kit, T, g) => { williamFacade(kit, T, g); },
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
-    const { H, sign, tramp, bike, dino } = williamFacade(kit, T, group, D);
+    const { H, sign, tramp, bike, dino, sand, digger, boom, hoop, bubblePot } = williamFacade(kit, T, group, D);
+    ctx.wall(-7.9, -2.1, -5.3, .3); ctx.collide(6.2, -2.4, .3);
+    // The toy digger: its arm digs, and sand flies.
+    ctx.prop(sand, 'custom', { word: 'GRAVEMASKIN', x: -6.6, z: .6, h: .9, r: 2, spread: true, use: (p, fx) => {
+      ctx.sofia.act('sniff', 1); sfx.engine(); ctx.engine.poke(boom, 'none', { dur: 1.6, fn: (o, k) => { o.rotation.z = -Math.sin(k * Math.PI * 2) * .7; } });
+      setTimeout(() => { for (let i = 0; i < 10; i++) fx.bit('sand', '#e9cf85', -6.1 + Math.random() * .4, .3, -.8 + Math.random() * .4, { vy: 1.5 + Math.random() * 1.5, size: .05, life: 1, g: -9, geom: 'ball' }); sfx.whoosh(); }, 500);
+    } });
+    // The hoop: she throws, the ball arcs up into the basket and drops through the net.
+    ctx.prop(hoop, 'custom', { word: 'BASKETKURV', x: 6.2, z: -1.3, h: 3.4, r: 1.8, anim: 'none', use: (p, fx) => {
+      const s = ctx.sofia; s.face(6.2, -2.4); s.act('hop', .5); sfx.whoosh();
+      const ball = kit.ball(.2, '#ff8a2c', s.pos.x, 1.4, s.pos.z, group), from = ball.position.clone(), to = new T.Vector3(6.2, 2.75, -1.98);
+      ctx.engine.poke(ball, 'none', { dur: 1.5, fn: (o, k) => { const a = Math.min(1, k / .6); if (k < .6) { o.position.lerpVectors(from, to, a); o.position.y += Math.sin(a * Math.PI) * 1.4; } else { o.position.set(to.x, to.y - (k - .6) / .4 * 2.5, to.z); } o.rotation.x = k * 9; } });
+      setTimeout(() => { sfx.right(); fx.emote({ x: 6.2, z: -2, h: 3.4 }, pick(['🏀', '🎉', '⭐'])); ctx.engine.poke(hoop, 'wobble', { amp: .2 }); }, 950);
+      setTimeout(() => ball.parent?.remove(ball), 1450);
+    } });
+    // Soap bubbles: a puff from the wand and they float up.
+    ctx.prop(bubblePot, 'custom', { word: 'SÅPEBOBLER', h: .8, r: 1.4, use: (p, fx) => {
+      ctx.sofia.act('reach', .6); sfx.sparkle();
+      for (let i = 0; i < 14; i++) setTimeout(() => fx.bit('bubble', pick(['#bfe8ff', '#ffd0e6', '#e6ffd0', '#fff4b8']), p.x + .1, 1.1, p.z, { vx: (Math.random() - .5) * 1.2, vy: .4 + Math.random() * .6, vz: .3 + Math.random() * .8, size: .08 + Math.random() * .08, life: 2.6, g: .25, spin: 0, geom: 'ball' }), i * 70);
+    } });
     ctx.wall(-6, -9.2, 4, -3.2); ctx.collide(-5.8, -2.4, .5); ctx.collide(5.8, .9, 2.55);
     ctx.prop(sign, 'sign', { word: 'WILLIAM', h: 2, r: 1.4 });
     ctx.prop(bike, 'custom', { word: 'SYKKEL', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.coin(); ctx.engine.poke(bike, 'wobble', { amp: .5 }); fx.emote({ x: p.x, z: p.z, h: 1.4 }, '🔔'); } });
@@ -252,7 +317,19 @@ function vildeFacade(kit, T, g, D = sketch(kit, g)) {
   const can = new T.Group(); can.position.set(BED.x + 3.1, 0, BED.z + .6); g.add(can);
   kit.cyl(.2, .38, '#41a7f4', 0, 0, 0, can); kit.box(.06, .06, .45, '#41a7f4', 0, .3, -.32, can).rotation.x = -.6; kit.mesh(new T.TorusGeometry(.14, .03, 6, 14, Math.PI), '#41a7f4', 0, .4, .02, 1, 1, 1, can);
   D.tree(-11.2, -6.2, { kind: 'apple', s: 1.15 }); D.flowers(-3.2, -3, 7, .8, 6); D.flowers(2.2, -3, 7, .8, 11); D.bush(8.5, -3.4, 1);
-  return { H, sign, bed, plants, play, pram, can };
+  // Hopscotch drawn in chalk on the gravel (1, 2, 3, 4-5, 6, 7-8), a tyre swing on a frame, and a bird bath by the flower bed.
+  const HOP = [[0, 0], [0, -.9], [0, -1.8], [-.45, -2.7], [.45, -2.7], [0, -3.6], [-.45, -4.5], [.45, -4.5]], chalk = ['#ffd0e6', '#bfe8ff', '#fff4b8', '#d8f5c8'];
+  const hop = new T.Group(); hop.position.set(-3.6, 0, 6.6); hop.rotation.y = -Math.PI / 2; g.add(hop);
+  HOP.forEach(([x, z], i) => { kit.mesh(kit.G.box, chalk[i % 4], x, LAYER.yard + .008, z, .8, .01, .8, hop, false); kit.mesh(kit.G.box, '#c9bfae', x, LAYER.yard + .01, z, .66, .01, .66, hop, false); });
+  const swing = new T.Group(); swing.position.set(-4.8, 0, -1.1); g.add(swing);
+  for (const sx of [-1, 1]) for (const sz of [-.5, .5]) { const l = kit.box(.1, 2.9, .1, '#a0683f', sx * 1.1, 0, sz, swing); l.rotation.x = -sz * .35; }
+  kit.box(2.4, .12, .12, '#a0683f', 0, 2.78, 0, swing);
+  const tyreSeat = new T.Group(); tyreSeat.position.set(0, 2.75, 0); swing.add(tyreSeat);
+  for (const sx of [-.25, .25]) kit.box(.03, 2, .03, '#6a6f74', sx, -2, 0, tyreSeat);
+  const tyre = kit.mesh(new T.TorusGeometry(.35, .13, 10, 20), '#2b2b2b', 0, -2.1, 0, 1, 1, 1, tyreSeat); tyre.rotation.x = Math.PI / 2;
+  const bath = new T.Group(); bath.position.set(7.6, 0, 1.9); g.add(bath);
+  kit.cyl(.12, .8, '#c9c4ba', 0, 0, 0, bath); kit.cyl(.5, .14, '#d8d3c9', 0, .8, 0, bath); kit.cyl(.42, .02, '#7fc7ff', 0, .93, 0, bath);
+  return { H, sign, bed, plants, play, pram, can, hop, HOP, swing, tyreSeat, bath };
 }
 // One planted flower in the bed: a stem, five petals and a yellow middle.
 function bedFlower(kit, T, parent, i, colour) {
@@ -269,7 +346,23 @@ export const VILDE = {
   landmark: (kit, T, g) => { const { plants } = vildeFacade(kit, T, g); (SAVE.vildeBed || []).forEach((c, i) => bedFlower(kit, T, plants, i, c)); },
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
-    const { H, sign, bed, plants, play, pram, can } = vildeFacade(kit, T, group, D);
+    const { H, sign, bed, plants, play, pram, can, hop, HOP, swing, tyreSeat, bath } = vildeFacade(kit, T, group, D);
+    for (const sx of [-1, 1]) ctx.collide(-4.8 + sx * 1.1, -1.1, .3); ctx.collide(7.6, 1.9, .55);
+    // Hopscotch: she hops through the squares, one after the other, and back to the start.
+    let hopT = -1; const hopAt = HOP.map(([x, z]) => hop.localToWorld(new T.Vector3(x, 0, z)));
+    hop.updateMatrixWorld(true); hopAt.forEach((v, i) => v.copy(hop.localToWorld(new T.Vector3(HOP[i][0], 0, HOP[i][1]))));
+    ctx.prop(hop, 'custom', { word: 'PARADIS', x: hopAt[0].x, z: hopAt[0].z + .6, h: .3, r: 1.6, spread: true, anim: 'none', use: () => { if (hopT >= 0) return; hopT = 0; GAME.ride('hop'); } });
+    // The tyre swing: she sits in the tyre and swings.
+    let swingT = -1;
+    ctx.prop(swing, 'custom', { word: 'DEKKHUSKE', x: -4.8, z: -.1, h: 1.6, r: 1.8, anim: 'none', use: () => { if (swingT >= 0) return; swingT = 0; GAME.ride('swing'); sfx.whoosh(); } });
+    // The bird bath: a little bird comes down to bathe.
+    ctx.prop(bath, 'custom', { word: 'FUGLEBAD', h: 1.2, r: 1.4, use: (p, fx) => {
+      ctx.sofia.act('reach', .5); babble('pip pip', 2.4);
+      const bird = new T.Group(); bird.position.set(7.6, 2.2, 1.9); group.add(bird); kit.mesh(kit.G.sph, '#41a7f4', 0, 0, 0, .14, .12, .18, bird); kit.mesh(kit.G.sph, '#41a7f4', 0, .12, -.12, .09, .09, .09, bird); kit.mesh(kit.G.cone, '#ffb13a', 0, .12, -.22, .03, .07, .03, bird).rotation.x = -Math.PI / 2;
+      ctx.engine.poke(bird, 'none', { dur: 2.6, fn: (o, k, t) => { o.position.y = k < .3 ? 2.2 - (k / .3) * 1.15 : k > .8 ? 1.05 + (k - .8) / .2 * 1.5 : 1.05 + Math.abs(Math.sin(t * 14)) * .06; } });
+      setTimeout(() => { sfx.splash(); for (let i = 0; i < 8; i++) fx.bit('drop', '#9fd8ff', 7.6, 1, 1.9, { vy: 1.5 + Math.random(), size: .04, life: .7, g: -8, geom: 'ball' }); }, 900);
+      setTimeout(() => bird.parent?.remove(bird), 2550);
+    } });
     ctx.wall(-5.4, -9.4, 4.4, -3.4); ctx.collide(-5.4, -2.5, .5); ctx.wall(BED.x - 2.7, BED.z - .9, BED.x + 2.7, BED.z + .9); ctx.wall(-9.4, -4.4, -6.6, -2); ctx.collide(-11.2, -6.2, .6);
     ctx.prop(sign, 'sign', { word: 'VILDE', h: 2, r: 1.4 });
     door(ctx, VILDE, { x: H.door.x, z: H.door.z - .3, obj: H.group, door: H.hinge });
@@ -280,7 +373,17 @@ export const VILDE = {
     ctx.prop(bed, 'custom', { word: 'BLOMSTERBED', x: BED.x, z: BED.z + 1.2, h: 1, r: 2.6, spread: true, anim: 'none', use: (p, fx) => { ctx.sofia.act('sniff', 1); sfx.sparkle(); for (const f of shown) ctx.engine.poke(f, 'wobble', { amp: .5 }); fx.emote(p, SAVE.vildeBed.length ? '🌸' : '🌱'); } });
     ctx.prop(can, 'custom', { word: 'VANNKANNE', h: .8, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .6); sfx.splash(); ctx.engine.poke(can, 'wobble'); for (const f of shown) setTimeout(() => ctx.engine.poke(f, 'hop', { amp: .4 }), 200 + Math.random() * 500); fx.emote({ x: BED.x, z: BED.z, h: 1.4 }, '💧'); } });
     ctx.prop(play.group, 'custom', { word: 'LEKESTUE', x: -8, z: -1.6, h: 2.2, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.door(); ctx.engine.poke(play.group, 'squash', { amp: .4 }); fx.emote(p, pick(['🧸', '🎀', '🫖', '👑'])); } });
-    ctx.prop(pram, 'custom', { word: 'DUKKEVOGN', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.whoosh(); ctx.engine.poke(pram, 'none', { dur: 1.4, fn: (o, k, t, b) => { const e = Math.sin(k * Math.PI); o.position.x = b.p.x + e * .8; o.rotation.z = Math.sin(t * 18) * .03 * e; } }); fx.emote(p, '👶'); } });
+    // The doll's pram: TRILLE and she pushes it in front of her wherever she walks (SLIPP to let go). Pushed far enough (35 m in all, over
+    // as many visits as she likes), Vilde says she is good at it, and the car can become a pram (the BARNEVOGN ride, pram.js).
+    let pushing = false; const home = pram.position.clone(), last = new T.Vector3();
+    const PRAM_M = 35, letGo = () => { pushing = false; ctx.sofia.arm = null; };
+    const pramThing = ctx.thing({ id: 'pram', x: home.x, z: home.z + .8, r: 1.6, h: 1.1, sign: 'DUKKEVOGN', emoji: '👶', cls: 'pink', obj: pram, anim: false, gesture: false,
+      label: () => pushing ? 'SLIPP' : 'TRILLE',
+      action: () => {
+        if (pushing) { letGo(); sfx.pop(); return; }
+        pushing = true; last.copy(ctx.sofia.pos); sfx.whoosh(); GAME.ui.emote(ctx.sofia, '👶', 1200);
+        if (!has('pram')) GAME.ui.hint('Trill dukkevogna rundt! 👶', 3000);
+      } });
     GAME.setupBlomster = () => { const s = ctx.sofia, v = ctx.engine.actor('vilde'); s.pos.set(BED.x - 1.2, 0, BED.z + 1.9); v.pos.set(BED.x + .8, 0, BED.z + 1.9); s.heading = v.heading = Math.PI; ctx.engine.party.reset(s.pos, Math.PI); };
     GAME.plant = colour => new Promise(done => {
       const s = ctx.sofia; s.face(BED.x, BED.z); s.act('reach', .7);
@@ -292,7 +395,32 @@ export const VILDE = {
     if (!SAVE.party.includes('vilde')) ctx.npc('vilde', -1.5, 1.4, { wander: 3, talk: n => GAME.talkFriend('vilde', n) });
     return {
       ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
-      update(dt) {
+      leave: () => letGo(),
+      update(dt, time) {
+        const s = ctx.sofia;
+        if (hopT >= 0) { // a hop to each square in turn, a little hop on each, and back off at the end
+          hopT += dt; const step = hopT / .38, i = Math.floor(step), f = step - i;
+          if (i < hopAt.length) { const a = hopAt[Math.max(0, i - 1)], b = hopAt[i]; s.pos.lerpVectors(a, b, i ? Math.min(1, f * 1.6) : 1); s.inner.position.y = Math.sin(f * Math.PI) * .45; s.heading = Math.atan2(-(hopAt[1].x - hopAt[0].x), -(hopAt[1].z - hopAt[0].z)); if (f < dt / .38 + .001) sfx.boing(); }
+          else { hopT = -1; s.inner.position.y = 0; s.pos.set(hopAt[0].x, 0, hopAt[0].z + 1); ctx.engine.actor('vilde') && GAME.ui.emote(s, pick(['🎉', '⭐', '😄']), 1200); }
+        }
+        if (swingT >= 0) {
+          swingT += dt; const a = Math.sin(swingT * 2.8) * .5 * Math.min(1, swingT, 4 - swingT); tyreSeat.rotation.x = a;
+          s.pos.set(-4.8, 0, -1.1 + Math.sin(a) * 2.1); s.inner.position.y = .5 + (1 - Math.cos(a)) * 2.1; s.heading = Math.PI;
+          if (swingT > 4) { swingT = -1; tyreSeat.rotation.x = 0; s.inner.position.y = 0; s.pos.set(-4.8, 0, .2); }
+        } else tyreSeat.rotation.x *= .95;
+        if (pushing) {
+          // In front of her, its handle to her hands; her arms forward on the handle; the wheels turn as it rolls.
+          const s = ctx.sofia, fx = -Math.sin(s.heading), fz = -Math.cos(s.heading), moved = Math.hypot(s.pos.x - last.x, s.pos.z - last.z); last.copy(s.pos);
+          pram.position.set(s.pos.x + fx * 1.05, 0, s.pos.z + fz * 1.05); pram.rotation.y = s.heading - Math.PI / 2; pram.rotation.z = Math.sin(time * 9) * .02 * Math.min(1, moved / dt / 2);
+          for (const a of s.model.arms || []) { a.rotation.x = 1.05; a.rotation.z = 0; }
+          pramThing.x = pram.position.x; pramThing.z = pram.position.z;
+          SAVE.pramM = (SAVE.pramM || 0) + moved;
+          if (!has('pram') && SAVE.pramM >= PRAM_M) {
+            letGo(); persist();
+            GAME.ui.talk(ctx.engine.actor('vilde'), { name: 'VILDE', text: 'Så flink du er til å trille! Nå kan bilen din bli en barnevogn!', pitch: FRIENDS.vilde.pitch, ms: 3000 });
+            setTimeout(() => GAME.unlock('pram'), 1800);
+          }
+        }
         for (let i = grow.length - 1; i >= 0; i--) { const g = grow[i]; g[1] += dt; const k = Math.min(1, g[1] / .8); g[0].scale.setScalar(.01 + (1 - .01) * (1 - (1 - k) ** 3) * (1 + Math.sin(k * Math.PI) * .25)); if (k >= 1) { g[0].scale.setScalar(1); grow.splice(i, 1); } }
       },
     };

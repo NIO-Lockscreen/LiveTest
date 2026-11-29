@@ -90,6 +90,8 @@ export const sfx = {
   coin: () => { bell(1318 * J(.02), 0, .4, .05); bell(1760 * J(.02), .07, .55, .045); },
   fanfare: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, i * .1, .32, .055, 'sawtooth', 0, { cut: 2000, attack: .02, rev: .2 })); [523, 659, 784, 1046].forEach(f => tone(f, .42, .9, .04, 'sawtooth', 0, { cut: 1800, attack: .03, rev: .3 })); [1568, 2093, 2637].forEach((f, i) => bell(f, .5 + i * .06, .5, .025)); },
   // Doors: a hinge that creaks a little and the latch; sliding glass doors that hiss open with the shop's chime; a garage door that rumbles up.
+  // A piano note: a struck string, bright at first and dying away, with its octave and a little of the fifth above.
+  piano: f => { tone(f, 0, 1.8, .1, 'triangle', 0, { attack: .003, rev: .25, cut: 3600 }); tone(f * 2, 0, .9, .035, 'sine', 0, { attack: .003, rev: .2 }); tone(f * 3, 0, .35, .012, 'sine', 0, { attack: .002, rev: .1 }); },
   // The phone ringing at the other end: a bright two-tone trill, twice.
   ring: () => { for (let k = 0; k < 2; k++) for (let i = 0; i < 9; i++) tone(i % 2 ? 1318 : 1046, k * .55 + i * .045, .05, .035, 'sine', 0, { rev: .08 }); },
   door: () => { tone(150 * J(), 0, .32, .03, 'sawtooth', 210, { cut: 900, q: 4 }); noise(0, .22, .02, 650, { q: 3 }); tone(2300, .3, .03, .035, 'square', 1500, { cut: 4000, rev: .05 }); noise(.3, .04, .04, 3000, { rev: .05 }); },

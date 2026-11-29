@@ -107,6 +107,8 @@ export class Actor {
       if (this.seat != null) { for (const l of M.legs) { l.rotation.x = 1.35; l.rotation.z = 0; } if (!wave) for (const a of M.arms) a.rotation.x = .45; }
       if (GROOVE.on && !wave && !this.action && this.speed < .5 && this.pose !== 'lie') { const g = grooveSquish(GROOVE.beat); M.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.5 + g.hop * .7); a.rotation.x = -.3; }); }
       if (this.action === 'reach') { const e = Math.sin(clamp(this.actT / this.actDur) * Math.PI); for (const a of M.arms) { a.rotation.x = lerp(a.rotation.x, 1.25, e); a.rotation.z *= 1 - e; } }
+      // Hands held out at a height of her own (playing the piano: hands, one angle for each arm), over the other poses.
+      if (this.hands) M.arms.forEach((a, i) => { a.rotation.x = this.hands[i]; a.rotation.z = (i ? -1 : 1) * .12; });
       if (this.arm) { const a = M.arms[1], [x, y, z] = this.arm.to, k = clamp(this.arm.k), sx = a.position.x, sy = a.position.y, sz = a.position.z;
         const dx = lerp(0, x - sx, k), dy = lerp(-1, y - sy, k), dz = lerp(-.45, z - sz, k); aimArm(a, dx, dy, dz); }
     }

@@ -20,6 +20,7 @@ export const UNLOCKS = {
   trex: { kind: 'ride', name: 'T-REX', emoji: '🦖', how: '10 tannpuss på rad', price: 0 },
   spider: { kind: 'ride', name: 'EDDERKOPP', emoji: '🕷️', how: 'Bli bestevenn med Ludvig', price: 0 },
   tractor: { kind: 'ride', name: 'TRAKTOR', emoji: '🚜', how: 'Bondegården', price: 70 },
+  pram: { kind: 'ride', name: 'BARNEVOGN', emoji: '👶', how: 'Trill dukkevogna hos Vilde', price: 0 },
   kiwi: { kind: 'skin', name: 'KIWI-LAKK', emoji: '🥝', how: 'Besøk KIWI', price: 0 },
   trail: { kind: 'behind', name: 'REGNBUESPOR', emoji: '🌈', how: 'Barnehagen', price: 40 },
   bubbles: { kind: 'behind', name: 'SÅPEBOBLER', emoji: '🫧', how: 'Bli venn med Ludvig', price: 40 },

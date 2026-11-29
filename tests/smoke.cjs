@@ -175,6 +175,22 @@ server.listen(0, async () => {
     check(await S(() => (window.sofiaby.SAVE.vildeBed || []).length === 3), 'three flowers planted in Vilde\'s bed, and they stay');
     check(await S(() => window.sofiaby.SAVE.friends.william.met && window.sofiaby.SAVE.friends.vilde.met), 'she has met William and Vilde');
     for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); } // any card still up
+    // Vilde's piano: she sits at it, a keyboard opens, a key plays, the song lights the next key; closing gets her up again.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'vilde').inside); const e = s.engine; e.use(e.things.find(t => t.id === 'piano')); });
+    await page.waitForSelector('.pianowrap', { timeout: 10000 }).catch(() => { });
+    await page.click('.pianowrap .btn').catch(() => { }); await page.waitForTimeout(200);
+    const nk = await page.$('.pkey.white.next'); if (nk) { const b = await nk.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height * .8); }
+    await page.waitForTimeout(300); await shot('14-piano');
+    check(await S(() => window.sofiaby.engine.sofia.seat != null && document.querySelectorAll('.pkey').length === 13), 'the piano: she sits at it, and it has 13 keys to play');
+    await page.click('.pianowrap .x').catch(() => { }); await page.waitForTimeout(300);
+    check(await S(() => !document.querySelector('.pianowrap') && window.sofiaby.engine.sofia.seat == null), 'closing the piano gets her up again');
+    // Vilde's doll's pram: TRILLE, and after enough metres pushed the pram ride is unlocked.
+    await S(() => { const s = window.sofiaby; s.SAVE.pramM = 34; delete s.SAVE.unlocked.pram; s.enterPlace(s.places.find(p => p.id === 'vilde')); const e = s.engine; e.sofia.pos.set(1.4, 0, 3.4); e.use(e.things.find(t => t.id === 'pram')); });
+    await page.waitForTimeout(2500);
+    await S(() => new Promise(r => { const e = window.sofiaby.engine; e.walkTo(e.sofia.pos.x + 3, e.sofia.pos.z + 1.5, r, .3); setTimeout(r, 9000); }));
+    await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.pram, null, { timeout: 8000 }).catch(() => { });
+    check(await S(() => !!window.sofiaby.SAVE.unlocked.pram), 'pushing the doll\'s pram far enough unlocks the pram ride');
+    for (let i = 0; i < 4; i++) { await page.waitForTimeout(500); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); }
     // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);
     await S(() => window.sofiaby.GAME.meal());
@@ -199,7 +215,7 @@ server.listen(0, async () => {
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'garage')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 8000 }).catch(() => { });
-    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 13; }), 'the garage: the car on its turntable and a model for each of the 13 rides (the tractor too)');
+    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 14; }), 'the garage: the car on its turntable and a model for each of the 14 rides (the tractor and the pram too)');
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');

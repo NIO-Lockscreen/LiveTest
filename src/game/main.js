@@ -38,7 +38,7 @@ let saidMorning = false, saidEvening = false, saidNight = false;
 // ---------- applying the unlocks to the car ----------
 // Each ride's own colours (as in the car game and the dream): changing ride puts them back, and the KIWI paint comes off; a paint
 // from the garage's shelf can be put on afterwards.
-const RIDE_PAINT = { car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const RIDE_PAINT = { pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
 function setRide(id) { SAVE.ride = id; SAVE.colour = RIDE_PAINT[id] || '#14171c'; SAVE.skin = null; }
 function applyCar() {
   vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
@@ -48,7 +48,7 @@ function applyCar() {
   vehicle.setBehind(has(SAVE.behind) ? SAVE.behind : 'none');
   vehicle.setHover(SAVE.hover && has('hover'));
 }
-const RIDE_TEXT = { tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
+const RIDE_TEXT = { pram: 'Nå kan bilen bli en barnevogn!', tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
 async function unlock(id, { quiet = false } = {}) {
   if (!UNLOCKS[id]) return false;
   if (has(id)) { addStars(5); ui.toast('⭐ +5'); return false; }
@@ -207,7 +207,7 @@ async function play(id, opts) {
 GAME.play = play;
 GAME.afterSkate = async stars => { hud(); checkPlaces(); meet('stjerne'); heartUp('stjerne', 'spill'); if (!has('unicorn')) await unlock('unicorn'); };
 GAME.isNight = isNight; GAME.isEvening = isEvening;
-GAME.ride = kind => { engine.setInput(false); engine.stop(); setTimeout(() => engine.setInput(true), { swing: 4100, slide: 1800, tramp: 3200 }[kind] || 2000); if (kind === 'tramp') engine.sofia.act('dance', 3); };
+GAME.ride = kind => { engine.setInput(false); engine.stop(); setTimeout(() => engine.setInput(true), { swing: 4100, slide: 1800, tramp: 3200, scooter: 2900, hop: 3600 }[kind] || 2000); if (kind === 'tramp') engine.sofia.act('dance', 3); };
 GAME.findChick = async chick => {
   engine.removeThing('pip'); chick.group.parent?.remove(chick.group);
   meet('kylling');
@@ -426,6 +426,49 @@ async function callFriend(id) {
   busy = false; engine.setInput(true); engine.refreshNear();
 }
 
+// ---------- the piano (Vilde's room) ----------
+// A real little piano on the screen: eight white keys from C to C and five black ones, a coloured dot on each white key, and a piano's
+// sound; a finger slid over the keys plays each one. 🎵 SANG lights up the next key of a song (Bæ, bæ, lille lam), so she can play it
+// herself; at the end there is applause. Sofia sits on the stool at the piano and her hands move as she plays.
+const PIANO_WHITE = [['C', 261.63, '#e5373a'], ['D', 293.66, '#ff8a2c'], ['E', 329.63, '#ffd23a'], ['F', 349.23, '#5ccf66'], ['G', 392, '#41a7f4'], ['A', 440, '#3b4fd6'], ['H', 493.88, '#b06ad9'], ['C', 523.25, '#e5373a']];
+const PIANO_BLACK = [[0, 277.18], [1, 311.13], [3, 369.99], [4, 415.3], [5, 466.16]]; // after which white key
+const BAA = [0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0, 4, 4, 3, 3, 2, 2, 1, 4, 4, 3, 3, 2, 2, 1, 0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0];
+GAME.piano = seat => {
+  if (busy || mg.active) return;
+  busy = true; engine.setInput(false); engine.stop(); ui.setActions([]); ui.closeTalk();
+  const s = engine.sofia; if (seat) { s.pos.set(seat.x, 0, seat.z); s.heading = seat.heading; s.sit(.5); }
+  engine.setFrame(.62, 4.2); // the camera looks a little nearer, so she shows above the keyboard
+  const wrap = el('div', 'pianowrap'), top = el('div', 'pianotop'), keys = el('div', 'pianokeys'); wrap.append(top, keys); document.body.appendChild(wrap);
+  top.appendChild(el('div', 'pianotitle', '🎹 PIANO'));
+  const songBtn = el('button', 'btn sun', '🎵 SANG'), close = el('button', 'x', '✕'); top.append(songBtn); wrap.appendChild(close);
+  let song = -1, lastKey = null;
+  const whites = PIANO_WHITE.map(([name, f, c], i) => { const k = el('div', 'pkey white', `<span class="dot" style="background:${c}"></span><span class="nm">${name}</span>`); k.dataset.i = i; k.dataset.f = f; keys.appendChild(k); return k; });
+  for (const [after, f] of PIANO_BLACK) { const k = el('div', 'pkey black'); k.dataset.f = f; k.style.left = `calc(${(after + 1) * 100 / 8}% - 3.6%)`; keys.appendChild(k); }
+  const glow = () => { whites.forEach(k => k.classList.remove('next')); if (song >= 0 && song < BAA.length) whites[BAA[song]].classList.add('next'); };
+  function strike(k) {
+    if (!k || k === lastKey) return; lastKey = k;
+    sfx.piano(+k.dataset.f); k.classList.add('down'); setTimeout(() => k.classList.remove('down'), 180);
+    const hand = +(k.dataset.i ?? 4) < 4 ? 0 : 1; s.hands[hand] = 1.3; setTimeout(() => { if (s.hands) s.hands[hand] = .95; }, 150); // that hand strikes
+    if (Math.random() < .3) ui.emote(s, pick(['🎵', '🎶']), 700);
+    if (song >= 0 && k.dataset.i !== undefined && +k.dataset.i === BAA[song] % 8) {
+      song++; glow();
+      if (song >= BAA.length) { song = -1; songBtn.textContent = '🎵 SANG'; sfx.fanfare(); ui.confetti(30); ui.toast('👏 Bæ, bæ, lille lam! Så fint du spilte!', 3000); for (const id of SAVE.party) friendActor(id).act('hop'); }
+    }
+  }
+  const at = e => { const el2 = document.elementFromPoint(e.clientX, e.clientY); return el2?.closest?.('.pkey'); };
+  keys.addEventListener('pointerdown', e => { e.preventDefault(); keys.releasePointerCapture?.(e.pointerId); lastKey = null; strike(at(e)); });
+  keys.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') strike(at(e)); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) keys.addEventListener(ev, () => { lastKey = null; });
+  songBtn.onclick = () => { sfx.tap(); if (song >= 0) { song = -1; songBtn.textContent = '🎵 SANG'; } else { song = 0; songBtn.textContent = '⏹ STOPP SANGEN'; } glow(); };
+  close.onclick = () => {
+    sfx.tap(); wrap.remove(); engine.setFrame(1, 0); s.stand(); s.hands = null;
+    if (seat) s.pos.set(seat.x, 0, seat.z + .9);
+    busy = false; engine.setInput(true); engine.refreshNear();
+  };
+  s.hands = [.95, .95]; // her hands on the keys while she sits there
+  GAME.closePiano = () => close.onclick();
+};
+
 // ---------- the garage: everything from the car game ----------
 // In the garage (interiors.js) every ride stands as a model and every paint as a tin: tap one to choose it, or to buy it with stars.
 // The menu (GAME.garage, at the workbench) has the same and the rest: the trail, the bubbles, the horn and the hover car.
@@ -571,8 +614,8 @@ GAME.bed = async () => {
 // The dream (Sofiatur's dream.js, itself from the bedtime in her space game): when she has fallen asleep, Z's rise from the pillow and a
 // bubble of night sky swells over her, with her car, a rainbow, the friends she has met and the rides she has unlocked floating in it,
 // three at a time, and a comet now and then. Tap one in the dream and its name is said; tap the comet for a sparkle.
-const DREAM_PAINT = { tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
-const DREAM_RIDES = { tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
+const DREAM_PAINT = { pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const DREAM_RIDES = { pram: createPram, tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
 // A model fitted to a metre, standing on y = 0, turning in its holder (as inside.js does it in Sofiatur).
 function fitted(group, tick) {
   const spin = new T.Group(); spin.add(group); group.updateWorldMatrix(true, true);
@@ -601,7 +644,7 @@ function dreamBuild(id) {
 }
 function dreamList() {
   const friends = ['kylling', 'ludvig', 'william', 'vilde', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id]?.met);
-  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
+  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'pram', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
   return ['car', 'arc', ...friends, ...rides];
 }
 const DREAM_NAME = { car: 'BILEN', arc: 'REGNBUEN' };

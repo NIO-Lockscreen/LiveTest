@@ -16,7 +16,7 @@ export function createVehicle(T, scene) {
   const spiderRider = createGirlModel(T);
   const rides = { cat: createCat(T, { logos }), dog: createDog(T, { logos }), duck: createRideDuck(T, { logos }), rocket: createRocket(T, { logos }), unicorn: createUnicorn(T, { logos }),
     firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: spiderRider }),
-    tractor: createTractor(T, { logos }) };
+    tractor: createTractor(T, { logos }), pram: createPram(T, { logos }) };
   for (const r of Object.values(rides)) { r.group.visible = false; car.add(r.group); }
   const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = false; rides.balloon.seat.add(balloonGirl.group);
   spiderRider.group.visible = false;
@@ -26,9 +26,9 @@ export function createVehicle(T, scene) {
   // Only while driving (setRider): parked at a place she is out of the car, walking about.
   const SOFIA = 1.6, riders = [], ray = new T.Raycaster(), wp = new T.Vector3(), ws = new T.Vector3();
   car.updateMatrixWorld(true);
-  for (const name of ['cat', 'dog', 'duck', 'pig', 'unicorn', 'trex', 'tractor']) {
+  for (const name of ['cat', 'dog', 'duck', 'pig', 'unicorn', 'trex', 'tractor', 'pram']) {
     const r = rides[name], girl = createGirlModel(T); girl.group.visible = false;
-    if (name === 'tractor') { girl.group.scale.setScalar(SOFIA); girl.group.position.y = -.42 * SOFIA + .06; r.seat.add(girl.group); riders.push({ girl, pose: 'seat' }); continue; }
+    if (name === 'tractor' || name === 'pram') { girl.group.scale.setScalar(SOFIA); girl.group.position.y = -.42 * SOFIA + .06; r.seat.add(girl.group); riders.push({ girl, pose: 'seat' }); continue; }
     r.group.visible = true; r.group.updateMatrixWorld(true);
     const box = new T.Box3(); r.group.traverseVisible(o => { if (o.isMesh) box.expandByObject(o); });
     const zc = (box.min.z + box.max.z) / 2 + (box.max.z - box.min.z) * .08, solid = [];
@@ -48,6 +48,9 @@ export function createVehicle(T, scene) {
   const CARRY_S = 1.6, carryRoot = new T.Group(); carryRoot.scale.setScalar(CARRY_S); scene.add(carryRoot);
   const carried = createBoy({ T, scene: carryRoot }); carried.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   let carrying = false; const gripAt = new T.Vector3(), gripQ = new T.Quaternion();
+  // In the LEFT corner of its mouth (the model has him in the right): the drive's camera follows from behind on the left, so on the right
+  // its head hid him. The grip, the head's turn and the side he swings out to are mirrored.
+  rides.trex.grip.position.x = -Math.abs(rides.trex.grip.position.x);
   function setCarry(on) { carrying = !!on; carried.setOn(carrying); rides.trex.carrying = carrying; }
   function poseRiders(dt, time, v) {
     const wind = clamp(v / 14, 0, 1);
@@ -111,7 +114,7 @@ export function createVehicle(T, scene) {
       if (riding) poseRiders(dt, time, Math.abs(v));
       if (carrying) {
         if (model !== 'trex') setCarry(false);
-        else { car.updateMatrixWorld(true); rides.trex.grip.getWorldPosition(gripAt); rides.trex.grip.getWorldQuaternion(gripQ); carried.hold(gripAt.divideScalar(CARRY_S), gripQ, dt, time); }
+        else { rides.trex.head.rotation.y *= -1; car.updateMatrixWorld(true); rides.trex.grip.getWorldPosition(gripAt); rides.trex.grip.getWorldQuaternion(gripQ); carried.hold(gripAt.divideScalar(CARRY_S), gripQ, dt, time, -1); }
       }
       const wheeled = model === 'car' || model === 'taxi' || model === 'firetruck';
       hv = wheeled ? hv + ((hoverOn ? 1 : 0) - hv) * (1 - Math.exp(-dt * 3)) : 0;

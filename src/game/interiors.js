@@ -217,6 +217,24 @@ export const LUDVIG_INSIDE = {
     const toyCar = new T.Group(); group.add(toyCar); kit.box(.4, .18, .25, '#e03b3b', 0, .08, 0, toyCar); kit.box(.22, .12, .22, '#9ccbe6', -.03, .26, 0, toyCar);
     let carSpeed = 1;
     ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
+    // A bookshelf (a book for the bag), a toy robot that walks and beeps, and a lamp by the bed.
+    const shelfG = shelf(kit, group, -1.7, -4.05, 1.6, 1.7, .5, { col: '#6b4a35' });
+    for (let lv = 0; lv < 3; lv++) for (let i = 0; i < 6; i++) kit.box(.12 + (i % 3) * .03, .3 + ((i + lv) % 3) * .06, .3, COLS[(i + lv * 3) % 8], -.6 + i * .24, .06 + lv * 1.7 / 3.2, 0, shelfG);
+    ctx.wall(-2.6, -4.5, -.8, -3.7); ctx.prop(shelfG, 'custom', { word: 'BOKHYLLE', x: -1.7, z: -3.1, h: 1.9, r: 1.6, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(shelfG, 'squash', { amp: .3 }); GAME.bag.add('BOK', 1, { x: -1.7, y: 1.2, z: -3.9 }); } });
+    const robot = new T.Group(); robot.position.set(1.4, 0, 2.4); group.add(robot);
+    kit.box(.36, .42, .26, '#9aa1a6', 0, .2, 0, robot); kit.box(.28, .24, .24, '#b9bfc4', 0, .64, 0, robot); kit.cyl(.015, .14, '#4a5257', 0, .88, 0, robot); kit.ball(.035, '#e5373a', 0, 1.03, 0, robot);
+    const eyes = kit.mat('#0b2533', { emissive: '#7fe3ff' }); for (const sx of [-.06, .06]) kit.ball(.03, eyes, sx, .68, .125, robot);
+    for (const sx of [-.12, .12]) kit.box(.1, .2, .12, '#6a6f74', sx, 0, 0, robot);
+    ctx.prop(robot, 'custom', { word: 'ROBOT', h: 1.1, r: 1.4, use: (p, fx) => {
+      ctx.sofia.act('reach', .5); eyes.emissiveIntensity = 2; [0, 2, 1, 3].forEach((n, i) => setTimeout(() => sfx.ladder(n), i * 160));
+      ctx.engine.poke(robot, 'none', { dur: 2.2, fn: (o, k, t, b) => { const e = Math.sin(k * Math.PI); o.position.z = b.p.z + e * .9; o.rotation.y = k > .5 ? Math.PI : 0; o.position.y = Math.abs(Math.sin(t * 16)) * .03; } });
+      setTimeout(() => { eyes.emissiveIntensity = 0; fx.emote(p, '🤖'); }, 2200);
+    } });
+    const night = new T.Group(); night.position.set(3.4, 0, -3.9); group.add(night);
+    kit.box(.6, .55, .5, '#6b4a35', 0, 0, 0, night); kit.cyl(.04, .4, '#4a5257', 0, .55, 0, night);
+    const shade = kit.mat('#ffe9a8', { emissive: '#ffd27a' }); kit.mesh(new T.ConeGeometry(.22, .25, 14, 1, true), shade, 0, 1.02, 0, 1, 1, 1, night).material.side = T.DoubleSide;
+    let lampOn = false; ctx.collide(3.4, -3.9, .4);
+    ctx.prop(night, 'custom', { word: 'LAMPE', x: 3.4, z: -3.1, h: 1.3, r: 1.3, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); lampOn = !lampOn; shade.emissiveIntensity = lampOn ? 1.6 : 0; fx.emote(p, lampOn ? '💡' : '🌙'); } });
     let a = 0;
     return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
   },
@@ -267,8 +285,29 @@ export const WILLIAM_INSIDE = {
     const rocket = new T.Group(); rocket.position.set(3.2, 3.1, -1); group.add(rocket);
     kit.cyl(.008, .7, '#4a5257', 0, .1, 0, rocket); kit.mesh(kit.G.cyl, '#ffffff', 0, -.15, 0, .13, .5, .13, rocket).rotation.z = Math.PI / 2; kit.mesh(kit.G.cone, '#e03b3b', .35, -.15, 0, .13, .22, .13, rocket).rotation.z = -Math.PI / 2;
     ctx.prop(rocket, 'thing', { word: 'RAKETT', x: 3.2, z: -.2, h: 3.3, r: 1.5, anim: 'wobble', amp: .4, sound: 'whoosh', icon: '🚀' });
+    // A train going round its track, a night lamp that puts stars on the wall, and a basket of balls.
+    const track = kit.mesh(new T.TorusGeometry(1, .08, 6, 36), kit.mat('#8a5a3b'), 2.6, .03, 2.3, 1.5, .9, 1, group, false); track.rotation.x = Math.PI / 2;
+    const train = new T.Group(); group.add(train); const cars = [];
+    for (let i = 0; i < 3; i++) { const c = new T.Group(); train.add(c); kit.box(.34, .2, .2, i ? ['#41a7f4', '#ffd23a'][i - 1] : '#e5373a', 0, .06, 0, c); if (!i) { kit.cyl(.05, .14, '#2b2b2b', .1, .26, 0, c); kit.box(.12, .14, .2, '#e5373a', -.1, .26, 0, c); } cars.push(c); }
+    let trainSpeed = .7, ta = 0;
+    ctx.prop(track, 'custom', { word: 'TOG', x: 2.6, z: 2.3, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); trainSpeed = 2.6; babble('tut tut', 1.3); setTimeout(() => { trainSpeed = .7; }, 2000); } });
+    const nl = new T.Group(); nl.position.set(3.2, 0, -4); group.add(nl);
+    kit.box(.6, .55, .45, '#ffffff', 0, 0, 0, nl); const dome = kit.mat('#bfe0ff', { emissive: '#9fd0ff' }); kit.mesh(kit.G.sph, dome, 0, .7, 0, .18, .18, .18, nl);
+    const starMat = kit.mat('#fff6c0', { emissive: '#fff0a0' }), stars = new T.Group(); stars.visible = false; group.add(stars);
+    for (let i = 0; i < 18; i++) { const st = kit.mesh(kit.G.sph, starMat, -6 + (i * 2.3) % 12 + (i % 3) * .3, 2.3 + (i * 7 % 5) * .32, -D / 2 + .14, .06, .06, .01, stars, false); st.userData.p = i; }
+    ctx.collide(3.2, -4, .4);
+    ctx.prop(nl, 'custom', { word: 'NATTLAMPE', x: 3.2, z: -3.2, h: 1.1, r: 1.3, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.sparkle(); stars.visible = !stars.visible; dome.emissiveIntensity = stars.visible ? 1.5 : 0; starMat.emissiveIntensity = 1.6; fx.emote(p, stars.visible ? '⭐' : '🌙'); } });
+    const balls = new T.Group(); balls.position.set(-5.6, 0, 2.6); group.add(balls);
+    kit.cyl(.45, .5, '#a0683f', 0, 0, 0, balls, new T.CylinderGeometry(1, .85, 1, 16, 1, true)).material.side = T.DoubleSide;
+    const bl = ['#e5373a', '#ffd23a', '#41a7f4', '#5ccf66'].map((c, i) => kit.ball(.16, c, Math.cos(i * 1.6) * .22, .5, Math.sin(i * 1.6) * .22, balls));
+    ctx.collide(-5.6, 2.6, .5);
+    ctx.prop(balls, 'custom', { word: 'BALLER', h: .9, r: 1.4, use: () => { ctx.sofia.act('reach', .5); bl.forEach((b, i) => setTimeout(() => { ctx.engine.poke(b, 'hop', { amp: 2.2 }); sfx.boing(); }, i * 120)); } });
     let t = 0;
-    return { ...R.info, update(dt) { R.tick(); t += dt; rocket.rotation.y = Math.sin(t * .6) * .5; } };
+    return { ...R.info, update(dt) {
+      R.tick(); t += dt; rocket.rotation.y = Math.sin(t * .6) * .5;
+      ta += dt * trainSpeed; cars.forEach((c, i) => { const a = ta - i * .42; c.position.set(2.6 + Math.cos(a) * 1.5, .04, 2.3 + Math.sin(a) * .9); c.rotation.y = -Math.atan2(Math.cos(a) * .9, -Math.sin(a) * 1.5); });
+      if (stars.visible) starMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * .4;
+    } };
   },
 };
 
@@ -303,7 +342,10 @@ export const VILDE_INSIDE = {
     const piano = new T.Group(); piano.position.set(1.8, 0, -3.8); group.add(piano);
     kit.box(2, 1.2, .6, '#ffffff', 0, 0, 0, piano); kit.box(2, .08, .4, '#ffffff', 0, .8, .4, piano);
     for (let i = 0; i < 8; i++) kit.box(.2, .04, .3, '#fbfbf7', -.84 + i * .24, .88, .45, piano); for (const i of [0, 1, 3, 4, 5]) kit.box(.12, .05, .18, '#1c1c22', -.72 + i * .24, .92, .38, piano);
-    ctx.wall(.7, -4.5, 2.9, -3.3); ctx.prop(piano, 'music', { word: 'PIANO', x: 1.8, z: -2.7, h: 1.6, r: 1.6 });
+    // A stool in front of it; a tap on the piano and she sits down and plays it (GAME.piano: a real keyboard on the screen).
+    const stool = new T.Group(); stool.position.set(1.8, 0, -2.75); group.add(stool); kit.cyl(.32, .08, '#ff8ac0', 0, .46, 0, stool); kit.cyl(.05, .46, '#ffffff', 0, 0, 0, stool);
+    ctx.wall(.7, -4.5, 2.9, -3.3);
+    ctx.thing({ id: 'piano', x: 1.8, z: -2.2, r: 1.6, h: 1.6, sign: 'PIANO', emoji: '🎹', label: 'SPILLE', cls: 'pink', obj: piano, anim: 'wobble', action: () => GAME.piano({ x: 1.8, z: -2.75, heading: 0 }) });
     // The tea party: a little round table with cups, two chairs to sit on.
     const tea = new T.Group(); tea.position.set(-1.8, 0, 1.6); group.add(tea);
     kit.cyl(.7, .06, '#ffffff', 0, .55, 0, tea); kit.cyl(.08, .55, '#ffffff', 0, 0, 0, tea);
@@ -323,7 +365,38 @@ export const VILDE_INSIDE = {
     ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 5.8, z: .8, h: 2.2, r: 1.5, use: (p, fx) => { ctx.sofia.act('spin', 1); sfx.sparkle(); fx.emote({ x: ctx.sofia.pos.x, z: ctx.sofia.pos.z, h: 2.1 }, pick(['✨', '👑', '🎀'])); } });
     const rug = kit.mesh(kit.G.disc, kit.mat('#ffd0e6', { rough: 1 }), 1.8, .015, 1.4, 1.8, 1.2, 1, group, false); rug.rotation.x = -Math.PI / 2;
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
-    return { ...R.info, update: R.tick };
+    // The dress-up chest: a crown, then a pink tiara, then nothing, on Sofia's head (taken off when she leaves the room).
+    const chest = new T.Group(); chest.position.set(4.6, 0, 2.9); group.add(chest);
+    kit.box(1.2, .6, .7, '#b06ad9', 0, 0, 0, chest); kit.box(1.24, .08, .74, '#ffd23a', 0, .6, 0, chest); const lid = new T.Group(); lid.position.set(0, .68, -.35); chest.add(lid); kit.box(1.22, .1, .72, '#9a55c4', 0, 0, .35, lid);
+    ctx.collide(4.6, 2.9, .6);
+    const head = ctx.sofia.model.head, crown = new T.Group(), tiara = new T.Group(); crown.position.set(0, .14, .01); tiara.position.set(0, .12, -.02);
+    const gold = kit.mat('#ffd23a', { metal: .5, rough: .3 }); kit.mesh(kit.G.cyl, gold, 0, 0, 0, .09, .05, .09, crown);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; kit.mesh(kit.G.cone, gold, Math.cos(a) * .08, .05, Math.sin(a) * .08, .025, .06, .025, crown); kit.ball(.012, '#e5373a', Math.cos(a) * .08, .085, Math.sin(a) * .08, crown); }
+    const tm = kit.mesh(new T.TorusGeometry(.11, .012, 6, 18, Math.PI), kit.mat('#ff8ac0', { metal: .3, rough: .3 }), 0, 0, 0, 1, 1, 1, tiara); void tm; kit.ball(.025, '#bfe8ff', 0, .11, 0, tiara);
+    let dress = 0;
+    const dressUp = n => { head.remove(crown); head.remove(tiara); if (n === 1) head.add(crown); if (n === 2) head.add(tiara); };
+    ctx.prop(chest, 'custom', { word: 'UTKLEDNING', x: 4.6, z: 3.8, h: 1, r: 1.5, anim: 'none', use: (p, fx) => {
+      ctx.sofia.act('reach', .5); ctx.engine.poke(lid, 'none', { dur: 1, fn: (o, k) => { o.rotation.x = -Math.sin(k * Math.PI) * 1.2; } });
+      dress = (dress + 1) % 3; setTimeout(() => { dressUp(dress); sfx.sparkle(); ctx.sofia.act('spin', .8); fx.emote({ x: ctx.sofia.pos.x, z: ctx.sofia.pos.z, h: 2.1 }, ['👋', '👑', '✨'][dress]); }, 400);
+    } });
+    // Fairy lights along the top of the back wall: on and off.
+    const lights = new T.Group(); group.add(lights); const bulbs = [];
+    for (let i = 0; i < 22; i++) { const x = -6.4 + i * 12.8 / 21, y = 3.55 - Math.abs(Math.sin(i * .9)) * .18, m = kit.mat(['#ffd23a', '#ff8ac0', '#7fc7ff', '#9be07a'][i % 4], { emissive: ['#ffd23a', '#ff8ac0', '#7fc7ff', '#9be07a'][i % 4] }); bulbs.push(m); kit.mesh(kit.G.sph, m, x, y, -D / 2 + .2, .06, .08, .06, lights, false); }
+    kit.box(12.8, .012, .012, '#3a3f45', 0, 3.6, -D / 2 + .18, lights);
+    let lightsOn = true; for (const m of bulbs) m.emissiveIntensity = .9;
+    ctx.prop(lights, 'custom', { word: 'LYSSLYNGE', x: -3, z: -D / 2 + 1, h: 3.7, r: 1.6, spread: true, anim: 'none', use: (p, fx) => { sfx.tap(); lightsOn = !lightsOn; for (const m of bulbs) m.emissiveIntensity = lightsOn ? .9 : 0; fx.emote(p, lightsOn ? '✨' : '🌙'); } });
+    // A music box on a little table: the lid opens, a ballerina turns and a tune plays.
+    const mbT = new T.Group(); mbT.position.set(3.45, 0, -3.95); group.add(mbT); kit.cyl(.3, .7, '#ffffff', 0, 0, 0, mbT);
+    const mbox = new T.Group(); mbox.position.y = .7; mbT.add(mbox); kit.box(.4, .18, .3, '#ff8ac0', 0, 0, 0, mbox);
+    const ball2 = new T.Group(); ball2.position.y = .18; mbox.add(ball2); kit.mesh(kit.G.cone, '#ffd0e6', 0, .04, 0, .07, .12, .07, ball2); kit.cyl(.012, .1, '#f4cba9', 0, .1, 0, ball2); kit.ball(.028, '#f4cba9', 0, .22, 0, ball2); ball2.visible = false;
+    ctx.collide(3.45, -3.95, .35);
+    let mbT0 = -1; const TUNE = [784, 659, 698, 784, 1047, 988, 880, 784, 698, 659, 587, 523];
+    ctx.prop(mbT, 'custom', { word: 'SPILLEDÅSE', x: 3.45, z: -3.1, h: 1.2, r: 1.3, use: (p, fx) => { if (mbT0 >= 0) return; ctx.sofia.act('reach', .5); mbT0 = 0; ball2.visible = true; TUNE.forEach((f, i) => setTimeout(() => sfx.piano(f * 2), i * 260)); setTimeout(() => fx.emote(p, '🩰'), 400); } });
+    return {
+      ...R.info,
+      leave: () => dressUp(0), // the crown or tiara stays in the chest
+      update(dt) { R.tick(); if (mbT0 >= 0) { mbT0 += dt; ball2.rotation.y += dt * 4; if (mbT0 > TUNE.length * .26 + .4) { mbT0 = -1; ball2.visible = false; } } },
+    };
   },
 };
 
@@ -519,7 +592,7 @@ export const CONTROL_INSIDE = {
 // little model, with its name: the ones she has in colour, the ones she has not yet in grey, with what they cost or how to get them. Tap one
 // and the car becomes it (or, if she has the stars, buy it). The paint is on the shelf over the models: tap a tin and the car is painted.
 // The workbench has the rest (the rainbow trail, the bubbles, the horn, the hover car) in the garage menu.
-const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider'];
+const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider', 'pram'];
 export const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
@@ -531,8 +604,8 @@ export const GARAGE_INSIDE = {
     for (let i = 0; i < 8; i++) { const b = kit.box(.12, .055, 2.4, '#ffd34d', 0, -.02, 0, table); b.rotation.y = i * Math.PI / 8; }
     ctx.collide(TT.x, TT.z, 2.6);
     ctx.prop(table, 'custom', { word: 'BIL', h: 1.8, r: 3.2, use: (p, fx) => { s.act('reach', .5); GAME.honk?.(); fx.emote(p, '✨'); } });
-    // The pedestals: eight along the back, five down the right.
-    const spots = [...Array.from({ length: 8 }, (_, i) => [-5.3 + i * 11.4 / 7, -3.55, 0]), ...[-2, -.6, .8, 2.2, 3.6].map(z => [5.9, z, -.8])];
+    // The pedestals: eight along the back, six down the right.
+    const spots = [...Array.from({ length: 8 }, (_, i) => [-5.3 + i * 11.4 / 7, -3.55, 0]), ...[-2.3, -1.1, .1, 1.3, 2.5, 3.7].map(z => [5.9, z, -.8])];
     const peds = GARAGE_RIDES.map((id, i) => {
       const [x, z, rot] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
       kit.cyl(.56, .5, '#f4f1ea', 0, 0, 0, ped); kit.cyl(.6, .06, '#5a3d2b', 0, .5, 0, ped);

@@ -89,7 +89,8 @@ export function createBoy({T,scene,createModel=createBoyModel,extra=0}){
   // Running pace: the car's speed while it drives, a jog while he catches up.
   run+=((v>.8?v:Math.abs(want-behind)>.3?2.2:0)-run)*(1-Math.exp(-dt*4));model.update(dt,run,time,wave);
  }
- // An easter egg (3 October 2026): driving as the T. rex with Ludvig running after it, the T. rex carries him by the back of his shirt in the
+ // (Sofiaby, 29 November 2026: hold's side -1 carries him in the left corner instead, where the drive's camera sees him.)
+// An easter egg (3 October 2026): driving as the T. rex with Ludvig running after it, the T. rex carries him by the back of his shirt in the
  // right corner of its mouth, its head turned a little to the right, so he dangles beside its face where the chase camera sees him, facing out,
  // his legs still running in the air. anchor and quat: the T. rex's grip (its world position and rotation).
  // A simple ragdoll: his body is a weight on a string from the scruff to his centre of mass (position-based: gravity, damping relative to the
@@ -99,8 +100,8 @@ export function createBoy({T,scene,createModel=createBoyModel,extra=0}){
  const lean=new T.Quaternion().setFromUnitVectors(SCRUFF.clone().sub(COM).normalize(),UP); // he leans so the scruff is right over his centre of mass
  const fwd=new T.Vector3(),out=new T.Vector3(),mass=new T.Vector3(),vel=new T.Vector3(),prev=new T.Vector3(),pivot=new T.Vector3(),pivotVel=new T.Vector3(),at=new T.Vector3(),rel=new T.Vector3();
  const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),basis=new T.Matrix4(),inverse=new T.Quaternion(),down=new T.Vector3();
- function hold(anchor,quat,dt,time){
-  if(!on||dt<=0)return;fwd.set(0,0,-1).applyQuaternion(quat);out.set(-fwd.z,0,fwd.x).normalize(); // out: to the T. rex's right, away from its face
+ function hold(anchor,quat,dt,time,side=1){
+  if(!on||dt<=0)return;fwd.set(0,0,-1).applyQuaternion(quat);out.set(-fwd.z*side,0,fwd.x*side).normalize(); // out: to the T. rex's right (side -1: its left), away from its face
   if(!hanging||mass.distanceTo(anchor)>3){hanging=true;mass.copy(anchor);mass.y-=L;vel.set(0,0,0);pivot.copy(anchor);}
   pivotVel.subVectors(anchor,pivot).divideScalar(dt);
   const n=Math.min(6,Math.ceil(dt*60-1e-6)),h=dt/n; // the mouth moves on evenly through the steps
