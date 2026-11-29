@@ -57,6 +57,12 @@ server.listen(0, async () => {
     });
     await page.waitForTimeout(1500);
     check(used > 150 && errors.length === 0, `${used} props used in every place and inside, without errors`);
+    // Skating at the ice rink, then leaving in the middle of it: the word at the top of the screen goes with the game.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ishall')); const e = s.engine; e.use(e.things.find(t => t.id === 'skates')); });
+    await page.waitForTimeout(2500);
+    const skating = await S(() => !!document.querySelector('body > .panel .slots'));
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME); }); await page.waitForTimeout(400);
+    check(skating && await S(() => !document.querySelector('body > .panel .slots')), 'leaving the ice rink mid-game takes the skating word off the screen');
     // The door: it opens, in she goes; GÅ UT and she is back outside, in front of the door.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ludvig')); }); await page.waitForTimeout(500);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'door')); });

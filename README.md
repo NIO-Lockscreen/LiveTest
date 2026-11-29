@@ -56,7 +56,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 | 👱‍♀️ Vilde | 8 ⭐ | Vildes blomster: PLANT EN RØD BLOMST, hun leser fargen og velger blomsten, og den vokser opp i blomsterbedet foran det røde huset, og blir stående · vannkanne, lekestue, dukkevogn | Rommet hennes: seng å hoppe i, dukkehus med lys, bamse, piano, teselskap med to stoler, speil | Vilde blir med · rosa lakk (3 ❤️) |
 | 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · andebilen (etter to runder) |
 | 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Låven: ku, hest, høner og egg, høy, stige | Grisen blir med · grisebilen (3 ❤️) |
-| ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
+| ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge (kjører hun derfra midt i, slutter leken og ordet forsvinner) | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
 | 🚀 Rakettbasen | 25 ⭐ | Fly til …: les hva du ser etter (FLY TIL DEN RØDE, … DEN MED RINGER, … DEN BLÅ MED PRIKKER), og raketten flyr dit | Kontrollrommet: den røde knappen (3, 2, 1 …), skjermer, globus, romdrakt, teleskop, FLY | Raketten |
 
 Om natta er alt stengt unntatt hjemme, også dørene.

@@ -507,6 +507,7 @@ export const RINK = {
     const st = SAVE.party.includes('stjerne') ? null : ctx.npc('stjerne', 0, -1.5, { still: true, talk: n => GAME.talkFriend('stjerne', n) });
     return {
       ...base, skate, exit: { x: -9.6, z: -5.6, heading: Math.PI },
+      leave: () => skate.stop(), // driving off, going in or going to bed in the middle of a skating game ends it (and takes its word off the screen)
       update(dt, time) {
         skate.update(dt, time);
         if (st && !skate.active) { const a = time * .45, x = Math.cos(a) * 5.5, z = -1.5 + Math.sin(a) * 2.8; const p = st.actor.pos; if (Math.hypot(ctx.sofia.pos.x - p.x, ctx.sofia.pos.z - p.z) > 3) { st.actor.face(x, z, .3); p.set(x, 0, z); st.actor.speed = 2.5; } }

@@ -2,7 +2,7 @@
 // tap or hold to walk, simple collisions, and the places (levels) that are swapped in and out.
 //
 // A place is { id, name, interior, build(ctx) } (places.js, home.js). build() adds its scenery to ctx.group and returns
-// { spawn:{x,z,heading}, bounds:{x0,x1,z0,z1}, car:{x,z,heading}?, camera:{dist,height}?, update(dt,time)? }.
+// { spawn:{x,z,heading}, bounds:{x0,x1,z0,z1}, car:{x,z,heading}?, camera:{dist,height}?, update(dt,time)?, leave()? }.
 // Through ctx it adds colliders (circles and boxes Sofia cannot walk through), things to use (interactables: a word and a button
 // that shows when she is near), props (everything else she can tap: trees, flowers, benches, toys … no button, just a tap), and the
 // friends and animals who live there (npcs).
@@ -47,6 +47,8 @@ export function createEngine({ canvas }) {
   addEventListener('resize', resize); resize();
 
   function clear() {
+    // The place being left tidies up after itself first (the ice rink stops a skating game: its word at the top of the screen goes too).
+    try { levelInfo?.leave?.(); } catch (e) { console.warn(e); }
     if (levelGroup) {
       scene.remove(levelGroup);
       const keepGeo = new Set([...Object.values(kit.G), kit.prism]), glow = kit.glowTex();
