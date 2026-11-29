@@ -147,13 +147,21 @@ server.listen(0, async () => {
         await page.click(`#mgBody .choice >> nth=${idx}`); await page.waitForTimeout(r === 1 ? 900 : 300); if (r === 1) await shot('12-' + game);
         await page.waitForFunction(() => !document.querySelector('#mgBody .choice.right'), null, { timeout: 15000 }).catch(() => { });
       }
-      await page.waitForFunction(g => (window.sofiaby.SAVE.rounds[g] || 0) >= 1, game, { timeout: 15000 }).catch(() => { });
+      // The trophy and FERDIG: the round counts once she taps it. Then the cards (a new place opened) and the friend asking to come along.
+      await page.waitForSelector('#mg:not(.hidden) .btn', { timeout: 15000 }).catch(() => { });
+      for (let i = 0; i < 6; i++) {
+        const b = await page.$('#mg:not(.hidden) .btn'); if (b) await b.click().catch(() => { });
+        if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { });
+        await S(() => { document.querySelectorAll('.bubble .choices button.no').forEach(b => b.click()); });
+        await page.waitForTimeout(400);
+      }
+      await page.waitForFunction(g => (window.sofiaby.SAVE.rounds[g] || 0) >= 1, game, { timeout: 8000 }).catch(() => { });
       check(await S(g => (window.sofiaby.SAVE.rounds[g] || 0) >= 1, game), `${who}'s game plays through (${game})`);
-      for (let i = 0; i < 4; i++) { const b = await page.$('#mg:not(.hidden) .btn'); if (b) await b.click().catch(() => { }); await page.waitForTimeout(300); }
-      await S(() => { document.querySelectorAll('.bubble .choices button.no').forEach(b => b.click()); window.sofiaby.ui.closeTalk(); });
+      await S(() => window.sofiaby.ui.closeTalk());
     }
     check(await S(() => (window.sofiaby.SAVE.vildeBed || []).length === 3), 'three flowers planted in Vilde\'s bed, and they stay');
     check(await S(() => window.sofiaby.SAVE.friends.william.met && window.sofiaby.SAVE.friends.vilde.met), 'she has met William and Vilde');
+    for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); } // any card still up
     // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);
     await S(() => window.sofiaby.GAME.meal());
