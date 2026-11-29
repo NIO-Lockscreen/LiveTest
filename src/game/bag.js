@@ -15,7 +15,7 @@ export const ITEMS = {
 // What a friend may wish for in a letter: only things that can be found in the town (and that the letter's pictures have).
 export const WISHES = ['BLOMST', 'EPLE', 'FISK', 'IS', 'BOK', 'OST', 'KAKE'];
 // Each friend's favourites.
-export const FAVS = { ludvig: ['BLOMST', 'KAKE', 'IS'], pusen: ['FISK', 'MELK'], gris: ['EPLE', 'GULROT'], kylling: ['BRØD', 'KAKE'], anda: ['BRØD', 'FISK'], fido: ['EGG', 'OST'], stjerne: ['GULROT', 'EPLE'] };
+export const FAVS = { ludvig: ['BLOMST', 'KAKE', 'IS'], william: ['IS', 'BANAN', 'EPLE'], vilde: ['BLOMST', 'KIWI', 'BOK'], pusen: ['FISK', 'MELK'], gris: ['EPLE', 'GULROT'], kylling: ['BRØD', 'KAKE'], anda: ['BRØD', 'FISK'], fido: ['EGG', 'OST'], stjerne: ['GULROT', 'EPLE'] };
 const MAX = 5;
 
 export function createBag({ engine, ui }) {

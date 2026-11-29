@@ -61,10 +61,12 @@ async function unlock(id, { quiet = false } = {}) {
 GAME.unlock = unlock;
 
 // ---------- friends ----------
-const FRIEND_GIFTS = { ludvig: [[3, 'bubbles']], gris: [[3, 'pig']], kylling: [[3, 'col_GUL']], anda: [[3, 'duck']], pusen: [[3, 'cat']], fido: [[3, 'dog']], stjerne: [[3, 'unicorn']] };
+const FRIEND_GIFTS = { ludvig: [[3, 'bubbles']], william: [[3, 'col_ORANSJE']], vilde: [[3, 'col_ROSA']], gris: [[3, 'pig']], kylling: [[3, 'col_GUL']], anda: [[3, 'duck']], pusen: [[3, 'cat']], fido: [[3, 'dog']], stjerne: [[3, 'unicorn']] };
 const LINES = {
   kylling: ['Pip pip!', 'Pip! Jeg liker deg!', 'Pip? Skal vi gå?', 'Pipipip!'],
-  ludvig: ['Hei, Sofia!', 'Skal vi leke?', 'Jeg er sulten!', 'Hopp hopp!'],
+  ludvig: ['Hei, Sofia!', 'Skal vi leke?', 'Jeg er sulten!', 'Fotball?'],
+  william: ['Hei, Sofia!', 'Skal vi hoppe?', 'Jeg er fem år!', 'Se, jeg kan salto! Nesten …', 'Hopp hopp hopp!'],
+  vilde: ['Hei, Sofia!', 'Skal vi plante blomster?', 'Jeg er fem år, akkurat som deg!', 'Jeg liker rosa!', 'Se på huset mitt! Det er rødt.'],
   gris: ['Nøff nøff!', 'Nøff! Har du mat?', 'Jeg liker gjørme!', 'Nøøøff!'],
   pusen: ['Mjau!', 'Mjau … kos?', 'Purr purr.', 'Mjau! Fisk?'],
   anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!'],
@@ -113,15 +115,15 @@ async function talkFriend(id, n) {
   if (isNight() && !SAVE.party.includes(id)) { a.act('sleep'); return ui.talk(a, { name: F.name, text: 'Zzz … God natt, Sofia!', pitch: F.pitch }); }
   a.act('hop'); if (VOICE[id]) sfx.animal(VOICE[id]);
   const choices = [];
-  if (id === 'ludvig' && place.id === 'ludvig') choices.push({ label: '🎲 LEKE', value: 'play' });
+  if (PLAYS[id] && place.id === id) choices.push({ label: '🎲 LEKE', value: 'play' });
   if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
   if (bag.total()) choices.push({ label: '🎁 GI', value: 'give' });
   choices.push({ label: '❤️ KOS', value: 'pet' }, { label: '👋 HADE', value: 'bye', cls: 'no' });
-  const text = first ? { kylling: 'Pip pip! Hei! Jeg er KYLLINGEN.', ludvig: 'Hei, Sofia! Jeg er LUDVIG.', gris: 'Nøff! Jeg er GRISEN.', pusen: 'Mjau! Jeg er PUSEN.', anda: 'Kvakk! Jeg er ANDA.', fido: 'Voff! Jeg er FIDO.', stjerne: 'Ihihi! Jeg heter STJERNE.' }[id] : pick(LINES[id]);
+  const text = first ? { kylling: 'Pip pip! Hei! Jeg er KYLLINGEN.', ludvig: 'Hei, Sofia! Jeg er LUDVIG.', william: 'Hei! Jeg heter WILLIAM, og jeg er fem år!', vilde: 'Hei! Jeg heter VILDE. Jeg er fem år, akkurat som deg!', gris: 'Nøff! Jeg er GRISEN.', pusen: 'Mjau! Jeg er PUSEN.', anda: 'Kvakk! Jeg er ANDA.', fido: 'Voff! Jeg er FIDO.', stjerne: 'Ihihi! Jeg heter STJERNE.' }[id] : pick(LINES[id]);
   const r = await ui.talk(a, { name: F.name, text, pitch: F.pitch, choices });
-  if (r === 'play') return play('simon');
-  if (r === 'join') { joinParty(id); heartUp(id, 'tur'); ui.talk(a, { name: F.name, text: id === 'ludvig' ? 'Ja! Jeg blir med!' : pick(LINES[id]), pitch: F.pitch, ms: 1800 }); }
-  if (r === 'pet') { a.act(id === 'ludvig' ? 'laugh' : 'hop'); ui.emote(a, '❤️'); if (!heartUp(id, 'kos')) ui.emote(a, '😊'); }
+  if (r === 'play') return play(PLAYS[id]);
+  if (r === 'join') { joinParty(id); heartUp(id, 'tur'); ui.talk(a, { name: F.name, text: isPerson(id) ? 'Ja! Jeg blir med!' : pick(LINES[id]), pitch: F.pitch, ms: 1800 }); }
+  if (r === 'pet') { a.act(isPerson(id) ? 'laugh' : 'hop'); ui.emote(a, '❤️'); if (!heartUp(id, 'kos')) ui.emote(a, '😊'); }
   if (r === 'give') await giveTo(id, a);
 }
 // Giving: she picks something from the bag; it flies over to the friend. The thing a friend wished for in the letter makes them very happy
@@ -157,20 +159,27 @@ const GAMES = {
   skriv: () => writeGame({ teacher: '🐶' }),
   fiske: () => fishingGame(),
   simon: () => simonGame({ sofia: engine.sofia, ludvig: friendActor('ludvig'), ui }),
+  hopp: () => hoppGame({ jump: n => GAME.jumpTogether?.(n) }),
+  blomster: () => flowerGame({ plant: c => GAME.plant?.(c) }),
   gard: () => farmGame({ ui, pig: friendActor('gris') }),
   rakett: o => planetGame({ onLaunch: o?.onLaunch }),
 };
+// Who has a game at their place (LEKE when she talks to them there).
+const PLAYS = { ludvig: 'simon', william: 'hopp', vilde: 'blomster' }, HOSTS = Object.fromEntries(Object.entries(PLAYS).map(([k, v]) => [v, k]));
 function closedNow() { sfx.wrong(); ui.talk(engine.sofia, { text: 'Det er stengt. Alle sover! Nå kjører vi hjem.', ms: 2600 }); }
 GAME.closedNow = closedNow;
 async function play(id, opts) {
   if (busy || mg.active) return;
   if (isNight()) return closedNow();
+  const host = engine.npcs.find(x => x.id === HOSTS[id]); if (host) host.still = true; // the friend whose game it is stands still for it
+  if (id === 'hopp') GAME.setupHopp?.(); // by the trampoline, with William
+  if (id === 'blomster') GAME.setupBlomster?.(); // by the flower bed, with Vilde
   if (id === 'simon') { // Sofia and Ludvig side by side, facing the camera, so their moves can be seen.
-    const L = friendActor('ludvig'), n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = true;
+    const L = friendActor('ludvig');
     engine.stop(); engine.sofia.pos.set(.6, 0, 3); L.pos.set(2.6, 0, 3); engine.sofia.heading = L.heading = Math.PI; engine.party.reset(engine.sofia.pos, Math.PI);
   }
   const res = await mg.open(GAMES[id](opts), { place: place.id });
-  if (id === 'simon') { const n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = false; }
+  if (host) host.still = false;
   if (!res) return;
   // Every fish caught on the right word goes in the bag (for Pusen, who loves fish).
   if (id === 'fiske') { const n = res.results.filter(r => r > 0).length; if (n) bag.add('FISK', n, { x: engine.sofia.pos.x, y: 1.4, z: engine.sofia.pos.z }); }
@@ -180,6 +189,7 @@ async function play(id, opts) {
   if (id === 'skriv' && res.stars > 0) { const next = KINDERGARTEN_REWARDS.find(u => !has(u)); if (next) { await ui.talk(friendActor('fido'), { name: 'FIDO', text: 'Voff! Så fint du skrev! Her er en premie.', pitch: .95 }); await unlock(next); } heartUp('fido', 'spill'); }
   if (id === 'fiske' && (SAVE.rounds.fiske || 0) >= 2 && !has('duck')) await unlock('duck');
   if (id === 'fiske') heartUp('anda', 'spill');
+  if (id === 'hopp' || id === 'blomster') { const who = id === 'hopp' ? 'william' : 'vilde'; heartUp(who, 'spill'); if (!SAVE.party.includes(who) && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor(who), { name: FRIENDS[who].name, text: id === 'hopp' ? 'Det var kjempegøy! Kan jeg bli med deg?' : 'Så fine blomster! Kan jeg bli med deg?', pitch: FRIENDS[who].pitch, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty(who); } }
   if (id === 'simon') { heartUp('ludvig', 'spill'); if (!SAVE.party.includes('ludvig')) { const r = await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Det var gøy! Kan jeg bli med deg hjem og spise?', pitch: 1.15, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('ludvig'); } }
   if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris') && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
   if (id === 'rakett' && !has('rocket')) await unlock('rocket');
@@ -251,6 +261,8 @@ async function firstVisit(id) {
   if (id === 'kiwi') { await unlock('kiwi'); }
   else if (id === 'lianvannet') ui.hint('Hører du noe? Pip pip … 🐥', 5000);
   else if (id === 'ludvig') ui.hint('Trykk på Ludvig for å leke!', 4000);
+  else if (id === 'william') ui.hint('Trykk på William for å leke, eller hopp på trampolinen!', 4500);
+  else if (id === 'vilde') ui.hint('Trykk på Vilde, så planter dere blomster!', 4500);
   else if (id === 'barnehage') ui.hint('Gå til tavla og skriv ord med Fido!', 4000);
   else if (id === 'gard') ui.hint('Grisen bor her. Gi dyra mat!', 4000);
   else if (id === 'ishall') ui.hint('Gå til SKØYTER for å skøyte!', 4000);
@@ -501,7 +513,7 @@ function fitted(group, tick) {
 }
 function dreamBuild(id) {
   if (DREAM_RIDES[id]) { const col = new T.Color(DREAM_PAINT[id] || '#d93a3a'), m = DREAM_RIDES[id](T); m.update(0, 0, 0, col); return fitted(m.group, (dt, time) => m.update(dt, 0, time, col)); }
-  const person = { ludvig: createBoyModel, kylling: createDucklingModel, anda: createDuckRunnerModel }[id];
+  const person = { ludvig: createBoyModel, william: createWilliamModel, vilde: createVildeModel, kylling: createDucklingModel, anda: createDuckRunnerModel }[id];
   if (person) { const m = person(T); return fitted(m.group, (dt, time) => m.update(dt, 0, time, 0)); }
   if (id === 'car') { // her own car, in her own colour (KIWI green with the logo, or running through the rainbow)
     const e = createET5(T), kiwi = SAVE.skin === 'kiwi' && has('kiwi'), rainbow = !kiwi && SAVE.colour === 'rainbow';
@@ -518,7 +530,7 @@ function dreamBuild(id) {
   return null;
 }
 function dreamList() {
-  const friends = ['kylling', 'ludvig', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id].met);
+  const friends = ['kylling', 'ludvig', 'william', 'vilde', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id]?.met);
   const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
   return ['car', 'arc', ...friends, ...rides];
 }
@@ -569,8 +581,9 @@ async function sleep() {
   await wait(500);
   await ui.fade(async () => {
     dreamT = 0; dream.reset(); $('night').classList.remove('on');
-    // Ludvig goes home to sleep at his place; the pets stay over.
-    if (SAVE.party.includes('ludvig')) { SAVE.party = SAVE.party.filter(x => x !== 'ludvig'); engine.scene.remove(friendActor('ludvig').group); }
+    // Ludvig, William and Vilde go home to sleep at their places; the pets stay over.
+    for (const id of SAVE.party.filter(isPerson)) engine.scene.remove(friendActor(id).group);
+    SAVE.party = SAVE.party.filter(id => !isPerson(id));
     for (const id of SAVE.party) friendActor(id).action = null;
     SAVE.day++; SAVE.t = 0; SAVE.brushedMorning = false; SAVE.brushedEvening = false;
     saidMorning = saidEvening = saidNight = false; persist(true);
@@ -712,7 +725,7 @@ function idle(dt) {
   else { s.act('dance', 1.8); ui.emote(s, '🎵', 1500); }
 }
 // Personality without words: now and then a friend nearby shows what is on their mind.
-const MOODS = { kylling: ['🎵', '💛', '🐛', '😊'], ludvig: ['⚽', '😄', '🍕', '🎵'], gris: ['🍎', '😋', '💤', '🌸'], pusen: ['🐟', '💤', '😺', '🧶'], anda: ['💧', '🎵', '🐟'], fido: ['🦴', '✏️', '🎾'], stjerne: ['✨', '🌈', '⛸️'] };
+const MOODS = { kylling: ['🎵', '💛', '🐛', '😊'], ludvig: ['⚽', '😄', '🍕', '🎵'], william: ['🤸', '🦖', '😄', '🍦'], vilde: ['🌸', '🌷', '💖', '🎀'], gris: ['🍎', '😋', '💤', '🌸'], pusen: ['🐟', '💤', '😺', '🧶'], anda: ['💧', '🎵', '🐟'], fido: ['🦴', '✏️', '🎾'], stjerne: ['✨', '🌈', '⛸️'] };
 let moodT = 4;
 function moods(dt) {
   if ((moodT -= dt) > 0 || busy || mg.active) return;

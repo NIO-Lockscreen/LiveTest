@@ -1,6 +1,6 @@
 // The soundtrack (28 November 2026): music for each place, made here with Web Audio (no files), instead of one music-box loop everywhere.
 // Each place has its own tune: its key, tempo, instruments and groove. Home is a cosy music box, KIWI a bouncy marimba, the kindergarten a
-// xylophone with ukulele, Ludvig's a bright synth-pop, Lianvannet a flute over harp, the farm a banjo with boom-chick bass, the ice rink a skating
+// xylophone with ukulele, Ludvig's a bright synth-pop, William's a bouncy xylophone (trampoline music), Vilde's bells over harp, Lianvannet a flute over harp, the farm a banjo with boom-chick bass, the ice rink a skating
 // waltz in 3/4, the rocket base a spacey arpeggio, the drive a road tune, and the night a hushed lullaby-like tune. Changing place fades from
 // one to the next; indoors the music is a little softer and duller, as if through the walls.
 // The melodies are made as they play (a seeded random walk on the scale, landing on the chord's notes on the strong beats), in phrases of
@@ -20,6 +20,8 @@ export const THEMES = {
   kiwi: { bpm: 104, meter: 4, root: 36, scale: 'major', prog: [0, 3, 4, 0, 5, 3, 1, 4], lead: 'marimba', rhythm: R.bouncy, chords: 'pluck', chordSteps: [2, 6, 10, 14], bass: 'walk', drums: { kick: [0, 8], clap: [4, 12], shaker: [0, 2, 4, 6, 8, 10, 12, 14] }, gain: .7 },
   barnehage: { bpm: 98, meter: 4, root: 43, scale: 'major', prog: [0, 4, 5, 3], lead: 'xylo', rhythm: R.bouncy, chords: 'uke', chordSteps: [0, 6, 8, 14], bass: 'rootfifth', drums: { snap: [4], clap: [12], shaker: [2, 6, 10, 14] }, gain: 1.05 },
   ludvig: { bpm: 100, meter: 4, root: 38, scale: 'major', prog: [0, 2, 3, 4], lead: 'synth', rhythm: R.bouncy, chords: 'pad', bass: 'pulse', drums: { kick: [0, 6, 8], snap: [4, 12], shaker: [2, 6, 10, 14] }, gain: .62 },
+  william: { bpm: 122, meter: 4, root: 40, scale: 'major', prog: [0, 4, 5, 3], lead: 'xylo', rhythm: R.bouncy, chords: 'pluck', chordSteps: [2, 6, 10, 14], bass: 'pulse', drums: { kick: [0, 8], clap: [4, 12], shaker: [2, 6, 10, 14] }, gain: .95 },
+  vilde: { bpm: 86, meter: 4, root: 46, scale: 'major', prog: [0, 5, 3, 4], lead: 'bell', rhythm: R.slow, chords: 'harp', bass: 'roots', pad: true, drums: { shaker: [4, 12] }, gain: .78 },
   lianvannet: { bpm: 66, meter: 4, root: 45, scale: 'major', prog: [0, 3, 5, 4], lead: 'flute', rhythm: R.slow, chords: 'harp', bass: 'roots', pad: true, gain: .75 },
   gard: { bpm: 112, meter: 4, root: 43, scale: 'major', prog: [0, 3, 0, 4], lead: 'banjo', rhythm: R.bouncy, chords: 'uke', chordSteps: [4, 12], bass: 'boomchick', drums: { kick: [0, 8], shaker: [2, 6, 10, 14] }, gain: 1.05 },
   ishall: { bpm: 138, meter: 3, root: 38, scale: 'major', prog: [0, 4, 4, 0, 3, 0, 4, 0], lead: 'bell', rhythm: R.waltz, chords: 'waltz', bass: 'waltz', gain: .7 },

@@ -2203,6 +2203,8 @@ const STREAK_PRIZES = [[10, 'trex'], [20, 'balloon'], [30, 'hover']];
 const FRIENDS = {
   kylling: { name: 'KYLLINGEN', emoji: '🐥', home: 'lianvannet', say: 'Pip pip!', pitch: 2.1 },
   ludvig: { name: 'LUDVIG', emoji: '👦', home: 'ludvig', say: 'Hei, Sofia!', pitch: 1.15 },
+  william: { name: 'WILLIAM', emoji: '🧑‍🦰', home: 'william', say: 'Hei! Jeg er fem!', pitch: 1.25 },
+  vilde: { name: 'VILDE', emoji: '👱‍♀️', home: 'vilde', say: 'Hei, Sofia!', pitch: 1.4 },
   gris: { name: 'GRISEN', emoji: '🐷', home: 'gard', say: 'Nøff nøff!', pitch: .7 },
   pusen: { name: 'PUSEN', emoji: '🐱', home: 'hjem', say: 'Mjau!', pitch: 1.6 },
   anda: { name: 'ANDA', emoji: '🦆', home: 'lianvannet', say: 'Kvakk!', pitch: 1.3 },
@@ -2929,6 +2931,59 @@ function createTractor(T, { logos = {} } = {}) {
 
 return{createTractor};})();
 const {createTractor}=__m_game_tractor_js;
+// ---- game/kids.js
+const __m_game_kids_js=(function(){
+// William and Vilde (29 November 2026): two five-year-olds Sofia can visit. They are made from the car game's boy and girl (boy.js, girl.js),
+// with their own colours and hair, so they move, sit, eat and dance exactly as Ludvig and Sofia do.
+//  - William: orange hair with a tuft at the front and freckles, a green T-shirt with a white stripe, blue shorts and blue trainers.
+//  - Vilde: blond hair in a ponytail (not Sofia's two pigtails) with a yellow bobble, a turquoise top, a coral skirt and red shoes.
+
+// Give every part of a model that has one colour another colour (each colour is one material in boy.js and girl.js, shared by its parts).
+function recolour(T, group, map) {
+  const want = Object.fromEntries(Object.entries(map).map(([from, to]) => [new T.Color(from).getHexString(), to]));
+  const done = new Map();
+  group.traverse(o => {
+    if (!o.isMesh || !o.material?.color) return;
+    const to = want[o.material.color.getHexString()]; if (!to) return;
+    if (!done.has(o.material)) { const m = o.material.clone(); m.color.set(to); done.set(o.material, m); }
+    o.material = done.get(o.material);
+  });
+}
+const ball = (T, mat, [x, y, z], [sx, sy, sz], parent) => { const o = new T.Mesh(new T.SphereGeometry(1, 14, 10), mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; };
+
+function createWilliamModel(T) {
+  const m = createBoyModel(T); m.group.name = 'William';
+  const HAIR = '#e8711f';
+  recolour(T, m.group, { '#b98a4e': HAIR, '#2f7fd6': '#3a9d4f', '#f6d34a': '#ffffff', '#2c3e57': '#2f5fb8', '#e8453c': '#2f7fd6', '#f1c3a0': '#f7d3b8' });
+  const hair = new T.MeshStandardMaterial({ color: HAIR, roughness: .9 }), freckle = new T.MeshBasicMaterial({ color: '#d2885a' });
+  // A tuft of hair standing up at the front, and a fringe.
+  const tuft = ball(T, hair, [.02, .13, -.04], [.05, .07, .05], m.head); tuft.rotation.z = -.4;
+  ball(T, hair, [-.04, .1, -.08], [.06, .035, .05], m.head);
+  // Freckles on both cheeks.
+  for (const s of [-1, 1]) for (const [x, y] of [[.06, -.03], [.075, -.045], [.05, -.05]]) ball(T, freckle, [s * x, y, -.118], [.007, .007, .004], m.head);
+  return m;
+}
+
+function createVildeModel(T) {
+  const m = createGirlModel(T); m.group.name = 'Vilde';
+  const HAIR = '#ecc75e';
+  recolour(T, m.group, { '#6b4226': HAIR, '#e5528f': '#2fb3b8', '#8e4fd0': '#ff7f6b', '#b98cf0': '#ffc2b5', '#6a3fb0': '#d63a35', '#ff8cc0': '#ffd23a' });
+  // A ponytail at the back instead of two pigtails: it swings as she walks.
+  for (const p of m.pigtails) p.visible = false;
+  const hair = new T.MeshStandardMaterial({ color: HAIR, roughness: .9 }), bobble = new T.MeshStandardMaterial({ color: '#ffd23a', roughness: .6 });
+  const tail = new T.Group(); tail.position.set(0, .07, .11); m.head.add(tail);
+  ball(T, bobble, [0, 0, 0], [.03, .03, .03], tail); ball(T, hair, [0, -.07, .03], [.045, .1, .045], tail); ball(T, hair, [0, -.15, .04], [.035, .05, .035], tail);
+  const update = m.update;
+  m.update = (dt, speed, time, wave = 0) => {
+    update(dt, speed, time, wave);
+    const run = Math.min(1, speed / 1.6);
+    tail.rotation.x = .25 + Math.sin(time * (run ? 11 : 1.4)) * (run ? .22 : .04); tail.rotation.z = Math.sin(time * (run ? 5.5 : 1.1)) * (run ? .18 : .03);
+  };
+  return m;
+}
+
+return{createWilliamModel,createVildeModel};})();
+const {createWilliamModel,createVildeModel}=__m_game_kids_js;
 // ---- game/actors.js
 const __m_game_actors_js=(function(){
 // The characters: Sofia and her friends, made from the car game's models (girl.js, boy.js, duck-runner.js, cat-model.js, rides.js).
@@ -2940,6 +2995,9 @@ const __m_game_actors_js=(function(){
 const DEFS = {
   sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person', hip: .42, mouth: [0, .867, -.13] },
   ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person', hip: .46, mouth: [0, .94, -.13] },
+  // William and Vilde are five, as tall as Sofia (kids.js).
+  william: { make: T => createWilliamModel(T), scale: 1.47, h: 1.8, kind: 'person', hip: .46, mouth: [0, .94, -.13] },
+  vilde: { make: T => createVildeModel(T), scale: 1.6, h: 1.8, kind: 'person', hip: .42, mouth: [0, .867, -.13] },
   kylling: { make: T => createDucklingModel(T), scale: 1.75, h: 1, kind: 'bird' },
   anda: { make: T => createDuckRunnerModel(T), scale: 1.25, h: 1.25, kind: 'bird' },
   gris: { make: T => createPig(T), scale: .29, h: .85, kind: 'ride', colour: PIG_SKIN },
@@ -2947,6 +3005,9 @@ const DEFS = {
   fido: { make: T => createDog(T), scale: .29, h: .95, kind: 'ride', colour: '#b9824a' },
   stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
 };
+
+// Persons (Ludvig, William, Vilde) eat from a plate at the table and go home to sleep; the pets eat from a bowl and stay over.
+const isPerson = id => DEFS[id]?.kind === 'person' && id !== 'sofia';
 
 // The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time. On the beat they are squashed flat and wide
 // (about a third lower), then they spring back like jelly: tall and thin in the hop, a little short, a little tall, dying away before the next
@@ -3083,8 +3144,8 @@ function createParty(T, scene) {
   };
 }
 
-return{GROOVE,grooveSquish,grooveModel,Actor,createGerm,createParty};})();
-const {GROOVE,grooveSquish,grooveModel,Actor,createGerm,createParty}=__m_game_actors_js;
+return{isPerson,GROOVE,grooveSquish,grooveModel,Actor,createGerm,createParty};})();
+const {isPerson,GROOVE,grooveSquish,grooveModel,Actor,createGerm,createParty}=__m_game_actors_js;
 // ---- game/engine.js
 const __m_game_engine_js=(function(){
 // The world: one Three.js scene, a camera that follows Sofia from above and in front (the cosy, tilted view of a toy town),
@@ -3711,7 +3772,7 @@ const ITEMS = {
 // What a friend may wish for in a letter: only things that can be found in the town (and that the letter's pictures have).
 const WISHES = ['BLOMST', 'EPLE', 'FISK', 'IS', 'BOK', 'OST', 'KAKE'];
 // Each friend's favourites.
-const FAVS = { ludvig: ['BLOMST', 'KAKE', 'IS'], pusen: ['FISK', 'MELK'], gris: ['EPLE', 'GULROT'], kylling: ['BRØD', 'KAKE'], anda: ['BRØD', 'FISK'], fido: ['EGG', 'OST'], stjerne: ['GULROT', 'EPLE'] };
+const FAVS = { ludvig: ['BLOMST', 'KAKE', 'IS'], william: ['IS', 'BANAN', 'EPLE'], vilde: ['BLOMST', 'KIWI', 'BOK'], pusen: ['FISK', 'MELK'], gris: ['EPLE', 'GULROT'], kylling: ['BRØD', 'KAKE'], anda: ['BRØD', 'FISK'], fido: ['EGG', 'OST'], stjerne: ['GULROT', 'EPLE'] };
 const MAX = 5;
 
 function createBag({ engine, ui }) {
@@ -3911,7 +3972,7 @@ const {createBoombox}=__m_game_boombox_js;
 const __m_game_score_js=(function(){
 // The soundtrack (28 November 2026): music for each place, made here with Web Audio (no files), instead of one music-box loop everywhere.
 // Each place has its own tune: its key, tempo, instruments and groove. Home is a cosy music box, KIWI a bouncy marimba, the kindergarten a
-// xylophone with ukulele, Ludvig's a bright synth-pop, Lianvannet a flute over harp, the farm a banjo with boom-chick bass, the ice rink a skating
+// xylophone with ukulele, Ludvig's a bright synth-pop, William's a bouncy xylophone (trampoline music), Vilde's bells over harp, Lianvannet a flute over harp, the farm a banjo with boom-chick bass, the ice rink a skating
 // waltz in 3/4, the rocket base a spacey arpeggio, the drive a road tune, and the night a hushed lullaby-like tune. Changing place fades from
 // one to the next; indoors the music is a little softer and duller, as if through the walls.
 // The melodies are made as they play (a seeded random walk on the scale, landing on the chord's notes on the strong beats), in phrases of
@@ -3931,6 +3992,8 @@ const THEMES = {
   kiwi: { bpm: 104, meter: 4, root: 36, scale: 'major', prog: [0, 3, 4, 0, 5, 3, 1, 4], lead: 'marimba', rhythm: R.bouncy, chords: 'pluck', chordSteps: [2, 6, 10, 14], bass: 'walk', drums: { kick: [0, 8], clap: [4, 12], shaker: [0, 2, 4, 6, 8, 10, 12, 14] }, gain: .7 },
   barnehage: { bpm: 98, meter: 4, root: 43, scale: 'major', prog: [0, 4, 5, 3], lead: 'xylo', rhythm: R.bouncy, chords: 'uke', chordSteps: [0, 6, 8, 14], bass: 'rootfifth', drums: { snap: [4], clap: [12], shaker: [2, 6, 10, 14] }, gain: 1.05 },
   ludvig: { bpm: 100, meter: 4, root: 38, scale: 'major', prog: [0, 2, 3, 4], lead: 'synth', rhythm: R.bouncy, chords: 'pad', bass: 'pulse', drums: { kick: [0, 6, 8], snap: [4, 12], shaker: [2, 6, 10, 14] }, gain: .62 },
+  william: { bpm: 122, meter: 4, root: 40, scale: 'major', prog: [0, 4, 5, 3], lead: 'xylo', rhythm: R.bouncy, chords: 'pluck', chordSteps: [2, 6, 10, 14], bass: 'pulse', drums: { kick: [0, 8], clap: [4, 12], shaker: [2, 6, 10, 14] }, gain: .95 },
+  vilde: { bpm: 86, meter: 4, root: 46, scale: 'major', prog: [0, 5, 3, 4], lead: 'bell', rhythm: R.slow, chords: 'harp', bass: 'roots', pad: true, drums: { shaker: [4, 12] }, gain: .78 },
   lianvannet: { bpm: 66, meter: 4, root: 45, scale: 'major', prog: [0, 3, 5, 4], lead: 'flute', rhythm: R.slow, chords: 'harp', bass: 'roots', pad: true, gain: .75 },
   gard: { bpm: 112, meter: 4, root: 43, scale: 'major', prog: [0, 3, 0, 4], lead: 'banjo', rhythm: R.bouncy, chords: 'uke', chordSteps: [4, 12], bass: 'boomchick', drums: { kick: [0, 8], shaker: [2, 6, 10, 14] }, gain: 1.05 },
   ishall: { bpm: 138, meter: 3, root: 38, scale: 'major', prog: [0, 4, 4, 0, 3, 0, 4, 0], lead: 'bell', rhythm: R.waltz, chords: 'waltz', bass: 'waltz', gain: .7 },
@@ -4454,6 +4517,56 @@ function simonGame({ sofia, ludvig, ui }) {
   };
 }
 
+// Hopp med William: William says how many times to jump (HOPP TRE!), the choices are only dots, and when she picks the right number Sofia
+// and William jump that many times together on the trampoline, out in the world. The panel sits low so they can be seen.
+const NUMS = [['EN', 1], ['TO', 2], ['TRE', 3], ['FIRE', 4], ['FEM', 5], ['SEKS', 6]];
+const dots = n => `<span style="display:grid;grid-template-columns:repeat(${n > 3 ? 3 : n},1fr);gap:6px;justify-items:center">${'<span style="width:min(4.4vh,30px);height:min(4.4vh,30px);border-radius:50%;background:#e8711f;box-shadow:inset 0 -4px 0 #b9520f"></span>'.repeat(n)}</span>`;
+function hoppGame({ jump } = {}) {
+  return {
+    id: 'hopp', title: 'HOPP MED WILLIAM', icon: '🤸', rounds: 3, kind: 'read', thinker: '🧑‍🦰', layout: 'low',
+    task(api) {
+      const L = maxLen(api), pool = NUMS.filter(([w]) => w.length <= Math.max(3, L)), n = L <= 3 ? 3 : 4;
+      const target = pick(pool), options = shuffle([target, ...shuffle(NUMS.filter(x => x !== target)).slice(0, n - 1)]);
+      const top = el('div', 'row'); api.body.appendChild(top);
+      top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">WILLIAM SIER: HOPP</div>'));
+      top.appendChild(el('div', 'word', target[0]));
+      api.msg('');
+      return pickTask(api, {
+        options: options.map(o => ({ html: dots(o[1]), o })), isRight: x => x.o === target, word: target[0],
+        onRight: async () => { await jump?.(target[1]); },
+        reveal: async () => { api.msg(`Det sto ${target[0]}. Det er ${target[1]}.`); },
+      });
+    },
+  };
+}
+
+// Vildes blomster: Vilde wants a flower of a colour (PLANT EN RØD BLOMST), the choices are only flowers in colours, and the right one is
+// planted in the flower bed in front of her red house, where it stays (the bed fills up, a little more each time she plays).
+const FLOWER_COLOURS = [['RØD', '#e5373a'], ['BLÅ', '#2f7fd6'], ['GUL', '#ffd23a'], ['ROSA', '#ff8ac0'], ['HVIT', '#ffffff'], ['LILLA', '#8e4fd0'], ['ORANSJE', '#ff8a2c']];
+const flowerSvg = c => {
+  const petals = [0, 72, 144, 216, 288].map(a => { const r = (a - 90) * Math.PI / 180; return `<circle cx="${(30 + Math.cos(r) * 12).toFixed(1)}" cy="${(28 + Math.sin(r) * 12).toFixed(1)}" r="10.5" fill="${c}" stroke="#7a5a4a" stroke-opacity=".35" stroke-width="1.5"/>`; }).join('');
+  return `<svg viewBox="0 0 60 82" style="width:min(10vh,70px);height:auto"><path d="M30 40V80" stroke="#3f9a45" stroke-width="5" stroke-linecap="round"/><ellipse cx="40" cy="64" rx="10" ry="4.5" fill="#5cbf5a" transform="rotate(-30 40 64)"/>${petals}<circle cx="30" cy="28" r="7" fill="${c === '#ffd23a' ? '#b8692e' : '#ffcf3a'}"/></svg>`;
+};
+function flowerGame({ plant } = {}) {
+  return {
+    id: 'blomster', title: 'VILDES BLOMSTER', icon: '🌷', rounds: 3, kind: 'read', thinker: '👱‍♀️', layout: 'low',
+    task(api) {
+      const L = maxLen(api), pool = FLOWER_COLOURS.filter(([w]) => w.length <= Math.max(3, L)), n = L <= 3 ? 3 : 4;
+      const target = pick(pool), options = shuffle([target, ...shuffle(pool.filter(x => x !== target)).slice(0, n - 1)]);
+      const top = el('div', 'row'); api.body.appendChild(top);
+      top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">PLANT EN</div>'));
+      top.appendChild(el('div', 'word', target[0]));
+      top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">BLOMST</div>'));
+      api.msg('');
+      return pickTask(api, {
+        options: options.map(o => ({ html: flowerSvg(o[1]), o })), isRight: x => x.o === target, word: target[0],
+        onRight: async () => { await plant?.(target[1]); },
+        reveal: async () => { api.msg(`Det sto ${target[0]}.`); },
+      });
+    },
+  };
+}
+
 // The farm: "GRISEN VIL HA EPLE". Pick the food and the animal (two choices, so there are many wrong pairs and one right one).
 function farmGame({ ui, pig } = {}) {
   return {
@@ -4571,8 +4684,8 @@ function letterGame({ from, gift, onAnswered }) {
   };
 }
 
-return{shoppingGame,fishingGame,simonGame,farmGame,planetGame,letterGame};})();
-const {shoppingGame,fishingGame,simonGame,farmGame,planetGame,letterGame}=__m_game_games_read_js;
+return{shoppingGame,fishingGame,simonGame,hoppGame,FLOWER_COLOURS,flowerGame,farmGame,planetGame,letterGame};})();
+const {shoppingGame,fishingGame,simonGame,hoppGame,FLOWER_COLOURS,flowerGame,farmGame,planetGame,letterGame}=__m_game_games_read_js;
 // ---- game/games-write.js
 const __m_game_games_write_js=(function(){
 // The writing games.
@@ -5046,9 +5159,9 @@ function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBusy }) {
     }, () => res(null)));
     engine.setInput(false);
     if (!choice) { leaveTable(info); done(); return; }
-    // Served: her plate, Ludvig's plate, a bowl for each pet.
+    // Served: her plate, a plate for each friend who is a person (Ludvig, William, Vilde), a bowl for each pet.
     const seat = info.seats[0], mine = serve(info, choice.id, seat); sfx.sparkle();
-    const theirs = SAVE.party.map((id, i) => id === 'ludvig' ? { id, a: friendActor(id), dish: serve(info, choice.id, info.seats[i + 1]) } : { id, a: friendActor(id), bowl: friendActor(id).h > 1.6 ? null : bowl(info, info.seats[i + 1]) });
+    const theirs = SAVE.party.map((id, i) => isPerson(id) ? { id, a: friendActor(id), dish: serve(info, choice.id, info.seats[i + 1]) } : { id, a: friendActor(id), bowl: friendActor(id).h > 1.6 ? null : bowl(info, info.seats[i + 1]) });
     ui.talk(s, { text: `${choice.word.toUpperCase()}! Nam!`, ms: 1600 });
     const pt = [.05, .59, -.34], N = 5;
     for (let n = 0; n < N; n++) {
@@ -5067,7 +5180,8 @@ function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBusy }) {
     sfx.right(); ui.confetti(25);
     for (const p of parts.splice(0)) p.parent?.remove(p);
     for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
-    if (SAVE.party.includes('ludvig')) await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Mmm! Takk for maten, Sofia!', pitch: 1.15, ms: 2200 });
+    const guest = SAVE.party.find(isPerson); // Ludvig, William or Vilde says thank you
+    if (guest) await ui.talk(friendActor(guest), { name: FRIENDS[guest].name, text: 'Mmm! Takk for maten, Sofia!', pitch: FRIENDS[guest].pitch, ms: 2200 });
     else await ui.talk(s, { text: 'Takk for maten!', ms: 1600 });
     leaveTable(info); done();
   }
@@ -5128,6 +5242,8 @@ const __m_game_interiors_js=(function(){
 //  KIWI: shelves, the dairy fridge, bread, fruit and vegetables, the till with Mons, and the shopping list game (HANDLE).
 //  The kindergarten: the blackboard (SKRIV), building blocks, a xylophone, books, coats, a teddy and paints.
 //  Ludvig's room: his bed, the sofa, the TV, Lego, a football, a guitar and a toy car going round its track.
+//  William's room: his bed, a toy box, dinosaurs, a drum, a bean bag and a rocket from the ceiling.
+//  Vilde's room: her bed, a doll's house, her teddy, a piano, a tea party table with two chairs, and a mirror.
 //  The kiosk by Lianvannet: ice cream, an aquarium, life jackets, a canoe and fishing rods.
 //  The barn: a cow, a horse, hens and their eggs, hay to jump in and the ladder to the hayloft.
 //  Dalgård ishall: the cloakroom and café, with hot chocolate, skates, lockers, trophies and the ice machine.
@@ -5342,6 +5458,111 @@ const LUDVIG_INSIDE = {
     ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
     let a = 0;
     return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
+  },
+};
+
+// ---------- William's room ----------
+// Orange and green, as William: his bed to jump on, a toy box that toys pop out of, dinosaurs, a drum, a bean bag to sit in, a rocket
+// hanging from the ceiling, and a racing-car rug.
+const WILLIAM_INSIDE = {
+  id: 'william_inne', name: 'HOS WILLIAM', interior: true, outer: 'william', hello: 'Rommet til William! Trykk på tingene.',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e6f4e1', side: '#d7ecd2', trim: '#ffffff', doorCol: '#2f7fd6', windows: [[-1.6]], curtain: '#ff9a4a' }), D = R.D;
+    kit.poster(group, 'WILLIAM', 2.2, .55, 1.9, 2.9, -D / 2 + .16, { bg: '#e8711f', fg: '#ffffff' });
+    // His bed: jump on it.
+    const bed = new T.Group(); bed.position.set(4.9, 0, -2.7); group.add(bed);
+    kit.box(2, .45, 3.2, '#ffffff', 0, 0, 0, bed); kit.box(1.9, .28, 3, '#f4f2ec', 0, .45, 0, bed); kit.box(1.95, .2, 2, '#e8711f', 0, .72, .45, bed); kit.box(1.2, .22, .6, '#fffdf6', 0, .76, -1.05, bed); kit.box(2.1, 1.1, .15, '#ffffff', 0, 0, -1.6, bed);
+    for (let i = 0; i < 4; i++) kit.ball(.12, '#ffd23a', -.6 + i * .4, .93, .3 + (i % 2) * .5, bed); // stars on the duvet
+    ctx.wall(3.8, -4.5, 6, -1.1);
+    ctx.prop(bed, 'custom', { word: 'SENG', x: 4.9, z: -.6, h: 1.3, r: 1.8, use: async () => { const s = ctx.sofia; ctx.engine.setInput(false); s.pos.set(4.9, 0, -2.2); s.heading = Math.PI; for (let i = 0; i < 4; i++) { s.act('hop', .5); sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .4 }); await wait(500); } s.pos.set(4.9, 0, -.6); ctx.engine.setInput(true); } });
+    // The toy box: the lid opens and a toy jumps out.
+    const box = new T.Group(); box.position.set(1.6, 0, -3.6); group.add(box);
+    kit.box(1.8, .8, .9, '#3a9d4f', 0, 0, 0, box); kit.box(1.9, .08, .95, '#ffd23a', 0, .78, 0, box); const lid = new T.Group(); lid.position.set(0, .86, -.45); box.add(lid); kit.box(1.9, .1, .95, '#2f8a43', 0, 0, .45, lid);
+    kit.poster(box, 'LEKER', 1.2, .3, 0, .4, .46, { bg: '#ffffff', fg: '#3a9d4f' });
+    ctx.wall(.6, -4.5, 2.6, -3.1);
+    ctx.prop(box, 'custom', { word: 'LEKEKASSE', x: 1.6, z: -2.6, h: 1.4, r: 1.8, anim: 'none', use: (p, fx) => {
+      ctx.sofia.act('reach', .6); sfx.pop(); ctx.engine.poke(lid, 'none', { dur: 1.6, fn: (o, k) => { o.rotation.x = -Math.sin(k * Math.PI) * 1.3; } });
+      setTimeout(() => { sfx.boing(); fx.emote({ x: 1.6, z: -3.4, h: 2 }, pick(['🧸', '🚗', '⚽', '🦖', '🚀', '🎺'])); }, 350);
+    } });
+    // Dinosaurs on the rug: a tap and they roar.
+    const dinos = new T.Group(); dinos.position.set(-1, 0, 1.4); group.add(dinos);
+    [['#5ccf66', 0, 0, 1], ['#ff8a5c', .9, .4, .75], ['#7fc7ff', -.8, .5, .6]].forEach(([c, x, z, sc]) => {
+      const d = new T.Group(); d.position.set(x, 0, z); d.scale.setScalar(sc); d.rotation.y = x * .8; dinos.add(d);
+      kit.mesh(kit.G.sph, c, 0, .35, 0, .26, .2, .36, d); kit.mesh(kit.G.sph, c, 0, .62, -.34, .14, .13, .17, d); kit.mesh(kit.G.cone, c, 0, .32, .42, .1, .42, .1, d).rotation.x = Math.PI / 2 + .3;
+      for (const sx of [-.11, .11]) kit.box(.08, .24, .1, c, sx, 0, .04, d);
+      kit.ball(.02, '#1c1c22', .08, .67, -.47, d); kit.ball(.02, '#1c1c22', -.08, .67, -.47, d);
+    });
+    const rug = kit.mesh(kit.G.disc, kit.mat('#9a9186', { rough: 1 }), -1.2, .015, 1.4, 2.6, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    kit.path(group, [[-3.2, 1.4], [.8, 1.4]], { w: .5, color: '#f4f0e0', y: .025 }); // the racing track on the rug
+    ctx.prop(dinos, 'custom', { word: 'DINOSAURER', h: .9, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); dinos.children.forEach((d, i) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .8 }), i * 150)); babble('raaah', .45); fx.emote(p, '🦖'); } });
+    // A drum, and a bean bag to sit in.
+    const drum = new T.Group(); drum.position.set(-3.6, 0, -3.3); group.add(drum);
+    kit.cyl(.55, .6, '#e03b3b', 0, 0, 0, drum); kit.cyl(.56, .04, '#ffffff', 0, .6, 0, drum); kit.cyl(.57, .06, '#ffd23a', 0, .05, 0, drum);
+    for (const sx of [-.3, .3]) { const st = kit.cyl(.025, .5, '#a0683f', sx, .66, .1, drum); st.rotation.z = sx * 2; }
+    ctx.wall(-4.3, -4, -2.9, -2.6); ctx.prop(drum, 'music', { word: 'TROMME', x: -3.6, z: -2.4, h: 1.2, r: 1.5 });
+    const bag = kit.mesh(kit.G.sph, kit.mat('#ff9a4a', { rough: 1 }), -5, .35, -1.2, .75, .4, .7, group);
+    ctx.prop(bag, 'bench', { word: 'SITTESEKK', x: -5, z: -.4, h: .9, r: 1.5, sit: { y: .45, heading: Math.PI, dz: -.7 } });
+    // A rocket hanging from the ceiling.
+    const rocket = new T.Group(); rocket.position.set(3.2, 3.1, -1); group.add(rocket);
+    kit.cyl(.008, .7, '#4a5257', 0, .1, 0, rocket); kit.mesh(kit.G.cyl, '#ffffff', 0, -.15, 0, .13, .5, .13, rocket).rotation.z = Math.PI / 2; kit.mesh(kit.G.cone, '#e03b3b', .35, -.15, 0, .13, .22, .13, rocket).rotation.z = -Math.PI / 2;
+    ctx.prop(rocket, 'thing', { word: 'RAKETT', x: 3.2, z: -.2, h: 3.3, r: 1.5, anim: 'wobble', amp: .4, sound: 'whoosh', icon: '🚀' });
+    let t = 0;
+    return { ...R.info, update(dt) { R.tick(); t += dt; rocket.rotation.y = Math.sin(t * .6) * .5; } };
+  },
+};
+
+// ---------- Vilde's room ----------
+// Pink and white: her bed, a doll's house, her teddy, a piano, a little table laid for a tea party with two chairs, and a mirror.
+const VILDE_INSIDE = {
+  id: 'vilde_inne', name: 'HOS VILDE', interior: true, outer: 'vilde', hello: 'Rommet til Vilde! Trykk på tingene.',
+  build(ctx) {
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d8b48a', wall: '#fde6ef', side: '#f9d6e3', trim: '#ffffff', doorCol: '#ffffff', windows: [[-1.6], [3.4, 1.6]], curtain: '#ff8ac0' }), D = R.D;
+    kit.poster(group, 'VILDE', 1.8, .55, 1, 2.9, -D / 2 + .16, { bg: '#ff8ac0', fg: '#ffffff' });
+    // Her bed, with a pink duvet and hearts: jump on it.
+    const bed = new T.Group(); bed.position.set(5.1, 0, -2.7); group.add(bed);
+    kit.box(2, .45, 3.2, '#ffffff', 0, 0, 0, bed); kit.box(1.9, .28, 3, '#fff6fa', 0, .45, 0, bed); kit.box(1.95, .2, 2, '#ff8ac0', 0, .72, .45, bed); kit.box(1.2, .22, .6, '#ffffff', 0, .76, -1.05, bed); kit.box(2.1, 1.3, .15, '#ffffff', 0, 0, -1.6, bed);
+    for (let i = 0; i < 3; i++) kit.ball(.12, '#e5373a', -.5 + i * .5, .93, .5 + (i % 2) * .4, bed);
+    ctx.wall(4, -4.5, 6.2, -1.1);
+    ctx.prop(bed, 'custom', { word: 'SENG', x: 5.1, z: -.6, h: 1.3, r: 1.8, use: async () => { const s = ctx.sofia; ctx.engine.setInput(false); s.pos.set(5.1, 0, -2.2); s.heading = Math.PI; for (let i = 0; i < 4; i++) { s.act('hop', .5); sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .4 }); await wait(500); } s.pos.set(5.1, 0, -.6); ctx.engine.setInput(true); } });
+    // The doll's house: a little red house on a stand, with windows that light up.
+    const dh = new T.Group(); dh.position.set(-4.4, 0, -3.5); group.add(dh);
+    kit.box(1.8, .6, .9, '#ffffff', 0, 0, 0, dh); kit.box(1.5, 1.1, .8, '#b8382e', 0, .6, 0, dh);
+    const rf = kit.mesh(kit.prism, '#3b3f44', 0, 1.7, 0, .95, .6, 1.75, dh); rf.rotation.y = Math.PI / 2;
+    const glow = kit.mat('#fff4cc', { emissive: '#ffd27a' }), lit = [];
+    for (const [x, y] of [[-.4, .85], [.4, .85], [-.4, 1.35], [.4, 1.35]]) lit.push(kit.box(.3, .3, .02, glow, x, y, .41, dh));
+    ctx.wall(-5.4, -4.5, -3.4, -2.9);
+    let lightOn = false;
+    ctx.prop(dh, 'custom', { word: 'DUKKEHUS', x: -4.4, z: -2.5, h: 2.3, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); lightOn = !lightOn; glow.emissiveIntensity = lightOn ? 1.4 : 0; fx.emote(p, lightOn ? '💡' : pick(['👧', '🐱', '🛏️'])); } });
+    // Her teddy on the floor: a hug.
+    const ted = new T.Group(); ted.position.set(-1.6, 0, -3.4); group.add(ted);
+    kit.mesh(kit.G.sph, '#b9824a', 0, .32, 0, .3, .33, .26, ted); kit.mesh(kit.G.sph, '#b9824a', 0, .78, 0, .22, .21, .2, ted); for (const sx of [-.15, .15]) { kit.mesh(kit.G.sph, '#b9824a', sx, .98, 0, .08, .08, .05, ted); kit.mesh(kit.G.sph, '#b9824a', sx * 1.6, .35, -.1, .1, .1, .1, ted); }
+    kit.mesh(kit.G.sph, '#f2d7b5', 0, .74, -.18, .1, .08, .06, ted); kit.ball(.025, '#1c1c22', .07, .84, -.18, ted); kit.ball(.025, '#1c1c22', -.07, .84, -.18, ted); kit.box(.3, .06, .05, '#ff8ac0', 0, .58, -.2, ted);
+    ctx.prop(ted, 'custom', { word: 'BAMSE', x: -1.6, z: -2.6, h: 1.2, r: 1.5, use: (p, fx) => { ctx.sofia.act('reach', .8); sfx.pop(); ctx.engine.poke(ted, 'squash', { amp: .6 }); fx.emote(p, pick(['🧸', '❤️', '🤗'])); } });
+    // A piano against the wall.
+    const piano = new T.Group(); piano.position.set(1.8, 0, -3.8); group.add(piano);
+    kit.box(2, 1.2, .6, '#ffffff', 0, 0, 0, piano); kit.box(2, .08, .4, '#ffffff', 0, .8, .4, piano);
+    for (let i = 0; i < 8; i++) kit.box(.2, .04, .3, '#fbfbf7', -.84 + i * .24, .88, .45, piano); for (const i of [0, 1, 3, 4, 5]) kit.box(.12, .05, .18, '#1c1c22', -.72 + i * .24, .92, .38, piano);
+    ctx.wall(.7, -4.5, 2.9, -3.3); ctx.prop(piano, 'music', { word: 'PIANO', x: 1.8, z: -2.7, h: 1.6, r: 1.6 });
+    // The tea party: a little round table with cups, two chairs to sit on.
+    const tea = new T.Group(); tea.position.set(-1.8, 0, 1.6); group.add(tea);
+    kit.cyl(.7, .06, '#ffffff', 0, .55, 0, tea); kit.cyl(.08, .55, '#ffffff', 0, 0, 0, tea);
+    const cups = []; for (const [x, z] of [[-.3, .2], [.3, .2], [0, -.3]]) { const c = new T.Group(); c.position.set(x, .61, z); tea.add(c); kit.cyl(.08, .1, '#ff8ac0', 0, 0, 0, c); kit.cyl(.09, .02, '#ffffff', 0, -.01, 0, c); cups.push(c); }
+    const pot = new T.Group(); pot.position.set(.05, .61, -.05); tea.add(pot); kit.mesh(kit.G.sph, '#ffffff', 0, .13, 0, .15, .13, .15, pot); kit.box(.04, .04, .18, '#ffffff', .15, .15, 0, pot).rotation.z = .6;
+    ctx.collide(-1.8, 1.6, .8);
+    ctx.prop(tea, 'custom', { word: 'TESELSKAP', x: -1.8, z: 2.6, h: 1, r: 1.6, use: (p, fx) => { ctx.sofia.act('reach', .7); sfx.pop(); ctx.engine.poke(pot, 'wobble', { amp: .8 }); cups.forEach((c, i) => setTimeout(() => ctx.engine.poke(c, 'hop', { amp: .6 }), 200 + i * 150)); fx.emote(p, pick(['☕', '🫖', '🍪'])); } });
+    for (const [x, rot] of [[-3.2, -Math.PI / 2], [-.4, Math.PI / 2]]) { // each faces the table
+      const ch = new T.Group(); ch.position.set(x, 0, 1.6); ch.rotation.y = rot; group.add(ch);
+      kit.box(.6, .06, .6, '#ffb3c8', 0, .42, 0, ch); kit.box(.6, .6, .06, '#ffb3c8', 0, .45, .28, ch); for (const [sx, sz] of [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]) kit.box(.05, .42, .05, '#ffffff', sx, 0, sz, ch);
+      ctx.collide(x, 1.6, .35);
+      ctx.prop(ch, 'bench', { word: 'STOL', x, z: 2.4, h: .9, r: 1.2, sit: { y: .5, heading: rot, dz: -.8 } });
+    }
+    // A mirror: she spins in front of it.
+    const mirror = new T.Group(); mirror.position.set(6.6, 0, .8); mirror.rotation.y = -Math.PI / 2; group.add(mirror);
+    kit.box(1, 1.8, .08, '#ffffff', 0, .3, 0, mirror); kit.box(.8, 1.6, .02, kit.mat('#cfe7f5', { rough: .05, metal: .6 }), 0, .4, .05, mirror);
+    ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 5.8, z: .8, h: 2.2, r: 1.5, use: (p, fx) => { ctx.sofia.act('spin', 1); sfx.sparkle(); fx.emote({ x: ctx.sofia.pos.x, z: ctx.sofia.pos.z, h: 2.1 }, pick(['✨', '👑', '🎀'])); } });
+    const rug = kit.mesh(kit.G.disc, kit.mat('#ffd0e6', { rough: 1 }), 1.8, .015, 1.4, 1.8, 1.2, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
+    return { ...R.info, update: R.tick };
   },
 };
 
@@ -5625,8 +5846,8 @@ const GARAGE_INSIDE = {
   },
 };
 
-return{KIWI_INSIDE,KINDERGARTEN_INSIDE,LUDVIG_INSIDE,KIOSK_INSIDE,BARN_INSIDE,RINK_INSIDE,CONTROL_INSIDE,GARAGE_INSIDE};})();
-const {KIWI_INSIDE,KINDERGARTEN_INSIDE,LUDVIG_INSIDE,KIOSK_INSIDE,BARN_INSIDE,RINK_INSIDE,CONTROL_INSIDE,GARAGE_INSIDE}=__m_game_interiors_js;
+return{KIWI_INSIDE,KINDERGARTEN_INSIDE,LUDVIG_INSIDE,WILLIAM_INSIDE,VILDE_INSIDE,KIOSK_INSIDE,BARN_INSIDE,RINK_INSIDE,CONTROL_INSIDE,GARAGE_INSIDE};})();
+const {KIWI_INSIDE,KINDERGARTEN_INSIDE,LUDVIG_INSIDE,WILLIAM_INSIDE,VILDE_INSIDE,KIOSK_INSIDE,BARN_INSIDE,RINK_INSIDE,CONTROL_INSIDE,GARAGE_INSIDE}=__m_game_interiors_js;
 // ---- game/places.js
 const __m_game_places_js=(function(){
 // The places to drive to. Each has a friend or two who live there, a game, something to visit, something to unlock, and an inside to go
@@ -5747,14 +5968,18 @@ function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   const H = kit.house(g, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
   kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, g);
   const sign = kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: g });
-  // A trampoline in the garden.
-  const tramp = new T.Group(); tramp.position.set(8, 0, 0); g.add(tramp);
-  kit.cyl(1.9, .1, '#2f3336', 0, .7, 0, tramp); kit.cyl(1.95, .12, '#3b8fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 24, 1, true));
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; kit.box(.08, .7, .08, '#6a6f74', Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8, tramp); }
+  // A football goal in the garden (the trampoline is William's, round the corner).
+  const goal = new T.Group(); goal.position.set(8.2, 0, .2); goal.rotation.y = -Math.PI / 2; g.add(goal);
+  for (const sx of [-1.5, 1.5]) kit.box(.12, 1.6, .12, '#ffffff', sx, 0, 0, goal);
+  kit.box(3.12, .12, .12, '#ffffff', 0, 1.55, 0, goal); kit.box(.08, .08, 1.2, '#dcdcdc', -1.5, 0, -.6, goal); kit.box(.08, .08, 1.2, '#dcdcdc', 1.5, 0, -.6, goal);
+  const netMat = new T.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false });
+  const back = kit.mesh(new T.PlaneGeometry(3, 1.75), netMat, 0, .8, -.6, 1, 1, 1, goal, false); back.rotation.x = -.45;
+  for (const sx of [-1.5, 1.5]) { const side = kit.mesh(new T.PlaneGeometry(1.2, 1.6), netMat, sx, .78, -.4, 1, 1, 1, goal, false); side.rotation.y = Math.PI / 2; }
   // The garden: an apple tree, flowers, a bush and a football.
   D.tree(-6, -4, { kind: 'apple', s: 1.2 }); D.flowers(-4, -1.8, 8, 1); D.bush(6.2, -3.2, 1.1);
-  const football = kit.ball(.28, '#ffffff', 4.5, .28, 1.5, g); kit.ball(.285, '#2f3336', 4.5, .28, 1.5, g).scale.set(.12, .285, .285);
-  return { H, sign, tramp, football };
+  const football = new T.Group(); football.position.set(4.5, .28, 1.5); g.add(football);
+  kit.ball(.28, '#ffffff', 0, 0, 0, football); kit.ball(.285, '#2f3336', 0, 0, 0, football).scale.set(.12, .285, .285);
+  return { H, sign, goal, football };
 }
 const LUDVIG = {
   ground: { seed: 31 },
@@ -5762,11 +5987,17 @@ const LUDVIG = {
   landmark: (kit, T, g) => { ludvigFacade(kit, T, g); },
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
-    const { H, sign, tramp, football } = ludvigFacade(kit, T, group, D);
+    const { H, sign, goal, football } = ludvigFacade(kit, T, group, D);
     ctx.wall(-3.5, -9, 5.5, -3); ctx.collide(-2.6, -2.6, .4);
     ctx.prop(sign, 'sign', { word: '102', h: 2, r: 1.4 });
-    let jumpT = -1;
-    ctx.thing({ id: 'tramp', x: 8, z: 2.4, r: 2.2, h: 1.2, emoji: '🤸', label: 'HOPPE', cls: 'mint', obj: tramp, anim: 'squash', gesture: false, action: () => { jumpT = 0; GAME.ride('tramp'); } });
+    // The goal: a tap and she kicks the ball into the net (and it rolls back).
+    ctx.collide(8.2, -1.3, .3); ctx.collide(8.2, 1.7, .3);
+    ctx.prop(goal, 'custom', { word: 'MÅL', x: 7.4, z: .2, h: 1.9, r: 1.8, anim: 'none', use: (p, fx) => {
+      const s = ctx.sofia; s.face(8.2, .2); s.act('hop', .5); sfx.boing();
+      ctx.engine.poke(football, 'none', { dur: 2.2, fn: (o, k, t, b) => { const go = Math.min(1, k / .35), back = Math.max(0, (k - .6) / .4), e = go - back * back * (3 - 2 * back);
+        o.position.set(b.p.x + (8.9 - b.p.x) * e, b.p.y + Math.sin(Math.min(1, k / .35) * Math.PI) * .9 * (1 - back), b.p.z + (.2 - b.p.z) * e); o.rotation.x = -k * 12; } });
+      setTimeout(() => { sfx.right(); ctx.engine.poke(goal, 'wobble', { amp: .4 }); fx.emote({ x: 8.2, z: .2, h: 2 }, pick(['⚽', '🥅', '🎉'])); }, 750);
+    } });
     door(ctx, LUDVIG, { x: H.door.x, z: H.door.z - .2, obj: H.group, door: H.hinge });
     ctx.collide(-6, -4, .6);
     ctx.prop(football, 'ball', { word: 'FOTBALL', h: .6, r: 1.3 });
@@ -5779,9 +6010,142 @@ const LUDVIG = {
     if (!SAVE.party.includes('ludvig')) ctx.npc('ludvig', 2, 1, { wander: 3, talk: n => GAME.talkFriend('ludvig', n) });
     return {
       ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
-      update(dt, time) {
-        ctx.anim?.(dt, time);
-        if (jumpT >= 0) { jumpT += dt; const s = ctx.sofia; s.pos.set(8, 0, 0); s.inner.position.y = .8 + Math.abs(Math.sin(jumpT * 4)) * 1.4; if (Math.sin(jumpT * 4) * Math.sin((jumpT - dt) * 4) < 0) sfx.boing(); if (jumpT > 3.1) { jumpT = -1; s.pos.set(8, 0, 2.4); } }
+      update(dt, time) { ctx.anim?.(dt, time); },
+    };
+  },
+};
+
+// ---------- William ----------
+// William is five, with orange hair (kids.js). A white house with a black roof and a blue door, a gravel yard, and in the garden the big
+// trampoline with a safety net: HOPPE to jump on it, and his game, HOPP MED WILLIAM (games-read.js), where they jump together.
+function williamFacade(kit, T, g, D = sketch(kit, g)) {
+  kit.path(g, [[-12, 4], [2, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
+  const H = kit.house(g, { x: -1, z: -6.2, w: 10, d: 6, h: 3.4, wall: '#fbfbf7', roof: '#2b2f33', trim: '#ffffff', door: '#2f7fd6', windows: 4, roofH: 2.3 });
+  kit.box(2.2, .3, 1.2, '#9a9186', H.door.x, 0, -2.6, g);
+  const sign = kit.sign('WILLIAM', -5.8, -2.4, { w: 2.4, h: .6, post: 1.1, bg: '#e8711f', fg: '#ffffff', parent: g });
+  // The trampoline: a black mat on legs, a padded blue rim, and a net round it on poles.
+  const tramp = new T.Group(); tramp.position.set(5.8, 0, .9); g.add(tramp);
+  kit.cyl(2.3, .08, '#2b2f33', 0, .78, 0, tramp);
+  kit.cyl(2.42, .16, '#2f7fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 30, 1, true));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.08, .74, .08, '#6a6f74', Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2, tramp); kit.box(.06, 1.9, .06, '#2b2f33', Math.cos(a) * 2.42, .86, Math.sin(a) * 2.42, tramp); }
+  const net = kit.mesh(new T.CylinderGeometry(1, 1, 1, 30, 1, true), new T.MeshStandardMaterial({ color: '#1c1c22', transparent: true, opacity: .16, side: T.DoubleSide, depthWrite: false }), 0, 1.75, 0, 2.42, 1.8, 2.42, tramp, false);
+  kit.cyl(2.44, .07, '#2f7fd6', 0, 2.64, 0, tramp, new T.CylinderGeometry(1, 1, 1, 30, 1, true));
+  // His bike against the wall, a toy dinosaur on the lawn, a birch, a bush and flowers.
+  const bike = new T.Group(); bike.position.set(3.6, 0, -2.75); g.add(bike);
+  for (const x of [-.45, .45]) { const w = kit.mesh(new T.TorusGeometry(.26, .05, 8, 20), '#1c1c22', x, .3, 0, 1, 1, 1, bike); void w; }
+  kit.box(.95, .06, .06, '#e8711f', 0, .48, 0, bike).rotation.z = .2; kit.box(.06, .4, .06, '#e8711f', -.1, .3, 0, bike).rotation.z = -.3; kit.box(.2, .05, .1, '#1c1c22', -.2, .7, 0, bike); kit.box(.05, .05, .4, '#1c1c22', .4, .74, 0, bike);
+  const dino = new T.Group(); dino.position.set(-3.5, 0, 1.6); dino.rotation.y = .6; g.add(dino);
+  kit.mesh(kit.G.sph, '#5ccf66', 0, .45, 0, .32, .26, .45, dino); kit.mesh(kit.G.sph, '#5ccf66', 0, .78, -.42, .18, .17, .22, dino); kit.mesh(kit.G.cone, '#5ccf66', 0, .4, .52, .12, .5, .12, dino).rotation.x = Math.PI / 2 + .3;
+  for (const sx of [-.14, .14]) kit.box(.1, .3, .12, '#3f9a45', sx, 0, .05, dino);
+  for (let i = 0; i < 4; i++) kit.mesh(kit.G.cone, '#ffd23a', 0, .7 - i * .02, -.15 + i * .2, .06, .14, .06, dino);
+  kit.ball(.025, '#1c1c22', .1, .84, -.58, dino); kit.ball(.025, '#1c1c22', -.1, .84, -.58, dino);
+  D.tree(-8.5, -3, { kind: 'birch', s: 1.25 }); D.bush(2.6, -3.1, .9); D.flowers(-3.4, -2.9, 6, .7, 4); D.flowers(1.4, -2.9, 6, .7, 9);
+  return { H, sign, tramp, bike, dino };
+}
+const WILLIAM = {
+  ground: { seed: 81 },
+  id: 'william', name: 'WILLIAM', view: { x: 2, z: -5 }, emoji: '🧑‍🦰', blurb: 'Hopp på trampolinen', need: 3,
+  landmark: (kit, T, g) => { williamFacade(kit, T, g); },
+  build(ctx) {
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, sign, tramp, bike, dino } = williamFacade(kit, T, group, D);
+    ctx.wall(-6, -9.2, 4, -3.2); ctx.collide(-5.8, -2.4, .5); ctx.collide(5.8, .9, 2.55);
+    ctx.prop(sign, 'sign', { word: 'WILLIAM', h: 2, r: 1.4 });
+    ctx.prop(bike, 'custom', { word: 'SYKKEL', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.coin(); ctx.engine.poke(bike, 'wobble', { amp: .5 }); fx.emote({ x: p.x, z: p.z, h: 1.4 }, '🔔'); } });
+    ctx.prop(dino, 'custom', { word: 'DINOSAUR', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(dino, 'hop', { amp: .8 }); babble('raaah', .5); fx.emote({ x: p.x, z: p.z, h: 1.3 }, '🦖'); } });
+    door(ctx, WILLIAM, { x: H.door.x, z: H.door.z - .3, obj: H.group, door: H.hinge });
+    // Jumping: on her own (HOPPE), or with William in his game (jumpTogether: n jumps, side by side).
+    const P = tramp.position; let jump = null;
+    const onto = (a, dx) => { a.pos.set(P.x + dx, 0, P.z); a.heading = Math.PI; a.speed = 0; };
+    ctx.thing({ id: 'tramp', x: P.x - 2, z: P.z + 2.2, r: 2.2, h: 1.2, sign: 'TRAMPOLINE', emoji: '🤸', label: 'HOPPE', cls: 'mint', obj: tramp, anim: 'squash', gesture: false, action: () => { onto(ctx.sofia, 0); jump = { t: 0, n: 5, who: [[ctx.sofia, 0]] }; GAME.ride('tramp'); } });
+    GAME.setupHopp = () => { const s = ctx.sofia, w = ctx.engine.actor('william'); s.pos.set(P.x - 2.4, 0, P.z + 2.6); w.pos.set(P.x - .6, 0, P.z + 2.8); s.heading = w.heading = Math.PI; ctx.engine.party.reset(s.pos, Math.PI); };
+    GAME.jumpTogether = n => new Promise(done => {
+      const w = ctx.engine.actor('william'), s = ctx.sofia;
+      onto(s, -.8); onto(w, .8); jump = { t: 0, n, who: [[s, -.8], [w, .8]], done, count: 0 };
+    });
+    if (!SAVE.party.includes('william')) ctx.npc('william', 1.5, 1.2, { wander: 3, talk: n => GAME.talkFriend('william', n) });
+    const HOP = .62;
+    return {
+      ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
+      update(dt) {
+        if (!jump) return;
+        jump.t += dt; const k = jump.t / HOP, i = Math.floor(k);
+        for (const [a, dx] of jump.who) { a.pos.set(P.x + dx, 0, P.z); a.inner.position.y = .84 + Math.sin((k - i) * Math.PI) * 1.5; a.inner.scale.y *= k - i < .08 || k - i > .92 ? .85 : 1.04; }
+        if (i > (jump.count || 0) && i <= jump.n) { jump.count = i; sfx.boing(); ctx.engine.poke(tramp, 'squash', { amp: .25 }); if (jump.done) GAME.ui.emote(ctx.sofia, ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'][i - 1], 600); }
+        if (k >= jump.n) {
+          for (const [a, dx] of jump.who) { a.inner.position.y = 0; a.pos.set(P.x - 1.6 + dx, 0, P.z + 2.7); a.heading = Math.PI; } // off, in front of it
+          const d = jump.done; jump = null; d?.();
+        }
+      },
+    };
+  },
+};
+
+// ---------- Vilde ----------
+// Vilde is five, with blond hair (kids.js). A red house with white corners and windows and a white door, her playhouse, a doll's pram, and a
+// raised flower bed in front: her game, VILDES BLOMSTER (games-read.js), plants a flower in it for every colour word read right, and the
+// flowers stay (SAVE.vildeBed, up to 14; then the oldest make room).
+const BED = { x: 4.6, z: -1.2, cols: 7, rows: 2 };
+function vildeFacade(kit, T, g, D = sketch(kit, g)) {
+  kit.path(g, [[-12, 4], [1, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
+  const H = kit.house(g, { x: -.5, z: -6.4, w: 9.5, d: 6, h: 3.4, wall: '#b8382e', roof: '#3b3f44', trim: '#ffffff', door: '#ffffff', windows: 4, roofH: 2.3 });
+  for (const sx of [-1, 1]) kit.box(.22, 3.4, .22, '#ffffff', -.5 + sx * 4.75, 0, -3.4, g); // white corner boards
+  kit.box(2, .3, 1.2, '#9a9186', H.door.x, 0, -2.8, g);
+  const sign = kit.sign('VILDE', -5.4, -2.5, { w: 1.9, h: .6, post: 1.1, bg: '#ff8ac0', fg: '#ffffff', parent: g });
+  // The raised flower bed: a wooden frame full of soil, with a little sign.
+  const bed = new T.Group(); bed.position.set(BED.x, 0, BED.z); g.add(bed);
+  kit.box(5.2, .36, 1.7, '#a0683f', 0, 0, 0, bed); kit.box(4.9, .02, 1.42, '#5b3d2a', 0, .36, 0, bed);
+  const plants = new T.Group(); bed.add(plants);
+  // Her playhouse: a little pink house with a white roof; and the doll's pram.
+  const play = kit.house(g, { x: -8, z: -3.2, w: 2.6, d: 2.2, h: 1.6, wall: '#ffb3c8', roof: '#ffffff', trim: '#ffffff', door: '#ff7aa8', windows: 1, chimney: false, roofH: 1, boards: false });
+  const pram = new T.Group(); pram.position.set(1.4, 0, 1.8); pram.rotation.y = -.5; g.add(pram);
+  kit.box(.9, .45, .5, '#ff8ac0', 0, .35, 0, pram); kit.mesh(kit.G.sph, '#ff7aa8', -.25, .8, 0, .32, .3, .27, pram); kit.box(.05, .55, .05, '#6a6f74', .5, .55, 0, pram).rotation.z = -.5;
+  for (const [x, z] of [[-.32, -.22], [.32, -.22], [-.32, .22], [.32, .22]]) kit.mesh(new T.TorusGeometry(.12, .035, 6, 16), '#2f3336', x, .14, z, 1, 1, 1, pram);
+  const can = new T.Group(); can.position.set(BED.x + 3.1, 0, BED.z + .6); g.add(can);
+  kit.cyl(.2, .38, '#41a7f4', 0, 0, 0, can); kit.box(.06, .06, .45, '#41a7f4', 0, .3, -.32, can).rotation.x = -.6; kit.mesh(new T.TorusGeometry(.14, .03, 6, 14, Math.PI), '#41a7f4', 0, .4, .02, 1, 1, 1, can);
+  D.tree(-11.2, -6.2, { kind: 'apple', s: 1.15 }); D.flowers(-3.2, -3, 7, .8, 6); D.flowers(2.2, -3, 7, .8, 11); D.bush(8.5, -3.4, 1);
+  return { H, sign, bed, plants, play, pram, can };
+}
+// One planted flower in the bed: a stem, five petals and a yellow middle.
+function bedFlower(kit, T, parent, i, colour) {
+  const c = i % BED.cols, r = Math.floor(i / BED.cols) % BED.rows, f = new T.Group(); f.position.set(-2.1 + c * .7, .37, -.35 + r * .7); parent.add(f);
+  const k = new T.Group(); k.scale.setScalar(1.4); f.add(k); // a little bigger than the flowers in the flower beds, so they show
+  kit.cyl(.025, .45, '#3f9a45', 0, 0, 0, k); kit.mesh(kit.G.sph, '#5cbf5a', .08, .2, 0, .09, .03, .05, k).rotation.z = -.5;
+  for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2; kit.mesh(kit.G.sph, colour, Math.cos(a) * .09, .5, Math.sin(a) * .09, .08, .04, .08, k); }
+  kit.ball(.05, colour === '#ffd23a' ? '#b8692e' : '#ffcf3a', 0, .52, 0, k);
+  return f;
+}
+const VILDE = {
+  ground: { seed: 91, color: '#8cc96a' },
+  id: 'vilde', name: 'VILDE', view: { x: 1.5, z: -5 }, emoji: '👱‍♀️', blurb: 'Plant blomster med Vilde', need: 8,
+  landmark: (kit, T, g) => { const { plants } = vildeFacade(kit, T, g); (SAVE.vildeBed || []).forEach((c, i) => bedFlower(kit, T, plants, i, c)); },
+  build(ctx) {
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, sign, bed, plants, play, pram, can } = vildeFacade(kit, T, group, D);
+    ctx.wall(-5.4, -9.4, 4.4, -3.4); ctx.collide(-5.4, -2.5, .5); ctx.wall(BED.x - 2.7, BED.z - .9, BED.x + 2.7, BED.z + .9); ctx.wall(-9.4, -4.4, -6.6, -2); ctx.collide(-11.2, -6.2, .6);
+    ctx.prop(sign, 'sign', { word: 'VILDE', h: 2, r: 1.4 });
+    door(ctx, VILDE, { x: H.door.x, z: H.door.z - .3, obj: H.group, door: H.hinge });
+    // The flowers she has planted with Vilde, and new ones growing up as they are planted.
+    const SAVE_MAX = BED.cols * BED.rows; SAVE.vildeBed = SAVE.vildeBed || [];
+    const shown = SAVE.vildeBed.map((c, i) => bedFlower(kit, T, plants, i, c));
+    const grow = []; // [flower, t]
+    ctx.prop(bed, 'custom', { word: 'BLOMSTERBED', x: BED.x, z: BED.z + 1.2, h: 1, r: 2.6, spread: true, anim: 'none', use: (p, fx) => { ctx.sofia.act('sniff', 1); sfx.sparkle(); for (const f of shown) ctx.engine.poke(f, 'wobble', { amp: .5 }); fx.emote(p, SAVE.vildeBed.length ? '🌸' : '🌱'); } });
+    ctx.prop(can, 'custom', { word: 'VANNKANNE', h: .8, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .6); sfx.splash(); ctx.engine.poke(can, 'wobble'); for (const f of shown) setTimeout(() => ctx.engine.poke(f, 'hop', { amp: .4 }), 200 + Math.random() * 500); fx.emote({ x: BED.x, z: BED.z, h: 1.4 }, '💧'); } });
+    ctx.prop(play.group, 'custom', { word: 'LEKESTUE', x: -8, z: -1.6, h: 2.2, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.door(); ctx.engine.poke(play.group, 'squash', { amp: .4 }); fx.emote(p, pick(['🧸', '🎀', '🫖', '👑'])); } });
+    ctx.prop(pram, 'custom', { word: 'DUKKEVOGN', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.whoosh(); ctx.engine.poke(pram, 'none', { dur: 1.4, fn: (o, k, t, b) => { const e = Math.sin(k * Math.PI); o.position.x = b.p.x + e * .8; o.rotation.z = Math.sin(t * 18) * .03 * e; } }); fx.emote(p, '👶'); } });
+    GAME.setupBlomster = () => { const s = ctx.sofia, v = ctx.engine.actor('vilde'); s.pos.set(BED.x - 1.2, 0, BED.z + 1.9); v.pos.set(BED.x + .8, 0, BED.z + 1.9); s.heading = v.heading = Math.PI; ctx.engine.party.reset(s.pos, Math.PI); };
+    GAME.plant = colour => new Promise(done => {
+      const s = ctx.sofia; s.face(BED.x, BED.z); s.act('reach', .7);
+      if (SAVE.vildeBed.length >= SAVE_MAX) { SAVE.vildeBed.shift(); const old = shown.shift(); old.parent?.remove(old); shown.forEach((f, i) => { const c = i % BED.cols, r = Math.floor(i / BED.cols); f.position.set(-2.1 + c * .7, .37, -.35 + r * .7); }); }
+      SAVE.vildeBed.push(colour); persist();
+      const f = bedFlower(kit, T, plants, SAVE.vildeBed.length - 1, colour); f.scale.setScalar(.01); shown.push(f); grow.push([f, 0]);
+      sfx.sparkle(); setTimeout(() => { ctx.engine.actor('vilde').act('hop'); done(); }, 900);
+    });
+    if (!SAVE.party.includes('vilde')) ctx.npc('vilde', -1.5, 1.4, { wander: 3, talk: n => GAME.talkFriend('vilde', n) });
+    return {
+      ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
+      update(dt) {
+        for (let i = grow.length - 1; i >= 0; i--) { const g = grow[i]; g[1] += dt; const k = Math.min(1, g[1] / .8); g[0].scale.setScalar(.01 + (1 - .01) * (1 - (1 - k) ** 3) * (1 + Math.sin(k * Math.PI) * .25)); if (k >= 1) { g[0].scale.setScalar(1); grow.splice(i, 1); } }
       },
     };
   },
@@ -6004,8 +6368,8 @@ const RINK = {
   },
 };
 
-KIWI.inside = KIWI_INSIDE; KINDERGARTEN.inside = KINDERGARTEN_INSIDE; LUDVIG.inside = LUDVIG_INSIDE; LAKE.inside = KIOSK_INSIDE; FARMPLACE.inside = BARN_INSIDE; RINK.inside = RINK_INSIDE; ROCKET.inside = CONTROL_INSIDE;
-const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, LAKE, FARMPLACE, RINK, ROCKET];
+KIWI.inside = KIWI_INSIDE; KINDERGARTEN.inside = KINDERGARTEN_INSIDE; LUDVIG.inside = LUDVIG_INSIDE; WILLIAM.inside = WILLIAM_INSIDE; VILDE.inside = VILDE_INSIDE; LAKE.inside = KIOSK_INSIDE; FARMPLACE.inside = BARN_INSIDE; RINK.inside = RINK_INSIDE; ROCKET.inside = CONTROL_INSIDE;
+const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, WILLIAM, VILDE, LAKE, FARMPLACE, RINK, ROCKET];
 for (const p of PLACES) {
   p.need = p.need || 0;
   p.ground = p.ground || {};
@@ -6016,8 +6380,8 @@ for (const p of PLACES) {
 }
 const placeById = id => PLACES.find(p => p.id === id) || HOME;
 
-return{LAYER,placeEdge,KIWI,KINDERGARTEN,LUDVIG,LAKE,FARMPLACE,ROCKET,RINK,PLACES,placeById};})();
-const {LAYER,placeEdge,KIWI,KINDERGARTEN,LUDVIG,LAKE,FARMPLACE,ROCKET,RINK,PLACES,placeById}=__m_game_places_js;
+return{LAYER,placeEdge,KIWI,KINDERGARTEN,LUDVIG,WILLIAM,VILDE,LAKE,FARMPLACE,ROCKET,RINK,PLACES,placeById};})();
+const {LAYER,placeEdge,KIWI,KINDERGARTEN,LUDVIG,WILLIAM,VILDE,LAKE,FARMPLACE,ROCKET,RINK,PLACES,placeById}=__m_game_places_js;
 // ---- game/drive.js
 const __m_game_drive_js=(function(){
 // The car: Sofia's car from the car game (the NIO ET5, car-model.js), with everything it could become there: the taxi, the cat,
@@ -6299,10 +6663,12 @@ async function unlock(id, { quiet = false } = {}) {
 GAME.unlock = unlock;
 
 // ---------- friends ----------
-const FRIEND_GIFTS = { ludvig: [[3, 'bubbles']], gris: [[3, 'pig']], kylling: [[3, 'col_GUL']], anda: [[3, 'duck']], pusen: [[3, 'cat']], fido: [[3, 'dog']], stjerne: [[3, 'unicorn']] };
+const FRIEND_GIFTS = { ludvig: [[3, 'bubbles']], william: [[3, 'col_ORANSJE']], vilde: [[3, 'col_ROSA']], gris: [[3, 'pig']], kylling: [[3, 'col_GUL']], anda: [[3, 'duck']], pusen: [[3, 'cat']], fido: [[3, 'dog']], stjerne: [[3, 'unicorn']] };
 const LINES = {
   kylling: ['Pip pip!', 'Pip! Jeg liker deg!', 'Pip? Skal vi gå?', 'Pipipip!'],
-  ludvig: ['Hei, Sofia!', 'Skal vi leke?', 'Jeg er sulten!', 'Hopp hopp!'],
+  ludvig: ['Hei, Sofia!', 'Skal vi leke?', 'Jeg er sulten!', 'Fotball?'],
+  william: ['Hei, Sofia!', 'Skal vi hoppe?', 'Jeg er fem år!', 'Se, jeg kan salto! Nesten …', 'Hopp hopp hopp!'],
+  vilde: ['Hei, Sofia!', 'Skal vi plante blomster?', 'Jeg er fem år, akkurat som deg!', 'Jeg liker rosa!', 'Se på huset mitt! Det er rødt.'],
   gris: ['Nøff nøff!', 'Nøff! Har du mat?', 'Jeg liker gjørme!', 'Nøøøff!'],
   pusen: ['Mjau!', 'Mjau … kos?', 'Purr purr.', 'Mjau! Fisk?'],
   anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!'],
@@ -6351,15 +6717,15 @@ async function talkFriend(id, n) {
   if (isNight() && !SAVE.party.includes(id)) { a.act('sleep'); return ui.talk(a, { name: F.name, text: 'Zzz … God natt, Sofia!', pitch: F.pitch }); }
   a.act('hop'); if (VOICE[id]) sfx.animal(VOICE[id]);
   const choices = [];
-  if (id === 'ludvig' && place.id === 'ludvig') choices.push({ label: '🎲 LEKE', value: 'play' });
+  if (PLAYS[id] && place.id === id) choices.push({ label: '🎲 LEKE', value: 'play' });
   if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
   if (bag.total()) choices.push({ label: '🎁 GI', value: 'give' });
   choices.push({ label: '❤️ KOS', value: 'pet' }, { label: '👋 HADE', value: 'bye', cls: 'no' });
-  const text = first ? { kylling: 'Pip pip! Hei! Jeg er KYLLINGEN.', ludvig: 'Hei, Sofia! Jeg er LUDVIG.', gris: 'Nøff! Jeg er GRISEN.', pusen: 'Mjau! Jeg er PUSEN.', anda: 'Kvakk! Jeg er ANDA.', fido: 'Voff! Jeg er FIDO.', stjerne: 'Ihihi! Jeg heter STJERNE.' }[id] : pick(LINES[id]);
+  const text = first ? { kylling: 'Pip pip! Hei! Jeg er KYLLINGEN.', ludvig: 'Hei, Sofia! Jeg er LUDVIG.', william: 'Hei! Jeg heter WILLIAM, og jeg er fem år!', vilde: 'Hei! Jeg heter VILDE. Jeg er fem år, akkurat som deg!', gris: 'Nøff! Jeg er GRISEN.', pusen: 'Mjau! Jeg er PUSEN.', anda: 'Kvakk! Jeg er ANDA.', fido: 'Voff! Jeg er FIDO.', stjerne: 'Ihihi! Jeg heter STJERNE.' }[id] : pick(LINES[id]);
   const r = await ui.talk(a, { name: F.name, text, pitch: F.pitch, choices });
-  if (r === 'play') return play('simon');
-  if (r === 'join') { joinParty(id); heartUp(id, 'tur'); ui.talk(a, { name: F.name, text: id === 'ludvig' ? 'Ja! Jeg blir med!' : pick(LINES[id]), pitch: F.pitch, ms: 1800 }); }
-  if (r === 'pet') { a.act(id === 'ludvig' ? 'laugh' : 'hop'); ui.emote(a, '❤️'); if (!heartUp(id, 'kos')) ui.emote(a, '😊'); }
+  if (r === 'play') return play(PLAYS[id]);
+  if (r === 'join') { joinParty(id); heartUp(id, 'tur'); ui.talk(a, { name: F.name, text: isPerson(id) ? 'Ja! Jeg blir med!' : pick(LINES[id]), pitch: F.pitch, ms: 1800 }); }
+  if (r === 'pet') { a.act(isPerson(id) ? 'laugh' : 'hop'); ui.emote(a, '❤️'); if (!heartUp(id, 'kos')) ui.emote(a, '😊'); }
   if (r === 'give') await giveTo(id, a);
 }
 // Giving: she picks something from the bag; it flies over to the friend. The thing a friend wished for in the letter makes them very happy
@@ -6395,20 +6761,27 @@ const GAMES = {
   skriv: () => writeGame({ teacher: '🐶' }),
   fiske: () => fishingGame(),
   simon: () => simonGame({ sofia: engine.sofia, ludvig: friendActor('ludvig'), ui }),
+  hopp: () => hoppGame({ jump: n => GAME.jumpTogether?.(n) }),
+  blomster: () => flowerGame({ plant: c => GAME.plant?.(c) }),
   gard: () => farmGame({ ui, pig: friendActor('gris') }),
   rakett: o => planetGame({ onLaunch: o?.onLaunch }),
 };
+// Who has a game at their place (LEKE when she talks to them there).
+const PLAYS = { ludvig: 'simon', william: 'hopp', vilde: 'blomster' }, HOSTS = Object.fromEntries(Object.entries(PLAYS).map(([k, v]) => [v, k]));
 function closedNow() { sfx.wrong(); ui.talk(engine.sofia, { text: 'Det er stengt. Alle sover! Nå kjører vi hjem.', ms: 2600 }); }
 GAME.closedNow = closedNow;
 async function play(id, opts) {
   if (busy || mg.active) return;
   if (isNight()) return closedNow();
+  const host = engine.npcs.find(x => x.id === HOSTS[id]); if (host) host.still = true; // the friend whose game it is stands still for it
+  if (id === 'hopp') GAME.setupHopp?.(); // by the trampoline, with William
+  if (id === 'blomster') GAME.setupBlomster?.(); // by the flower bed, with Vilde
   if (id === 'simon') { // Sofia and Ludvig side by side, facing the camera, so their moves can be seen.
-    const L = friendActor('ludvig'), n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = true;
+    const L = friendActor('ludvig');
     engine.stop(); engine.sofia.pos.set(.6, 0, 3); L.pos.set(2.6, 0, 3); engine.sofia.heading = L.heading = Math.PI; engine.party.reset(engine.sofia.pos, Math.PI);
   }
   const res = await mg.open(GAMES[id](opts), { place: place.id });
-  if (id === 'simon') { const n = engine.npcs.find(x => x.id === 'ludvig'); if (n) n.still = false; }
+  if (host) host.still = false;
   if (!res) return;
   // Every fish caught on the right word goes in the bag (for Pusen, who loves fish).
   if (id === 'fiske') { const n = res.results.filter(r => r > 0).length; if (n) bag.add('FISK', n, { x: engine.sofia.pos.x, y: 1.4, z: engine.sofia.pos.z }); }
@@ -6418,6 +6791,7 @@ async function play(id, opts) {
   if (id === 'skriv' && res.stars > 0) { const next = KINDERGARTEN_REWARDS.find(u => !has(u)); if (next) { await ui.talk(friendActor('fido'), { name: 'FIDO', text: 'Voff! Så fint du skrev! Her er en premie.', pitch: .95 }); await unlock(next); } heartUp('fido', 'spill'); }
   if (id === 'fiske' && (SAVE.rounds.fiske || 0) >= 2 && !has('duck')) await unlock('duck');
   if (id === 'fiske') heartUp('anda', 'spill');
+  if (id === 'hopp' || id === 'blomster') { const who = id === 'hopp' ? 'william' : 'vilde'; heartUp(who, 'spill'); if (!SAVE.party.includes(who) && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor(who), { name: FRIENDS[who].name, text: id === 'hopp' ? 'Det var kjempegøy! Kan jeg bli med deg?' : 'Så fine blomster! Kan jeg bli med deg?', pitch: FRIENDS[who].pitch, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty(who); } }
   if (id === 'simon') { heartUp('ludvig', 'spill'); if (!SAVE.party.includes('ludvig')) { const r = await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Det var gøy! Kan jeg bli med deg hjem og spise?', pitch: 1.15, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('ludvig'); } }
   if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris') && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
   if (id === 'rakett' && !has('rocket')) await unlock('rocket');
@@ -6489,6 +6863,8 @@ async function firstVisit(id) {
   if (id === 'kiwi') { await unlock('kiwi'); }
   else if (id === 'lianvannet') ui.hint('Hører du noe? Pip pip … 🐥', 5000);
   else if (id === 'ludvig') ui.hint('Trykk på Ludvig for å leke!', 4000);
+  else if (id === 'william') ui.hint('Trykk på William for å leke, eller hopp på trampolinen!', 4500);
+  else if (id === 'vilde') ui.hint('Trykk på Vilde, så planter dere blomster!', 4500);
   else if (id === 'barnehage') ui.hint('Gå til tavla og skriv ord med Fido!', 4000);
   else if (id === 'gard') ui.hint('Grisen bor her. Gi dyra mat!', 4000);
   else if (id === 'ishall') ui.hint('Gå til SKØYTER for å skøyte!', 4000);
@@ -6739,7 +7115,7 @@ function fitted(group, tick) {
 }
 function dreamBuild(id) {
   if (DREAM_RIDES[id]) { const col = new T.Color(DREAM_PAINT[id] || '#d93a3a'), m = DREAM_RIDES[id](T); m.update(0, 0, 0, col); return fitted(m.group, (dt, time) => m.update(dt, 0, time, col)); }
-  const person = { ludvig: createBoyModel, kylling: createDucklingModel, anda: createDuckRunnerModel }[id];
+  const person = { ludvig: createBoyModel, william: createWilliamModel, vilde: createVildeModel, kylling: createDucklingModel, anda: createDuckRunnerModel }[id];
   if (person) { const m = person(T); return fitted(m.group, (dt, time) => m.update(dt, 0, time, 0)); }
   if (id === 'car') { // her own car, in her own colour (KIWI green with the logo, or running through the rainbow)
     const e = createET5(T), kiwi = SAVE.skin === 'kiwi' && has('kiwi'), rainbow = !kiwi && SAVE.colour === 'rainbow';
@@ -6756,7 +7132,7 @@ function dreamBuild(id) {
   return null;
 }
 function dreamList() {
-  const friends = ['kylling', 'ludvig', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id].met);
+  const friends = ['kylling', 'ludvig', 'william', 'vilde', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id]?.met);
   const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider'].filter(has);
   return ['car', 'arc', ...friends, ...rides];
 }
@@ -6807,8 +7183,9 @@ async function sleep() {
   await wait(500);
   await ui.fade(async () => {
     dreamT = 0; dream.reset(); $('night').classList.remove('on');
-    // Ludvig goes home to sleep at his place; the pets stay over.
-    if (SAVE.party.includes('ludvig')) { SAVE.party = SAVE.party.filter(x => x !== 'ludvig'); engine.scene.remove(friendActor('ludvig').group); }
+    // Ludvig, William and Vilde go home to sleep at their places; the pets stay over.
+    for (const id of SAVE.party.filter(isPerson)) engine.scene.remove(friendActor(id).group);
+    SAVE.party = SAVE.party.filter(id => !isPerson(id));
     for (const id of SAVE.party) friendActor(id).action = null;
     SAVE.day++; SAVE.t = 0; SAVE.brushedMorning = false; SAVE.brushedEvening = false;
     saidMorning = saidEvening = saidNight = false; persist(true);
@@ -6950,7 +7327,7 @@ function idle(dt) {
   else { s.act('dance', 1.8); ui.emote(s, '🎵', 1500); }
 }
 // Personality without words: now and then a friend nearby shows what is on their mind.
-const MOODS = { kylling: ['🎵', '💛', '🐛', '😊'], ludvig: ['⚽', '😄', '🍕', '🎵'], gris: ['🍎', '😋', '💤', '🌸'], pusen: ['🐟', '💤', '😺', '🧶'], anda: ['💧', '🎵', '🐟'], fido: ['🦴', '✏️', '🎾'], stjerne: ['✨', '🌈', '⛸️'] };
+const MOODS = { kylling: ['🎵', '💛', '🐛', '😊'], ludvig: ['⚽', '😄', '🍕', '🎵'], william: ['🤸', '🦖', '😄', '🍦'], vilde: ['🌸', '🌷', '💖', '🎀'], gris: ['🍎', '😋', '💤', '🌸'], pusen: ['🐟', '💤', '😺', '🧶'], anda: ['💧', '🎵', '🐟'], fido: ['🦴', '✏️', '🎾'], stjerne: ['✨', '🌈', '⛸️'] };
 let moodT = 4;
 function moods(dt) {
   if ((moodT -= dt) > 0 || busy || mg.active) return;

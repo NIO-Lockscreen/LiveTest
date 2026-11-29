@@ -116,14 +116,18 @@ function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   const H = kit.house(g, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
   kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, g);
   const sign = kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: g });
-  // A trampoline in the garden.
-  const tramp = new T.Group(); tramp.position.set(8, 0, 0); g.add(tramp);
-  kit.cyl(1.9, .1, '#2f3336', 0, .7, 0, tramp); kit.cyl(1.95, .12, '#3b8fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 24, 1, true));
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; kit.box(.08, .7, .08, '#6a6f74', Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8, tramp); }
+  // A football goal in the garden (the trampoline is William's, round the corner).
+  const goal = new T.Group(); goal.position.set(8.2, 0, .2); goal.rotation.y = -Math.PI / 2; g.add(goal);
+  for (const sx of [-1.5, 1.5]) kit.box(.12, 1.6, .12, '#ffffff', sx, 0, 0, goal);
+  kit.box(3.12, .12, .12, '#ffffff', 0, 1.55, 0, goal); kit.box(.08, .08, 1.2, '#dcdcdc', -1.5, 0, -.6, goal); kit.box(.08, .08, 1.2, '#dcdcdc', 1.5, 0, -.6, goal);
+  const netMat = new T.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false });
+  const back = kit.mesh(new T.PlaneGeometry(3, 1.75), netMat, 0, .8, -.6, 1, 1, 1, goal, false); back.rotation.x = -.45;
+  for (const sx of [-1.5, 1.5]) { const side = kit.mesh(new T.PlaneGeometry(1.2, 1.6), netMat, sx, .78, -.4, 1, 1, 1, goal, false); side.rotation.y = Math.PI / 2; }
   // The garden: an apple tree, flowers, a bush and a football.
   D.tree(-6, -4, { kind: 'apple', s: 1.2 }); D.flowers(-4, -1.8, 8, 1); D.bush(6.2, -3.2, 1.1);
-  const football = kit.ball(.28, '#ffffff', 4.5, .28, 1.5, g); kit.ball(.285, '#2f3336', 4.5, .28, 1.5, g).scale.set(.12, .285, .285);
-  return { H, sign, tramp, football };
+  const football = new T.Group(); football.position.set(4.5, .28, 1.5); g.add(football);
+  kit.ball(.28, '#ffffff', 0, 0, 0, football); kit.ball(.285, '#2f3336', 0, 0, 0, football).scale.set(.12, .285, .285);
+  return { H, sign, goal, football };
 }
 export const LUDVIG = {
   ground: { seed: 31 },
@@ -131,11 +135,17 @@ export const LUDVIG = {
   landmark: (kit, T, g) => { ludvigFacade(kit, T, g); },
   build(ctx) {
     const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
-    const { H, sign, tramp, football } = ludvigFacade(kit, T, group, D);
+    const { H, sign, goal, football } = ludvigFacade(kit, T, group, D);
     ctx.wall(-3.5, -9, 5.5, -3); ctx.collide(-2.6, -2.6, .4);
     ctx.prop(sign, 'sign', { word: '102', h: 2, r: 1.4 });
-    let jumpT = -1;
-    ctx.thing({ id: 'tramp', x: 8, z: 2.4, r: 2.2, h: 1.2, emoji: '🤸', label: 'HOPPE', cls: 'mint', obj: tramp, anim: 'squash', gesture: false, action: () => { jumpT = 0; GAME.ride('tramp'); } });
+    // The goal: a tap and she kicks the ball into the net (and it rolls back).
+    ctx.collide(8.2, -1.3, .3); ctx.collide(8.2, 1.7, .3);
+    ctx.prop(goal, 'custom', { word: 'MÅL', x: 7.4, z: .2, h: 1.9, r: 1.8, anim: 'none', use: (p, fx) => {
+      const s = ctx.sofia; s.face(8.2, .2); s.act('hop', .5); sfx.boing();
+      ctx.engine.poke(football, 'none', { dur: 2.2, fn: (o, k, t, b) => { const go = Math.min(1, k / .35), back = Math.max(0, (k - .6) / .4), e = go - back * back * (3 - 2 * back);
+        o.position.set(b.p.x + (8.9 - b.p.x) * e, b.p.y + Math.sin(Math.min(1, k / .35) * Math.PI) * .9 * (1 - back), b.p.z + (.2 - b.p.z) * e); o.rotation.x = -k * 12; } });
+      setTimeout(() => { sfx.right(); ctx.engine.poke(goal, 'wobble', { amp: .4 }); fx.emote({ x: 8.2, z: .2, h: 2 }, pick(['⚽', '🥅', '🎉'])); }, 750);
+    } });
     door(ctx, LUDVIG, { x: H.door.x, z: H.door.z - .2, obj: H.group, door: H.hinge });
     ctx.collide(-6, -4, .6);
     ctx.prop(football, 'ball', { word: 'FOTBALL', h: .6, r: 1.3 });
@@ -148,9 +158,142 @@ export const LUDVIG = {
     if (!SAVE.party.includes('ludvig')) ctx.npc('ludvig', 2, 1, { wander: 3, talk: n => GAME.talkFriend('ludvig', n) });
     return {
       ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
-      update(dt, time) {
-        ctx.anim?.(dt, time);
-        if (jumpT >= 0) { jumpT += dt; const s = ctx.sofia; s.pos.set(8, 0, 0); s.inner.position.y = .8 + Math.abs(Math.sin(jumpT * 4)) * 1.4; if (Math.sin(jumpT * 4) * Math.sin((jumpT - dt) * 4) < 0) sfx.boing(); if (jumpT > 3.1) { jumpT = -1; s.pos.set(8, 0, 2.4); } }
+      update(dt, time) { ctx.anim?.(dt, time); },
+    };
+  },
+};
+
+// ---------- William ----------
+// William is five, with orange hair (kids.js). A white house with a black roof and a blue door, a gravel yard, and in the garden the big
+// trampoline with a safety net: HOPPE to jump on it, and his game, HOPP MED WILLIAM (games-read.js), where they jump together.
+function williamFacade(kit, T, g, D = sketch(kit, g)) {
+  kit.path(g, [[-12, 4], [2, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
+  const H = kit.house(g, { x: -1, z: -6.2, w: 10, d: 6, h: 3.4, wall: '#fbfbf7', roof: '#2b2f33', trim: '#ffffff', door: '#2f7fd6', windows: 4, roofH: 2.3 });
+  kit.box(2.2, .3, 1.2, '#9a9186', H.door.x, 0, -2.6, g);
+  const sign = kit.sign('WILLIAM', -5.8, -2.4, { w: 2.4, h: .6, post: 1.1, bg: '#e8711f', fg: '#ffffff', parent: g });
+  // The trampoline: a black mat on legs, a padded blue rim, and a net round it on poles.
+  const tramp = new T.Group(); tramp.position.set(5.8, 0, .9); g.add(tramp);
+  kit.cyl(2.3, .08, '#2b2f33', 0, .78, 0, tramp);
+  kit.cyl(2.42, .16, '#2f7fd6', 0, .72, 0, tramp, new T.CylinderGeometry(1, 1, 1, 30, 1, true));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.08, .74, .08, '#6a6f74', Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2, tramp); kit.box(.06, 1.9, .06, '#2b2f33', Math.cos(a) * 2.42, .86, Math.sin(a) * 2.42, tramp); }
+  const net = kit.mesh(new T.CylinderGeometry(1, 1, 1, 30, 1, true), new T.MeshStandardMaterial({ color: '#1c1c22', transparent: true, opacity: .16, side: T.DoubleSide, depthWrite: false }), 0, 1.75, 0, 2.42, 1.8, 2.42, tramp, false);
+  kit.cyl(2.44, .07, '#2f7fd6', 0, 2.64, 0, tramp, new T.CylinderGeometry(1, 1, 1, 30, 1, true));
+  // His bike against the wall, a toy dinosaur on the lawn, a birch, a bush and flowers.
+  const bike = new T.Group(); bike.position.set(3.6, 0, -2.75); g.add(bike);
+  for (const x of [-.45, .45]) { const w = kit.mesh(new T.TorusGeometry(.26, .05, 8, 20), '#1c1c22', x, .3, 0, 1, 1, 1, bike); void w; }
+  kit.box(.95, .06, .06, '#e8711f', 0, .48, 0, bike).rotation.z = .2; kit.box(.06, .4, .06, '#e8711f', -.1, .3, 0, bike).rotation.z = -.3; kit.box(.2, .05, .1, '#1c1c22', -.2, .7, 0, bike); kit.box(.05, .05, .4, '#1c1c22', .4, .74, 0, bike);
+  const dino = new T.Group(); dino.position.set(-3.5, 0, 1.6); dino.rotation.y = .6; g.add(dino);
+  kit.mesh(kit.G.sph, '#5ccf66', 0, .45, 0, .32, .26, .45, dino); kit.mesh(kit.G.sph, '#5ccf66', 0, .78, -.42, .18, .17, .22, dino); kit.mesh(kit.G.cone, '#5ccf66', 0, .4, .52, .12, .5, .12, dino).rotation.x = Math.PI / 2 + .3;
+  for (const sx of [-.14, .14]) kit.box(.1, .3, .12, '#3f9a45', sx, 0, .05, dino);
+  for (let i = 0; i < 4; i++) kit.mesh(kit.G.cone, '#ffd23a', 0, .7 - i * .02, -.15 + i * .2, .06, .14, .06, dino);
+  kit.ball(.025, '#1c1c22', .1, .84, -.58, dino); kit.ball(.025, '#1c1c22', -.1, .84, -.58, dino);
+  D.tree(-8.5, -3, { kind: 'birch', s: 1.25 }); D.bush(2.6, -3.1, .9); D.flowers(-3.4, -2.9, 6, .7, 4); D.flowers(1.4, -2.9, 6, .7, 9);
+  return { H, sign, tramp, bike, dino };
+}
+export const WILLIAM = {
+  ground: { seed: 81 },
+  id: 'william', name: 'WILLIAM', view: { x: 2, z: -5 }, emoji: '🧑‍🦰', blurb: 'Hopp på trampolinen', need: 3,
+  landmark: (kit, T, g) => { williamFacade(kit, T, g); },
+  build(ctx) {
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, sign, tramp, bike, dino } = williamFacade(kit, T, group, D);
+    ctx.wall(-6, -9.2, 4, -3.2); ctx.collide(-5.8, -2.4, .5); ctx.collide(5.8, .9, 2.55);
+    ctx.prop(sign, 'sign', { word: 'WILLIAM', h: 2, r: 1.4 });
+    ctx.prop(bike, 'custom', { word: 'SYKKEL', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.coin(); ctx.engine.poke(bike, 'wobble', { amp: .5 }); fx.emote({ x: p.x, z: p.z, h: 1.4 }, '🔔'); } });
+    ctx.prop(dino, 'custom', { word: 'DINOSAUR', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(dino, 'hop', { amp: .8 }); babble('raaah', .5); fx.emote({ x: p.x, z: p.z, h: 1.3 }, '🦖'); } });
+    door(ctx, WILLIAM, { x: H.door.x, z: H.door.z - .3, obj: H.group, door: H.hinge });
+    // Jumping: on her own (HOPPE), or with William in his game (jumpTogether: n jumps, side by side).
+    const P = tramp.position; let jump = null;
+    const onto = (a, dx) => { a.pos.set(P.x + dx, 0, P.z); a.heading = Math.PI; a.speed = 0; };
+    ctx.thing({ id: 'tramp', x: P.x - 2, z: P.z + 2.2, r: 2.2, h: 1.2, sign: 'TRAMPOLINE', emoji: '🤸', label: 'HOPPE', cls: 'mint', obj: tramp, anim: 'squash', gesture: false, action: () => { onto(ctx.sofia, 0); jump = { t: 0, n: 5, who: [[ctx.sofia, 0]] }; GAME.ride('tramp'); } });
+    GAME.setupHopp = () => { const s = ctx.sofia, w = ctx.engine.actor('william'); s.pos.set(P.x - 2.4, 0, P.z + 2.6); w.pos.set(P.x - .6, 0, P.z + 2.8); s.heading = w.heading = Math.PI; ctx.engine.party.reset(s.pos, Math.PI); };
+    GAME.jumpTogether = n => new Promise(done => {
+      const w = ctx.engine.actor('william'), s = ctx.sofia;
+      onto(s, -.8); onto(w, .8); jump = { t: 0, n, who: [[s, -.8], [w, .8]], done, count: 0 };
+    });
+    if (!SAVE.party.includes('william')) ctx.npc('william', 1.5, 1.2, { wander: 3, talk: n => GAME.talkFriend('william', n) });
+    const HOP = .62;
+    return {
+      ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
+      update(dt) {
+        if (!jump) return;
+        jump.t += dt; const k = jump.t / HOP, i = Math.floor(k);
+        for (const [a, dx] of jump.who) { a.pos.set(P.x + dx, 0, P.z); a.inner.position.y = .84 + Math.sin((k - i) * Math.PI) * 1.5; a.inner.scale.y *= k - i < .08 || k - i > .92 ? .85 : 1.04; }
+        if (i > (jump.count || 0) && i <= jump.n) { jump.count = i; sfx.boing(); ctx.engine.poke(tramp, 'squash', { amp: .25 }); if (jump.done) GAME.ui.emote(ctx.sofia, ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'][i - 1], 600); }
+        if (k >= jump.n) {
+          for (const [a, dx] of jump.who) { a.inner.position.y = 0; a.pos.set(P.x - 1.6 + dx, 0, P.z + 2.7); a.heading = Math.PI; } // off, in front of it
+          const d = jump.done; jump = null; d?.();
+        }
+      },
+    };
+  },
+};
+
+// ---------- Vilde ----------
+// Vilde is five, with blond hair (kids.js). A red house with white corners and windows and a white door, her playhouse, a doll's pram, and a
+// raised flower bed in front: her game, VILDES BLOMSTER (games-read.js), plants a flower in it for every colour word read right, and the
+// flowers stay (SAVE.vildeBed, up to 14; then the oldest make room).
+const BED = { x: 4.6, z: -1.2, cols: 7, rows: 2 };
+function vildeFacade(kit, T, g, D = sketch(kit, g)) {
+  kit.path(g, [[-12, 4], [1, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
+  const H = kit.house(g, { x: -.5, z: -6.4, w: 9.5, d: 6, h: 3.4, wall: '#b8382e', roof: '#3b3f44', trim: '#ffffff', door: '#ffffff', windows: 4, roofH: 2.3 });
+  for (const sx of [-1, 1]) kit.box(.22, 3.4, .22, '#ffffff', -.5 + sx * 4.75, 0, -3.4, g); // white corner boards
+  kit.box(2, .3, 1.2, '#9a9186', H.door.x, 0, -2.8, g);
+  const sign = kit.sign('VILDE', -5.4, -2.5, { w: 1.9, h: .6, post: 1.1, bg: '#ff8ac0', fg: '#ffffff', parent: g });
+  // The raised flower bed: a wooden frame full of soil, with a little sign.
+  const bed = new T.Group(); bed.position.set(BED.x, 0, BED.z); g.add(bed);
+  kit.box(5.2, .36, 1.7, '#a0683f', 0, 0, 0, bed); kit.box(4.9, .02, 1.42, '#5b3d2a', 0, .36, 0, bed);
+  const plants = new T.Group(); bed.add(plants);
+  // Her playhouse: a little pink house with a white roof; and the doll's pram.
+  const play = kit.house(g, { x: -8, z: -3.2, w: 2.6, d: 2.2, h: 1.6, wall: '#ffb3c8', roof: '#ffffff', trim: '#ffffff', door: '#ff7aa8', windows: 1, chimney: false, roofH: 1, boards: false });
+  const pram = new T.Group(); pram.position.set(1.4, 0, 1.8); pram.rotation.y = -.5; g.add(pram);
+  kit.box(.9, .45, .5, '#ff8ac0', 0, .35, 0, pram); kit.mesh(kit.G.sph, '#ff7aa8', -.25, .8, 0, .32, .3, .27, pram); kit.box(.05, .55, .05, '#6a6f74', .5, .55, 0, pram).rotation.z = -.5;
+  for (const [x, z] of [[-.32, -.22], [.32, -.22], [-.32, .22], [.32, .22]]) kit.mesh(new T.TorusGeometry(.12, .035, 6, 16), '#2f3336', x, .14, z, 1, 1, 1, pram);
+  const can = new T.Group(); can.position.set(BED.x + 3.1, 0, BED.z + .6); g.add(can);
+  kit.cyl(.2, .38, '#41a7f4', 0, 0, 0, can); kit.box(.06, .06, .45, '#41a7f4', 0, .3, -.32, can).rotation.x = -.6; kit.mesh(new T.TorusGeometry(.14, .03, 6, 14, Math.PI), '#41a7f4', 0, .4, .02, 1, 1, 1, can);
+  D.tree(-11.2, -6.2, { kind: 'apple', s: 1.15 }); D.flowers(-3.2, -3, 7, .8, 6); D.flowers(2.2, -3, 7, .8, 11); D.bush(8.5, -3.4, 1);
+  return { H, sign, bed, plants, play, pram, can };
+}
+// One planted flower in the bed: a stem, five petals and a yellow middle.
+function bedFlower(kit, T, parent, i, colour) {
+  const c = i % BED.cols, r = Math.floor(i / BED.cols) % BED.rows, f = new T.Group(); f.position.set(-2.1 + c * .7, .37, -.35 + r * .7); parent.add(f);
+  const k = new T.Group(); k.scale.setScalar(1.4); f.add(k); // a little bigger than the flowers in the flower beds, so they show
+  kit.cyl(.025, .45, '#3f9a45', 0, 0, 0, k); kit.mesh(kit.G.sph, '#5cbf5a', .08, .2, 0, .09, .03, .05, k).rotation.z = -.5;
+  for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2; kit.mesh(kit.G.sph, colour, Math.cos(a) * .09, .5, Math.sin(a) * .09, .08, .04, .08, k); }
+  kit.ball(.05, colour === '#ffd23a' ? '#b8692e' : '#ffcf3a', 0, .52, 0, k);
+  return f;
+}
+export const VILDE = {
+  ground: { seed: 91, color: '#8cc96a' },
+  id: 'vilde', name: 'VILDE', view: { x: 1.5, z: -5 }, emoji: '👱‍♀️', blurb: 'Plant blomster med Vilde', need: 8,
+  landmark: (kit, T, g) => { const { plants } = vildeFacade(kit, T, g); (SAVE.vildeBed || []).forEach((c, i) => bedFlower(kit, T, plants, i, c)); },
+  build(ctx) {
+    const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
+    const { H, sign, bed, plants, play, pram, can } = vildeFacade(kit, T, group, D);
+    ctx.wall(-5.4, -9.4, 4.4, -3.4); ctx.collide(-5.4, -2.5, .5); ctx.wall(BED.x - 2.7, BED.z - .9, BED.x + 2.7, BED.z + .9); ctx.wall(-9.4, -4.4, -6.6, -2); ctx.collide(-11.2, -6.2, .6);
+    ctx.prop(sign, 'sign', { word: 'VILDE', h: 2, r: 1.4 });
+    door(ctx, VILDE, { x: H.door.x, z: H.door.z - .3, obj: H.group, door: H.hinge });
+    // The flowers she has planted with Vilde, and new ones growing up as they are planted.
+    const SAVE_MAX = BED.cols * BED.rows; SAVE.vildeBed = SAVE.vildeBed || [];
+    const shown = SAVE.vildeBed.map((c, i) => bedFlower(kit, T, plants, i, c));
+    const grow = []; // [flower, t]
+    ctx.prop(bed, 'custom', { word: 'BLOMSTERBED', x: BED.x, z: BED.z + 1.2, h: 1, r: 2.6, spread: true, anim: 'none', use: (p, fx) => { ctx.sofia.act('sniff', 1); sfx.sparkle(); for (const f of shown) ctx.engine.poke(f, 'wobble', { amp: .5 }); fx.emote(p, SAVE.vildeBed.length ? '🌸' : '🌱'); } });
+    ctx.prop(can, 'custom', { word: 'VANNKANNE', h: .8, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .6); sfx.splash(); ctx.engine.poke(can, 'wobble'); for (const f of shown) setTimeout(() => ctx.engine.poke(f, 'hop', { amp: .4 }), 200 + Math.random() * 500); fx.emote({ x: BED.x, z: BED.z, h: 1.4 }, '💧'); } });
+    ctx.prop(play.group, 'custom', { word: 'LEKESTUE', x: -8, z: -1.6, h: 2.2, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.door(); ctx.engine.poke(play.group, 'squash', { amp: .4 }); fx.emote(p, pick(['🧸', '🎀', '🫖', '👑'])); } });
+    ctx.prop(pram, 'custom', { word: 'DUKKEVOGN', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.whoosh(); ctx.engine.poke(pram, 'none', { dur: 1.4, fn: (o, k, t, b) => { const e = Math.sin(k * Math.PI); o.position.x = b.p.x + e * .8; o.rotation.z = Math.sin(t * 18) * .03 * e; } }); fx.emote(p, '👶'); } });
+    GAME.setupBlomster = () => { const s = ctx.sofia, v = ctx.engine.actor('vilde'); s.pos.set(BED.x - 1.2, 0, BED.z + 1.9); v.pos.set(BED.x + .8, 0, BED.z + 1.9); s.heading = v.heading = Math.PI; ctx.engine.party.reset(s.pos, Math.PI); };
+    GAME.plant = colour => new Promise(done => {
+      const s = ctx.sofia; s.face(BED.x, BED.z); s.act('reach', .7);
+      if (SAVE.vildeBed.length >= SAVE_MAX) { SAVE.vildeBed.shift(); const old = shown.shift(); old.parent?.remove(old); shown.forEach((f, i) => { const c = i % BED.cols, r = Math.floor(i / BED.cols); f.position.set(-2.1 + c * .7, .37, -.35 + r * .7); }); }
+      SAVE.vildeBed.push(colour); persist();
+      const f = bedFlower(kit, T, plants, SAVE.vildeBed.length - 1, colour); f.scale.setScalar(.01); shown.push(f); grow.push([f, 0]);
+      sfx.sparkle(); setTimeout(() => { ctx.engine.actor('vilde').act('hop'); done(); }, 900);
+    });
+    if (!SAVE.party.includes('vilde')) ctx.npc('vilde', -1.5, 1.4, { wander: 3, talk: n => GAME.talkFriend('vilde', n) });
+    return {
+      ...base, exit: { x: H.door.x, z: H.door.z + .6, heading: Math.PI },
+      update(dt) {
+        for (let i = grow.length - 1; i >= 0; i--) { const g = grow[i]; g[1] += dt; const k = Math.min(1, g[1] / .8); g[0].scale.setScalar(.01 + (1 - .01) * (1 - (1 - k) ** 3) * (1 + Math.sin(k * Math.PI) * .25)); if (k >= 1) { g[0].scale.setScalar(1); grow.splice(i, 1); } }
       },
     };
   },
@@ -373,8 +516,8 @@ export const RINK = {
   },
 };
 
-KIWI.inside = KIWI_INSIDE; KINDERGARTEN.inside = KINDERGARTEN_INSIDE; LUDVIG.inside = LUDVIG_INSIDE; LAKE.inside = KIOSK_INSIDE; FARMPLACE.inside = BARN_INSIDE; RINK.inside = RINK_INSIDE; ROCKET.inside = CONTROL_INSIDE;
-export const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, LAKE, FARMPLACE, RINK, ROCKET];
+KIWI.inside = KIWI_INSIDE; KINDERGARTEN.inside = KINDERGARTEN_INSIDE; LUDVIG.inside = LUDVIG_INSIDE; WILLIAM.inside = WILLIAM_INSIDE; VILDE.inside = VILDE_INSIDE; LAKE.inside = KIOSK_INSIDE; FARMPLACE.inside = BARN_INSIDE; RINK.inside = RINK_INSIDE; ROCKET.inside = CONTROL_INSIDE;
+export const PLACES = [HOME, KIWI, KINDERGARTEN, LUDVIG, WILLIAM, VILDE, LAKE, FARMPLACE, RINK, ROCKET];
 for (const p of PLACES) {
   p.need = p.need || 0;
   p.ground = p.ground || {};

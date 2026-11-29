@@ -39,13 +39,13 @@ server.listen(0, async () => {
     await page.click('#fsBtn'); await page.waitForTimeout(500);
     const fsOn = await S(() => !!document.fullscreenElement); await page.click('#fsBtn'); await page.waitForTimeout(500);
     check(fsOn && await S(() => !document.fullscreenElement), 'the fullscreen button goes full-screen and back');
-    for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
+    for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'william', 'vilde', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(700); await shot('02-' + id);
     }
     check(errors.length === 0, 'every place loads without errors');
     // Every place has an inside and a landmark for the end of the drive, and every inside loads.
     check(await S(() => window.sofiaby.places.every(p => p.inside && p.landmark)), 'every place has an inside and a landmark');
-    for (const id of ['kiwi', 'barnehage', 'ludvig', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
+    for (const id of ['kiwi', 'barnehage', 'ludvig', 'william', 'vilde', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id).inside); }, id); await page.waitForTimeout(500); await shot('02-inne-' + id);
     }
     check(errors.length === 0, 'every inside loads without errors');
@@ -111,6 +111,30 @@ server.listen(0, async () => {
     await page.click('#panelBody button.card'); await page.waitForTimeout(2500);
     check(await S((b) => { const s = window.sofiaby.SAVE; return !s.wish && !s.bag.BLOMST && s.stars === b + 3; }, starsBefore), 'giving Ludvig the flower he wished for: +3 stars, the wish is done');
     await S(() => { window.sofiaby.ui.closeTalk(); });
+    // William and Vilde: the trampoline is William's (not Ludvig's); his game (read a number, jump that many times together) and Vilde's
+    // (read a colour, plant that flower in her bed) play through with the right answers, and the flowers stay in the bed.
+    check(await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ludvig')); const l = !s.engine.things.some(t => t.id === 'tramp'); s.enterPlace(s.places.find(p => p.id === 'william')); return l && s.engine.things.some(t => t.id === 'tramp'); }), 'the trampoline is at William\'s, not at Ludvig\'s');
+    for (const [placeId, who, game] of [['william', 'william', 'hopp'], ['vilde', 'vilde', 'blomster']]) {
+      await S(([p, w]) => { const s = window.sofiaby; s.SAVE.party = []; s.engine.party.set([]); s.enterPlace(s.places.find(x => x.id === p)); s.GAME.talkFriend(w, s.engine.npcs.find(n => n.id === w)); }, [placeId, who]);
+      await page.waitForSelector('.bubble .choices button', { timeout: 6000 }); await page.waitForTimeout(300);
+      await page.$$eval('.bubble .choices button', bs => bs.find(b => b.textContent.includes('LEKE')).click());
+      for (let r = 0; r < 3; r++) {
+        await page.waitForSelector('#mgBody .choice:not(.right)', { timeout: 15000 }); await page.waitForTimeout(300);
+        const idx = await S(() => {
+          const word = document.querySelector('#mgBody .word').textContent, NUM = { EN: 1, TO: 2, TRE: 3, FIRE: 4, FEM: 5, SEKS: 6 };
+          const COL = { RØD: '#e5373a', BLÅ: '#2f7fd6', GUL: '#ffd23a', ROSA: '#ff8ac0', HVIT: '#ffffff', LILLA: '#8e4fd0', ORANSJE: '#ff8a2c' };
+          return [...document.querySelectorAll('#mgBody .choice')].findIndex(b => NUM[word] ? b.querySelectorAll('span span').length === NUM[word] : b.innerHTML.includes(`fill="${COL[word]}"`));
+        });
+        await page.click(`#mgBody .choice >> nth=${idx}`); await page.waitForTimeout(r === 1 ? 900 : 300); if (r === 1) await shot('12-' + game);
+        await page.waitForFunction(() => !document.querySelector('#mgBody .choice.right'), null, { timeout: 15000 }).catch(() => { });
+      }
+      await page.waitForFunction(g => (window.sofiaby.SAVE.rounds[g] || 0) >= 1, game, { timeout: 15000 }).catch(() => { });
+      check(await S(g => (window.sofiaby.SAVE.rounds[g] || 0) >= 1, game), `${who}'s game plays through (${game})`);
+      for (let i = 0; i < 4; i++) { const b = await page.$('#mg:not(.hidden) .btn'); if (b) await b.click().catch(() => { }); await page.waitForTimeout(300); }
+      await S(() => { document.querySelectorAll('.bubble .choices button.no').forEach(b => b.click()); window.sofiaby.ui.closeTalk(); });
+    }
+    check(await S(() => (window.sofiaby.SAVE.vildeBed || []).length === 3), 'three flowers planted in Vilde\'s bed, and they stay');
+    check(await S(() => window.sofiaby.SAVE.friends.william.met && window.sofiaby.SAVE.friends.vilde.met), 'she has met William and Vilde');
     // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);
     await S(() => window.sofiaby.GAME.meal());

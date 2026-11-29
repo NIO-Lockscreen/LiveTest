@@ -38,6 +38,8 @@ export const STREAK_PRIZES = [[10, 'trex'], [20, 'balloon'], [30, 'hover']];
 export const FRIENDS = {
   kylling: { name: 'KYLLINGEN', emoji: '🐥', home: 'lianvannet', say: 'Pip pip!', pitch: 2.1 },
   ludvig: { name: 'LUDVIG', emoji: '👦', home: 'ludvig', say: 'Hei, Sofia!', pitch: 1.15 },
+  william: { name: 'WILLIAM', emoji: '🧑‍🦰', home: 'william', say: 'Hei! Jeg er fem!', pitch: 1.25 },
+  vilde: { name: 'VILDE', emoji: '👱‍♀️', home: 'vilde', say: 'Hei, Sofia!', pitch: 1.4 },
   gris: { name: 'GRISEN', emoji: '🐷', home: 'gard', say: 'Nøff nøff!', pitch: .7 },
   pusen: { name: 'PUSEN', emoji: '🐱', home: 'hjem', say: 'Mjau!', pitch: 1.6 },
   anda: { name: 'ANDA', emoji: '🦆', home: 'lianvannet', say: 'Kvakk!', pitch: 1.3 },

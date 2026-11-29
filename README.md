@@ -14,6 +14,7 @@ Spillet er satt sammen av klosser fra de andre Sofia-spillene:
 | Ordlistene med emoji, bokstaver som ofte forveksles, ord som ligner (HUS/MUS) | Ordreisen (Sofialite) |
 | Planetene og «Fly til …» | SofiaSpace (planetspillet) |
 | Stedene: hjemme i Herlofsons veg, KIWI, Skjermvegen barnehage, Ludvig i Bøckmans veg 102, Lianvannet, Dalgård ishall | Sofiatur |
+| William (5 år, oransje hår, hvitt hus med trampoline) og Vilde (5 år, blondt hår, rødt hus) | Nye, laget av Sofiaturs gutt og jente med egne farger og hår (`kids.js`) |
 
 Modellene er kopiert fra Sofiatur (`src/models/`); bare `import`/`export` pakkes om når spillet bygges. Én endring: tannpussleken (`teeth.js`)
 kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene er de gamle, så bilspillet og romspillet pusser som før.
@@ -31,7 +32,8 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 - **Alle steder har et inne**: GÅ INN ved døra. Se tabellen under.
 - **Snakke**: trykk på en venn, så kommer en boble med valg (LEKE, BLI MED, GI, KOS, HADE). Et trykk utenfor boblen lukker den, og bare lukker den: hun går ikke av gårde på det samme trykket. Trykker hun på en knapp (sekken, klokka), lukkes boblen og knappen virker.
 - **Bilen**: sett deg i den, så kommer listen over steder. Så en kort kjøretur der vennene løper etter bilen, og et veiskilt som sier hvor dere skal.
-- **Vennene** (KYLLINGEN, LUDVIG, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
+- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
+- **William og Vilde** er fem år, som Sofia. William har oransje hår og fregner og bor i et hvitt hus med trampoline i hagen. Vilde har blondt hår i hestehale og bor i et rødt hus med et blomsterbed foran. Trykk på dem og velg 🎲 LEKE for leken deres; etterpå spør de om de kan bli med.
 - **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.
 - **Grisen** bor på Bondegården og vil gjerne være med på tur.
@@ -43,7 +45,9 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 | 🏠 Hjem | alltid | Postkassen: dagens brev (lese og svare) | Huset: seng, tannbørste, bordet (SPISE) og PEG-sekken, bamse, speil, plante · Garasjen (se under) | Garasjen: alt fra bilturen |
 | 🛒 KIWI | alltid | Handlelista: lese ord, finne varene (inne, ved hylla) | Brød, meierikjøleskap med glassdør, frukt og grønt, kassa med Mons, handlevogner | KIWI-lakk (første besøk) |
 | 🏫 Barnehagen | alltid | Skriv ordet (tastatur, ute eller på tavla inne) · huske, sklie, sandkasse | Tavla, klosser som velter, xylofon, bøker, jakker, bamse, maling | Tut → katt → regnbuespor → hund → brannbil, én for hver runde med stjerner |
-| 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · trampoline | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
+| 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · fotballmål (sparke ballen i mål) | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
+| 🧑‍🦰 William | 3 ⭐ | Hopp med William: han sier HOPP TRE!, hun leser tallet og velger prikkene, og så hopper de like mange ganger sammen på trampolinen · trampolinen (HOPPE) · sykkel, dinosaur | Rommet hans: seng å hoppe i, lekekasse, dinosaurer, tromme, sittesekk, rakett i taket | William blir med · oransje lakk (3 ❤️) |
+| 👱‍♀️ Vilde | 8 ⭐ | Vildes blomster: PLANT EN RØD BLOMST, hun leser fargen og velger blomsten, og den vokser opp i blomsterbedet foran det røde huset, og blir stående · vannkanne, lekestue, dukkevogn | Rommet hennes: seng å hoppe i, dukkehus med lys, bamse, piano, teselskap med to stoler, speil | Vilde blir med · rosa lakk (3 ❤️) |
 | 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · andebilen (etter to runder) |
 | 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Låven: ku, hest, høner og egg, høy, stige | Grisen blir med · grisebilen (3 ❤️) |
 | ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
@@ -88,7 +92,7 @@ Ting hun finner, havner i sekken (🎒 øverst til høyre, med tallet på). Ting
 | 🍞 BRØD, 🍰 KAKE, 🥛 MELK, 🧀 OST, 🍌 BANAN, 🥕 GULROT, 🥝 KIWI | KIWI |
 
 **Gi**: når hun snakker med en venn, kommer 🎁 GI (når det er noe i sekken). Alle sier takk; en venns favoritt gir et hjerte (én gang om dagen):
-Ludvig liker blomster, kake og is, Pusen fisk og melk, grisen epler og gulrøtter, kyllingen brød og kake, anda brød og fisk, Fido egg og ost, Stjerne gulrøtter og epler.
+Ludvig liker blomster, kake og is, William is, banan og eple, Vilde blomster, kiwi og bøker, Pusen fisk og melk, grisen epler og gulrøtter, kyllingen brød og kake, anda brød og fisk, Fido egg og ost, Stjerne gulrøtter og epler.
 
 **Brevet**: dagens brev sier hva vennen ønsker seg (bare ting som finnes i byen). Når brevet er lest, kommer et kort som sier hva og hvor, ønsket står
 øverst i sekken, og vennen tenker på det (💭🌷) når hun er i nærheten. Gir hun vennen akkurat det, blir vennen kjempeglad: et hjerte og 3 ⭐.
@@ -115,7 +119,7 @@ ganger, blir den hennes og kan velges som «Kjør som» i garasjen (eller kjøpe
 ## Mat og PEG
 
 Som i de andre spillene sitter Sofia ved bordet når hun spiser. Hjemme er det et rundt bord med fire stoler. Hennes stol står bakerst, så ansiktet
-hennes vises, og vennene som er med, tar de andre stolene (Ludvig spiser det samme, kjæledyrene får en skål). Kameraet glir inn over bordet.
+hennes vises, og vennene som er med, tar de andre stolene (Ludvig, William og Vilde spiser det samme, kjæledyrene får en skål). Kameraet glir inn over bordet.
 
 - **SPISE** (bordet): hun setter seg, leser menyen (bare ord: PIZZA, BURGER, SUSHI, EGG) og får maten servert. Hvert trykk er én bit: hånden tar et
   stykke (eller skjea med egg), fører det til munnen, og hun tygger. Fem biter, så «Takk for maten!».
@@ -148,7 +152,7 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Tannpuss morgen og kveld** (Sofiaturs tannpusslek, men raskere: hver tann blir ren omtrent fire ganger så fort, børsten når tennene ved siden av også, og smilet til slutt er kort. Alle tennene må fortsatt pusses, også de bakerste). Morgenpussen må gjøres før klokka 10, kveldspussen teller fra 18:00 og må gjøres før hun legger seg. Hver puss som teller, øker streaken (🪥 øverst, og stjerner på tannpusskartet på veggen hjemme). Knappen blinker når det er tid for tannpuss.
 - **Premier**: 10 på rad gir T-rexen (store, rene tenner), 20 gir ballongen, 30 svevebilen, deretter 10 ⭐ for hver tiende. Fra 10 på rad har hun krone 👑 på streaken.
 - **Glemmer hun det**, er tapet tydelig: streaken går til 0 med en trist melodi og et eget kort, kronen forsvinner, og en liten grønn bakterie 🦠 følger etter henne overalt til hun pusser tennene igjen.
-- Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Ludvig går hjem for å sove; kjæledyrene sover over.
+- Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Ludvig, William og Vilde går hjem for å sove; kjæledyrene sover over.
 
 ## Fullskjerm
 
@@ -168,6 +172,8 @@ Alt er laget i spillet med Web Audio, uten lydfiler (unntatt tutene fra bilspill
 | KIWI | Hoppende marimba med gående bass, plukk på offbeat, shaker og klapp |
 | Barnehagen | Xylofon og ukulele, knips og klapp |
 | Ludvig | Glad synth-pop med pulserende bass |
+| William | Sprettende xylofon, trampolinemusikk |
+| Vilde | Bjeller over harpe, rolig og søtt |
 | Lianvannet | Fløyte over harpe-arpeggio, rolig |
 | Bondegården | Banjo med «bom-tsjikk»-bass |
 | Ishallen | Skøytevals i 3/4 med bjelle og strykere |

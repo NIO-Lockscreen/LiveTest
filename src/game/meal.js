@@ -106,9 +106,9 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
     }, () => res(null)));
     engine.setInput(false);
     if (!choice) { leaveTable(info); done(); return; }
-    // Served: her plate, Ludvig's plate, a bowl for each pet.
+    // Served: her plate, a plate for each friend who is a person (Ludvig, William, Vilde), a bowl for each pet.
     const seat = info.seats[0], mine = serve(info, choice.id, seat); sfx.sparkle();
-    const theirs = SAVE.party.map((id, i) => id === 'ludvig' ? { id, a: friendActor(id), dish: serve(info, choice.id, info.seats[i + 1]) } : { id, a: friendActor(id), bowl: friendActor(id).h > 1.6 ? null : bowl(info, info.seats[i + 1]) });
+    const theirs = SAVE.party.map((id, i) => isPerson(id) ? { id, a: friendActor(id), dish: serve(info, choice.id, info.seats[i + 1]) } : { id, a: friendActor(id), bowl: friendActor(id).h > 1.6 ? null : bowl(info, info.seats[i + 1]) });
     ui.talk(s, { text: `${choice.word.toUpperCase()}! Nam!`, ms: 1600 });
     const pt = [.05, .59, -.34], N = 5;
     for (let n = 0; n < N; n++) {
@@ -127,7 +127,8 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
     sfx.right(); ui.confetti(25);
     for (const p of parts.splice(0)) p.parent?.remove(p);
     for (const id of SAVE.party) { if (heartUp(id, 'mat')) await wait(400); }
-    if (SAVE.party.includes('ludvig')) await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Mmm! Takk for maten, Sofia!', pitch: 1.15, ms: 2200 });
+    const guest = SAVE.party.find(isPerson); // Ludvig, William or Vilde says thank you
+    if (guest) await ui.talk(friendActor(guest), { name: FRIENDS[guest].name, text: 'Mmm! Takk for maten, Sofia!', pitch: FRIENDS[guest].pitch, ms: 2200 });
     else await ui.talk(s, { text: 'Takk for maten!', ms: 1600 });
     leaveTable(info); done();
   }

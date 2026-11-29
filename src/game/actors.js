@@ -7,6 +7,9 @@ import { clamp, lerp, turnToward } from './util.js';
 const DEFS = {
   sofia: { make: T => createGirlModel(T), scale: 1.6, h: 1.8, kind: 'person', hip: .42, mouth: [0, .867, -.13] },
   ludvig: { make: T => createBoyModel(T), scale: 1.6, h: 1.95, kind: 'person', hip: .46, mouth: [0, .94, -.13] },
+  // William and Vilde are five, as tall as Sofia (kids.js).
+  william: { make: T => createWilliamModel(T), scale: 1.47, h: 1.8, kind: 'person', hip: .46, mouth: [0, .94, -.13] },
+  vilde: { make: T => createVildeModel(T), scale: 1.6, h: 1.8, kind: 'person', hip: .42, mouth: [0, .867, -.13] },
   kylling: { make: T => createDucklingModel(T), scale: 1.75, h: 1, kind: 'bird' },
   anda: { make: T => createDuckRunnerModel(T), scale: 1.25, h: 1.25, kind: 'bird' },
   gris: { make: T => createPig(T), scale: .29, h: .85, kind: 'ride', colour: PIG_SKIN },
@@ -14,6 +17,9 @@ const DEFS = {
   fido: { make: T => createDog(T), scale: .29, h: .95, kind: 'ride', colour: '#b9824a' },
   stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
 };
+
+// Persons (Ludvig, William, Vilde) eat from a plate at the table and go home to sleep; the pets eat from a bowl and stay over.
+export const isPerson = id => DEFS[id]?.kind === 'person' && id !== 'sofia';
 
 // The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time. On the beat they are squashed flat and wide
 // (about a third lower), then they spring back like jelly: tall and thin in the hop, a little short, a little tall, dying away before the next

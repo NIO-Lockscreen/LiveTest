@@ -124,6 +124,56 @@ export function simonGame({ sofia, ludvig, ui }) {
   };
 }
 
+// Hopp med William: William says how many times to jump (HOPP TRE!), the choices are only dots, and when she picks the right number Sofia
+// and William jump that many times together on the trampoline, out in the world. The panel sits low so they can be seen.
+const NUMS = [['EN', 1], ['TO', 2], ['TRE', 3], ['FIRE', 4], ['FEM', 5], ['SEKS', 6]];
+const dots = n => `<span style="display:grid;grid-template-columns:repeat(${n > 3 ? 3 : n},1fr);gap:6px;justify-items:center">${'<span style="width:min(4.4vh,30px);height:min(4.4vh,30px);border-radius:50%;background:#e8711f;box-shadow:inset 0 -4px 0 #b9520f"></span>'.repeat(n)}</span>`;
+export function hoppGame({ jump } = {}) {
+  return {
+    id: 'hopp', title: 'HOPP MED WILLIAM', icon: '🤸', rounds: 3, kind: 'read', thinker: '🧑‍🦰', layout: 'low',
+    task(api) {
+      const L = maxLen(api), pool = NUMS.filter(([w]) => w.length <= Math.max(3, L)), n = L <= 3 ? 3 : 4;
+      const target = pick(pool), options = shuffle([target, ...shuffle(NUMS.filter(x => x !== target)).slice(0, n - 1)]);
+      const top = el('div', 'row'); api.body.appendChild(top);
+      top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">WILLIAM SIER: HOPP</div>'));
+      top.appendChild(el('div', 'word', target[0]));
+      api.msg('');
+      return pickTask(api, {
+        options: options.map(o => ({ html: dots(o[1]), o })), isRight: x => x.o === target, word: target[0],
+        onRight: async () => { await jump?.(target[1]); },
+        reveal: async () => { api.msg(`Det sto ${target[0]}. Det er ${target[1]}.`); },
+      });
+    },
+  };
+}
+
+// Vildes blomster: Vilde wants a flower of a colour (PLANT EN RØD BLOMST), the choices are only flowers in colours, and the right one is
+// planted in the flower bed in front of her red house, where it stays (the bed fills up, a little more each time she plays).
+export const FLOWER_COLOURS = [['RØD', '#e5373a'], ['BLÅ', '#2f7fd6'], ['GUL', '#ffd23a'], ['ROSA', '#ff8ac0'], ['HVIT', '#ffffff'], ['LILLA', '#8e4fd0'], ['ORANSJE', '#ff8a2c']];
+const flowerSvg = c => {
+  const petals = [0, 72, 144, 216, 288].map(a => { const r = (a - 90) * Math.PI / 180; return `<circle cx="${(30 + Math.cos(r) * 12).toFixed(1)}" cy="${(28 + Math.sin(r) * 12).toFixed(1)}" r="10.5" fill="${c}" stroke="#7a5a4a" stroke-opacity=".35" stroke-width="1.5"/>`; }).join('');
+  return `<svg viewBox="0 0 60 82" style="width:min(10vh,70px);height:auto"><path d="M30 40V80" stroke="#3f9a45" stroke-width="5" stroke-linecap="round"/><ellipse cx="40" cy="64" rx="10" ry="4.5" fill="#5cbf5a" transform="rotate(-30 40 64)"/>${petals}<circle cx="30" cy="28" r="7" fill="${c === '#ffd23a' ? '#b8692e' : '#ffcf3a'}"/></svg>`;
+};
+export function flowerGame({ plant } = {}) {
+  return {
+    id: 'blomster', title: 'VILDES BLOMSTER', icon: '🌷', rounds: 3, kind: 'read', thinker: '👱‍♀️', layout: 'low',
+    task(api) {
+      const L = maxLen(api), pool = FLOWER_COLOURS.filter(([w]) => w.length <= Math.max(3, L)), n = L <= 3 ? 3 : 4;
+      const target = pick(pool), options = shuffle([target, ...shuffle(pool.filter(x => x !== target)).slice(0, n - 1)]);
+      const top = el('div', 'row'); api.body.appendChild(top);
+      top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">PLANT EN</div>'));
+      top.appendChild(el('div', 'word', target[0]));
+      top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">BLOMST</div>'));
+      api.msg('');
+      return pickTask(api, {
+        options: options.map(o => ({ html: flowerSvg(o[1]), o })), isRight: x => x.o === target, word: target[0],
+        onRight: async () => { await plant?.(target[1]); },
+        reveal: async () => { api.msg(`Det sto ${target[0]}.`); },
+      });
+    },
+  };
+}
+
 // The farm: "GRISEN VIL HA EPLE". Pick the food and the animal (two choices, so there are many wrong pairs and one right one).
 export function farmGame({ ui, pig } = {}) {
   return {
