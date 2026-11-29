@@ -190,9 +190,7 @@ server.listen(0, async () => {
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');
-    // (Its card may have come already, when the stars from William's and Vilde's games passed 12.)
-    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 4000 }).catch(() => { }); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk'); await page.waitForTimeout(400);
-    check(await S(() => !!window.sofiaby.SAVE.unlocked.boombox), 'the boombox is unlocked at 12 stars');
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 8000 }); await page.click('#bannerOk'); await page.waitForTimeout(400);
     check(await S(() => { const s = window.sofiaby.SAVE; return s.ride === 'cat' && s.unlocked.cat && s.stars === 40; }), 'buying the cat in the garage: 60 stars, and the car is the cat');
     await S(() => { window.sofiaby.GAME.chooseRide('car'); window.sofiaby.GAME.chooseColour('SVART'); }); await page.waitForTimeout(300);
     check(await S(() => window.sofiaby.SAVE.ride === 'car' && window.sofiaby.SAVE.colour === '#14171c'), 'a tap on the car model and the black paint: back to the black car');
@@ -241,7 +239,9 @@ server.listen(0, async () => {
     await page.click('#mgClose'); await page.waitForTimeout(500);
     // The boombox: at 12 stars it turns up at home; switched on, everyone squish-bounces to the beat, in another place too; bed, and it stops.
     await S(() => { const s = window.sofiaby; s.SAVE.totalStars = Math.max(12, s.SAVE.totalStars); s.GAME.checkRewards(); });
-    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 8000 }); await page.click('#bannerOk'); await page.waitForTimeout(400);
+    // (Its card may have come already, when the stars from William's and Vilde's games passed 12.)
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 4000 }).catch(() => { }); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk'); await page.waitForTimeout(400);
+    check(await S(() => !!window.sofiaby.SAVE.unlocked.boombox), 'the boombox is unlocked at 12 stars');
     await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE, { x: .8, z: -1.8, heading: Math.PI }); }); await page.waitForTimeout(600);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'boombox')); }); await page.waitForTimeout(1200);
     const ys = []; for (let i = 0; i < 5; i++) { ys.push(await S(() => window.sofiaby.engine.sofia.inner.scale.y)); await page.waitForTimeout(130); }
