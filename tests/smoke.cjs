@@ -230,6 +230,7 @@ server.listen(0, async () => {
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'barnehage')); s.GAME.play('skriv'); }); await page.waitForTimeout(900);
     const slots = await page.$$eval('#mgBody .slot', x => x.length);
     check(await page.$eval('#mgBody .key.done', b => b.disabled), 'FERDIG is off until the word is written');
+    check(await page.$$eval('#mgBody .slot', x => x.length) === 3, 'the word to write has three letters');
     const keys = await page.$$('#mgBody .key:not(.wide)');
     for (let i = 0; i < slots; i++) await keys[0].click();
     await page.click('#mgBody .key.done'); await page.waitForTimeout(400);

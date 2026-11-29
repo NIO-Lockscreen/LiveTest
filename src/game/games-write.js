@@ -9,8 +9,9 @@ export function writeGame({ teacher = '🐶' } = {}) {
   return {
     id: 'skriv', title: 'SKRIV ORDET', icon: '✏️', rounds: 3, kind: 'write', thinker: teacher,
     task(api) {
-      const L = clamp(api.level('write'), 3, 6);
-      const [W, E] = wordOfLength(L, w => w.length >= 2 && !/[CQWXZ]/.test(w), SAVE.words);
+      // Always three letters (SOL, BIL, APE …): she is only starting to write. 33 such words have a picture.
+      const L = 3;
+      const [W, E] = wordOfLength(L, w => w.length === L && !/[CQWXZ]/.test(w), SAVE.words);
       const letters = [...W];
       const mode = L <= 3 ? 'few' : L === 4 ? 'more' : 'all';
       let keys;
@@ -83,8 +84,8 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
   function place(b) { for (let k = 0; k < 20; k++) { b.x = rink.x + rnd(-rink.w / 2 + 1.5, rink.w / 2 - 1.5); b.z = rink.z + rnd(-rink.d / 2 + 1.5, rink.d / 2 - 1.5); if (Math.hypot(b.x - engine.sofia.pos.x, b.z - engine.sofia.pos.z) > 3 && blocks.every(o => o === b || Math.hypot(o.x - b.x, o.z - b.z) > 2.2)) break; } b.g.position.set(b.x, 0, b.z); }
   function nextWord() {
     for (const b of blocks) group.remove(b.g); blocks = [];
-    const L = clamp(SAVE.level.write || 3, 3, 5);
-    word = wordOfLength(L, w => !/[CQWXZ]/.test(w) && new Set(w).size === w.length, SAVE.words); idx = 0; falls = 0;
+    const L = 3; // three letters, as in all the writing games
+    word = wordOfLength(L, w => w.length === L && !/[CQWXZ]/.test(w) && new Set(w).size === w.length, SAVE.words); idx = 0; falls = 0;
     const letters = [...word[0]], decoys = [];
     const nD = L <= 3 ? 2 : 3; while (decoys.length < nD) decoys.push(decoyLetter(pick(letters), [...letters, ...decoys]));
     for (const ch of [...letters, ...decoys]) { const b = makeBlock(ch); blocks.push(b); place(b); }

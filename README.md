@@ -154,6 +154,7 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Svarene er bilder, eller ord som ligner** (ØRN/ØRE/ØYE, HUS/MUS), så første bokstav alene ikke holder.
 - **Tenkepause etter feil**: knappene hviler 1,6 sekunder (lenger for hver feil på rad) mens en venn tenker.
 - **2 ⭐ for riktig første gang, 1 ⭐ andre gang, ingen etter to feil**: da vises svaret, og en ny oppgave kommer.
+- **Alle skriveord har tre bokstaver** (SOL, BIL, APE, HUS …), både på tavla i barnehagen og i skøyteordene i ishallen: hun har så vidt begynt å skrive. 33 slike ord har bilde.
 - **Skriving sjekkes først når hele ordet er skrevet** og hun trykker FERDIG ✓. Et ekte tastatur virker også (PC, eller iPad med tastatur): alle bokstaver A–Å, ⌫ for å viske ut og Enter for FERDIG. Det kan skrive bokstaver som ikke står på skjermen, så det gjør oppgaven vanskeligere, aldri lettere. Da blir riktige bokstaver grønne og feil røde, og hun får ett forsøk til på de røde. Ingen bokstav-for-bokstav-gjetting. Tastaturet vokser: først ordets bokstaver og noen få andre, så flere, så hele alfabetet.
 - **Tre ord per spill**: hvert ordspill er ferdig etter tre ord (brevet har to spørsmål).
 - **Ordene vokser med henne**: tre bokstaver først, så fire, fem og seks når hun får dem riktig første gang. Ord hun har bommet på, kommer oftere igjen.
@@ -204,7 +205,7 @@ inne). Dyrene har egne stemmer: mjau, voff, nøff, kvakk, pip, kakaka, bæ, mø 
 
 ## For voksne
 
-🎒 øverst til høyre åpner sekken (ting, venner, samling, steder). Innstillingene for voksne ligger ikke i sekken, der Sofia ville funnet dem: de åpnes med den lille knappen ⚙️ For voksne nede i hjørnet på startskjermen, eller midt i spillet ved å holde fingeren på klokka i tre sekunder (den får en gul ring mens du holder). Der er dagens lengde, musikk, lyd, stemme, ordlengde for lesing og skriving, «Hopp til kveld», og nullstilling (låst bak et gangestykke). Der står også hvor mange ord hun har fått riktig på første forsøk.
+🎒 øverst til høyre åpner sekken (ting, venner, samling, steder). Innstillingene for voksne ligger ikke i sekken, der Sofia ville funnet dem: de åpnes med den lille knappen ⚙️ For voksne nede i hjørnet på startskjermen, eller midt i spillet ved å holde fingeren på klokka i tre sekunder (den får en gul ring mens du holder). Der er dagens lengde, musikk, lyd, stemme, ordlengde for lesing (skriveordene er alltid på tre bokstaver, se under), «Hopp til kveld», og nullstilling (låst bak et gangestykke). Der står også hvor mange ord hun har fått riktig på første forsøk.
 
 Fremgangen lagres på enheten (`localStorage`, nøkkel `sofiaby.v1`).
 

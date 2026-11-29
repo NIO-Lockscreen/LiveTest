@@ -732,15 +732,14 @@ function grownUps() {
   $('grown').classList.remove('hidden');
   const b = $('grownBody'); b.innerHTML = '';
   const total = Object.values(SAVE.words).reduce((a, w) => a + w.ok + w.miss, 0), ok = Object.values(SAVE.words).reduce((a, w) => a + w.ok, 0);
-  b.appendChild(el('div', 'small', `Dag ${SAVE.day} · ${SAVE.totalStars} stjerner samlet · tannpuss: ${SAVE.streak} på rad (beste ${SAVE.best}, ${SAVE.totalBrush} totalt) · ord: ${ok} av ${total} riktig på første forsøk · leseord: ${SAVE.level.read} bokstaver, skriveord: ${SAVE.level.write} bokstaver.`));
+  b.appendChild(el('div', 'small', `Dag ${SAVE.day} · ${SAVE.totalStars} stjerner samlet · tannpuss: ${SAVE.streak} på rad (beste ${SAVE.best}, ${SAVE.totalBrush} totalt) · ord: ${ok} av ${total} riktig på første forsøk · leseord: ${SAVE.level.read} bokstaver, skriveord: 3 bokstaver.`));
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
   for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
   row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
-  const lw = el('select'); for (const n of [3, 4, 5, 6]) lw.appendChild(new Option(n + ' bokstaver', n)); lw.value = SAVE.level.write;
-  row('Lengde på skriveord', lw).onchange = () => { SAVE.level.write = +lw.value; persist(); };
+  // (The writing games always use three-letter words.)
   const ev = el('button', 'btn sky', '🌇 Hopp til kveld'); ev.style.fontSize = '18px'; ev.onclick = () => { SAVE.t = Math.max(SAVE.t, EVENING_CALL - .01); persist(); hud(); closeGrown(); };
   const rs = el('button', 'btn pink', '🗑️ Start helt på nytt …'); rs.style.fontSize = '18px';
   rs.onclick = () => { const a = 6 + Math.floor(Math.random() * 4), c = 6 + Math.floor(Math.random() * 4); const ans = prompt(`Alt blir slettet. Skriv svaret for å bekrefte: ${a} × ${c} = ?`); if (ans !== null && +ans === a * c) { resetSave(); location.reload(); } };
