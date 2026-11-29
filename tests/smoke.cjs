@@ -184,6 +184,15 @@ server.listen(0, async () => {
     check(await S(() => window.sofiaby.engine.sofia.seat != null && document.querySelectorAll('.pkey').length === 13), 'the piano: she sits at it, and it has 13 keys to play');
     await page.click('.pianowrap .x').catch(() => { }); await page.waitForTimeout(300);
     check(await S(() => !document.querySelector('.pianowrap') && window.sofiaby.engine.sofia.seat == null), 'closing the piano gets her up again');
+    // The friends who live at a place come in with her; in a friend's room the children play there (and those with her follow her out again).
+    await S(() => { const s = window.sofiaby; s.SAVE.friends.vilde.met = true; s.SAVE.party = ['william']; s.engine.party.set([]); s.enterPlace(s.places.find(p => p.id === 'vilde').inside); });
+    await page.waitForTimeout(1200);
+    check(await S(() => { const e = window.sofiaby.engine; return e.npcs.some(n => n.id === 'vilde' && n.playing) && e.actor('william').free === true; }), 'in Vilde\'s room Vilde is there and the children play');
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'vilde')); }); await page.waitForTimeout(600);
+    check(await S(() => window.sofiaby.engine.actor('william').free === false && window.sofiaby.SAVE.party.includes('william')), 'out again, the child with her follows her');
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'barnehage').inside); });
+    check(await S(() => window.sofiaby.engine.npcs.some(n => n.id === 'fido')), 'Fido comes into the kindergarten with her');
+    await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.engine.party.set([]); });
     // Vilde's doll's pram: TRILLE, and after enough metres pushed the pram ride is unlocked.
     await S(() => { const s = window.sofiaby; s.SAVE.pramM = 34; delete s.SAVE.unlocked.pram; s.enterPlace(s.places.find(p => p.id === 'vilde')); const e = s.engine; e.sofia.pos.set(1.4, 0, 3.4); e.use(e.things.find(t => t.id === 'pram')); });
     await page.waitForTimeout(2500);

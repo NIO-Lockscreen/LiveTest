@@ -124,7 +124,7 @@ async function talkFriend(id, n) {
   if (isNight() && !SAVE.party.includes(id)) { a.act('sleep'); return ui.talk(a, { name: F.name, text: 'Zzz … God natt, Sofia!', pitch: F.pitch }); }
   a.act('hop'); if (VOICE[id]) sfx.animal(VOICE[id]);
   const choices = [];
-  if (PLAYS[id] && place.id === id) choices.push({ label: '🎲 LEKE', value: 'play' });
+  if (PLAYS[id] && place.id === id && !inside) choices.push({ label: '🎲 LEKE', value: 'play' }); // their game is out in the garden
   if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
   if (bag.total()) choices.push({ label: '🎁 GI', value: 'give' });
   choices.push({ label: '❤️ KOS', value: 'pet' }, { label: '👋 HADE', value: 'bye', cls: 'no' });
@@ -251,6 +251,13 @@ function enterPlace(def, spawn) {
   } else if (info.showcar) { vehicle.setVisible(true); vehicle.place(info.showcar.x, info.showcar.z, info.showcar.heading || 0); applyCar(); } // on the turntable in the garage
   else vehicle.setVisible(false);
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
+  // The friends who live here always come in with her: Vilde into her room, William into his, Fido into the kindergarten, the pig into the
+  // barn … (Ludvig too, who also comes along with her from his room). They come in by the door; the children play in the room (play.js),
+  // the pets wander about. Not at home (Pusen has his own ways there), not at night, not those already with her, and the chick only once found.
+  if (inside && def.outer !== 'hjem' && !isNight()) Object.keys(FRIENDS).filter(id => FRIENDS[id].home === def.outer && !SAVE.party.includes(id) && (id !== 'kylling' || SAVE.friends.kylling.met)).forEach((id, i) => {
+    const person = isPerson(id), n = engine.addNpc(id, -5.2 + i * .9, 2.2 - i * .4, { wander: person ? 0 : 2.5, still: person, talk: n => talkFriend(id, n) });
+    if (person) n.player = true; else n.home = { x: -2, z: 1.5 }; // the pets wander about the middle of the room
+  });
   $('placeName').textContent = def.name;
   SAVE.place = place.id; SAVE.inside = inside; SAVE.room = inside ? def.id : null; persist();
   tune();
@@ -807,7 +814,9 @@ $('grownStart').onclick = () => { sfx.tap(); grownUps(); };
 
 // ---------- each frame ----------
 let hudT = 0;
+const roomPlay = createPlay({ engine }); // the children playing in a friend's room (play.js)
 engine.on('frame', (dt, time) => {
+  roomPlay.update(dt, time);
   if (!paused && !sleeping && !brushingNow && !document.hidden) {
     const was = SAVE.t;
     // While she paints, the day goes slowly (a quarter of the pace), so a picture does not use up the afternoon.

@@ -3228,6 +3228,7 @@ function createParty(T, scene) {
       if (!trail.length) this.reset(sofia.pos, sofia.heading || 0);
       record(sofia.pos);
       members.forEach((m, i) => {
+        if (m.free) { m.update(dt, time); return; } // off playing in the room (play.js)
         const gap = lead + 1.25 + i * 1.1, q = pointBehind(gap);
         const dx = q.x - m.pos.x, dz = q.z - m.pos.z, d = Math.hypot(dx, dz);
         const dS = Math.hypot(sofia.pos.x - m.pos.x, sofia.pos.z - m.pos.z);
@@ -3651,7 +3652,8 @@ function createEngine({ canvas }) {
     // The friends who live here potter about, turn to look at Sofia when she comes close, and wave.
     for (const n of npcs) {
       const a = n.actor, dS = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z);
-      if (n.still) { a.speed = 0; if (dS < 5) a.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3)); }
+      if (n.playing) { /* playing in the room: play.js moves it */ }
+      else if (n.still) { a.speed = 0; if (dS < 5) a.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3)); }
       else if (dS < 3.2) { n.goal = null; a.speed = lerp(a.speed, 0, Math.min(1, dt * 8)); a.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 4)); if (!n.greeted) { n.greeted = true; a.waveT = 1.2; } }
       else {
         if (dS > 6) n.greeted = false;
@@ -3691,6 +3693,9 @@ function createEngine({ canvas }) {
     setDay(t) { dayT = t; },
     setSunYaw(y = 0) { sunYaw = y; },
     setDrawing(on) { drawing = !!on; },
+    // A way from one point to another round what is in the way (the same way-finding as Sofia's): the points to walk through, the last
+    // the nearest free point to the end (play.js: the children going from toy to toy).
+    findWay(x0, z0, x1, z1) { const p = plan(x0, z0, x1, z1); return p ? [...p.route.map(q => ({ x: q.x, z: q.z })), { x: p.end.x, z: p.end.z }] : [{ x: x1, z: z1 }]; },
     setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
     crossfade,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },
@@ -5395,6 +5400,8 @@ const __m_game_interiors_js=(function(){
 //  Ludvig's room: his bed, the sofa, the TV, Lego, a football, a guitar and a toy car going round its track.
 //  William's room: his bed, a toy box, dinosaurs, a drum, a bean bag and a rocket from the ceiling.
 //  Vilde's room: her bed, a doll's house, her teddy, a piano, a tea party table with two chairs, and a mirror.
+// The friends who live at a place come in with her (main.js, enterPlace); in Ludvig's, William's and Vilde's rooms the children play at
+// the spots the room lists (play, see play.js).
 //  The kiosk by Lianvannet: ice cream, an aquarium, life jackets, a canoe and fishing rods.
 //  The barn: a cow, a horse, hens and their eggs, hay to jump in and the ladder to the hayloft.
 //  Dalgård ishall: the cloakroom and café, with hot chocolate, skates, lockers, trophies and the ice machine.
@@ -5625,8 +5632,18 @@ const LUDVIG_INSIDE = {
     const shade = kit.mat('#ffe9a8', { emissive: '#ffd27a' }); kit.mesh(new T.ConeGeometry(.22, .25, 14, 1, true), shade, 0, 1.02, 0, 1, 1, 1, night).material.side = T.DoubleSide;
     let lampOn = false; ctx.collide(3.4, -3.9, .4);
     ctx.prop(night, 'custom', { word: 'LAMPE', x: 3.4, z: -3.1, h: 1.3, r: 1.3, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); lampOn = !lampOn; shade.emissiveIntensity = lampOn ? 1.6 : 0; fx.emote(p, lampOn ? '💡' : '🌙'); } });
+    // Where the children play: the sofa (watching TV), the bed, the Lego, the guitar, the ball, the robot, the toy cars.
+    const play = [
+      { type: 'sit', x: -4.4, z: -3.1, h: Math.PI, y: .55, dur: 6 },
+      { type: 'hop', x: 4.9, z: -2.2, every: .6, dur: 3.2, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
+      { type: 'act', x: -.8, z: 1.7, h: 0, act: 'reach', every: 1.3, beat: () => ctx.engine.poke(lego, 'hop', { amp: .5 }) },
+      { type: 'act', x: 5.7, z: 1.1, h: -Math.PI / 2, act: 'dance', actDur: 1.6, every: 1.7, beat: () => sfx.ladder(Math.floor(Math.random() * 6)) },
+      { type: 'act', x: 2.8, z: 3.4, h: 0, act: 'hop', actDur: .5, every: 1.4, beat: () => ctx.engine.poke(ball, 'squash', { amp: .6 }) },
+      { type: 'act', x: 1.4, z: 3.2, h: 0, act: 'clap', every: 1.8, beat: () => ctx.engine.poke(robot, 'hop', { amp: .5 }) },
+      { type: 'act', x: -3.6, z: 3.5, h: 0, act: 'reach', every: 1.5, beat: () => { carSpeed = 3; setTimeout(() => { carSpeed = 1; }, 1200); } },
+    ];
     let a = 0;
-    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
+    return { ...R.info, play, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
   },
 };
 
@@ -5692,8 +5709,18 @@ const WILLIAM_INSIDE = {
     const bl = ['#e5373a', '#ffd23a', '#41a7f4', '#5ccf66'].map((c, i) => kit.ball(.16, c, Math.cos(i * 1.6) * .22, .5, Math.sin(i * 1.6) * .22, balls));
     ctx.collide(-5.6, 2.6, .5);
     ctx.prop(balls, 'custom', { word: 'BALLER', h: .9, r: 1.4, use: () => { ctx.sofia.act('reach', .5); bl.forEach((b, i) => setTimeout(() => { ctx.engine.poke(b, 'hop', { amp: 2.2 }); sfx.boing(); }, i * 120)); } });
+    // Where the children play: the bed, the drum, the dinosaurs, the bean bag, the toy box, the train, the balls.
+    const play = [
+      { type: 'hop', x: 4.9, z: -2.2, every: .6, dur: 3.2, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
+      { type: 'act', x: -3.6, z: -2.4, h: 0, act: 'reach', actDur: .35, every: .45, dur: 3, beat: () => { sfx.pop(); ctx.engine.poke(drum, 'squash', { amp: .3 }); } },
+      { type: 'act', x: -1, z: 2.4, h: 0, act: 'reach', every: 1.6, beat: (a, i) => { dinos.children.forEach((d, k) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .6 }), k * 120)); if (i === 1) babble('raaah', .5); } },
+      { type: 'sit', x: -5, z: -1.1, h: Math.PI, y: .45, dur: 5 },
+      { type: 'act', x: 1.6, z: -2.6, h: 0, act: 'reach', every: 1.6, beat: () => ctx.engine.poke(lid, 'none', { dur: 1, fn: (o, k) => { o.rotation.x = -Math.sin(k * Math.PI) * 1.2; } }) },
+      { type: 'act', x: 2.6, z: 3.5, h: 0, act: 'clap', every: 1.8, beat: () => { trainSpeed = 2.2; setTimeout(() => { trainSpeed = .7; }, 1200); } },
+      { type: 'act', x: -5.6, z: 3.5, h: 0, act: 'hop', actDur: .5, every: 1.2, beat: () => bl.forEach(b => ctx.engine.poke(b, 'hop', { amp: 1.2 })) },
+    ];
     let t = 0;
-    return { ...R.info, update(dt) {
+    return { ...R.info, play, update(dt) {
       R.tick(); t += dt; rocket.rotation.y = Math.sin(t * .6) * .5;
       ta += dt * trainSpeed; cars.forEach((c, i) => { const a = ta - i * .42; c.position.set(2.6 + Math.cos(a) * 1.5, .04, 2.3 + Math.sin(a) * .9); c.rotation.y = -Math.atan2(Math.cos(a) * .9, -Math.sin(a) * 1.5); });
       if (stars.visible) starMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * .4;
@@ -5782,8 +5809,20 @@ const VILDE_INSIDE = {
     ctx.collide(3.45, -3.95, .35);
     let mbT0 = -1; const TUNE = [784, 659, 698, 784, 1047, 988, 880, 784, 698, 659, 587, 523];
     ctx.prop(mbT, 'custom', { word: 'SPILLEDÅSE', x: 3.45, z: -3.1, h: 1.2, r: 1.3, use: (p, fx) => { if (mbT0 >= 0) return; ctx.sofia.act('reach', .5); mbT0 = 0; ball2.visible = true; TUNE.forEach((f, i) => setTimeout(() => sfx.piano(f * 2), i * 260)); setTimeout(() => fx.emote(p, '🩰'), 400); } });
+    // Where the children play: the piano, the tea party, the teddy, the mirror, the rug, the doll's house, the bed.
+    const SCALE = [523, 587, 659, 698, 784, 880];
+    const play = [
+      { type: 'sit', x: 1.8, z: -2.75, h: 0, y: .5, every: .38, dur: 5, beat: () => sfx.piano(SCALE[Math.floor(Math.random() * SCALE.length)]) },
+      { type: 'sit', x: -3.2, z: 1.6, h: -Math.PI / 2, y: .5, every: 1.8, dur: 6, beat: () => ctx.engine.poke(pot, 'wobble', { amp: .5 }) },
+      { type: 'sit', x: -.4, z: 1.6, h: Math.PI / 2, y: .5, every: 2.2, dur: 6, beat: () => cups.forEach(c => ctx.engine.poke(c, 'hop', { amp: .4 })) },
+      { type: 'act', x: -1.6, z: -2.6, h: 0, act: 'reach', actDur: .8, every: 1.8, beat: () => ctx.engine.poke(ted, 'squash', { amp: .5 }) },
+      { type: 'act', x: 5.7, z: .8, h: -Math.PI / 2, act: 'spin', actDur: 1, every: 1.6 },
+      { type: 'act', x: 1.8, z: 1.4, h: Math.PI, act: 'dance', actDur: 2, every: 2.1 },
+      { type: 'act', x: -4.4, z: -2.5, h: 0, act: 'reach', every: 1.6, beat: () => ctx.engine.poke(dh, 'wobble', { amp: .2 }) },
+      { type: 'hop', x: 5.1, z: -2.2, every: .6, dur: 3, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
+    ];
     return {
-      ...R.info,
+      ...R.info, play,
       leave: () => dressUp(0), // the crown or tiara stays in the chest
       update(dt) { R.tick(); if (mbT0 >= 0) { mbT0 += dt; ball2.rotation.y += dt * 4; if (mbT0 > TUNE.length * .26 + .4) { mbT0 = -1; ball2.visible = false; } } },
     };
@@ -7014,6 +7053,72 @@ async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
 
 return{createVehicle,ROAD_PLACE,travelMenu,driveTo};})();
 const {createVehicle,ROAD_PLACE,travelMenu,driveTo}=__m_game_drive_js;
+// ---- game/play.js
+const __m_game_play_js=(function(){
+// Playing in the room (29 November 2026): visiting a friend, the children come in with Sofia and play there on their own. Each friend's
+// room lists the spots to play at (its level info's play: sit on the sofa, jump on the bed, bang the drum, play the piano, a tea party,
+// dance on the rug …). The friend who lives there, and the friends with her who are children (Ludvig, William, Vilde), go from one spot to
+// the next round the furniture, play a while, rest a moment and go on; two never take the same spot. The pets keep following her.
+// When she leaves the room they stop, and the children with her follow her out again.
+//
+// A spot: { x, z, h (facing), type: 'sit' | 'hop' | 'act', y (seat height), act ('reach', 'dance', 'clap', 'spin' …), every (seconds
+// between beats), dur (seconds), beat(actor, i) (what happens on each beat: a toy moves, a sound) }.
+function createPlay({ engine }) {
+  const state = new Map(); // actor -> { phase, t, spot, path, beat, i, npc }
+  let levelId = null;
+  function release(a) {
+    const st = state.get(a); state.delete(a);
+    if (a.seat != null) a.stand();
+    a.free = false; a.speed = 0; a.action = null;
+    if (st?.npc) st.npc.playing = false;
+  }
+  function choose(a, st, spots) {
+    const taken = new Set([...state.values()].filter(s => s !== st).map(s => s.spot));
+    const free = spots.filter(s => !taken.has(s) && s !== st.spot);
+    const spot = free[Math.floor(Math.random() * free.length)] || null;
+    st.spot = spot; if (!spot) { st.phase = 'rest'; st.t = 2; return; }
+    // Round the furniture (the way-finding), then the last step onto the spot itself (a seat, the bed).
+    st.path = [...engine.findWay(a.pos.x, a.pos.z, spot.x, spot.z), spot];
+    st.phase = 'go';
+  }
+  function update(dt, time) {
+    const lv = engine.level?.id, spots = engine.info?.play;
+    if (lv !== levelId) { for (const a of [...state.keys()]) release(a); levelId = lv; }
+    if (!spots?.length) return;
+    // Who plays: the friend who lives here, and the children who came in with her.
+    const now = new Map();
+    for (const n of engine.npcs) if (n.player) now.set(n.actor, n);
+    for (const m of engine.party.members) if (m.def?.kind === 'person') now.set(m, null);
+    for (const a of [...state.keys()]) if (!now.has(a)) release(a);
+    for (const [a, npc] of now) {
+      let st = state.get(a);
+      if (!st) { st = { phase: 'rest', t: .6 + Math.random() * 1.5, spot: null, path: [], npc }; state.set(a, st); a.free = true; if (npc) npc.playing = true; }
+      if (st.phase === 'rest') {
+        a.speed = 0; st.t -= dt;
+        const s = engine.sofia; if (Math.hypot(s.pos.x - a.pos.x, s.pos.z - a.pos.z) < 4) a.face(s.pos.x, s.pos.z, Math.min(1, dt * 3));
+        if (st.t <= 0) choose(a, st, spots);
+      } else if (st.phase === 'go') {
+        const to = st.path[0], dx = to.x - a.pos.x, dz = to.z - a.pos.z, d = Math.hypot(dx, dz), sp = 1.4;
+        if (d < .12) { st.path.shift(); if (!st.path.length) start(a, st); continue; }
+        a.pos.x += dx / d * Math.min(d, sp * dt); a.pos.z += dz / d * Math.min(d, sp * dt); a.speed = sp; a.face(to.x, to.z, Math.min(1, dt * 10));
+      } else if (st.phase === 'do') {
+        const sp = st.spot; st.t -= dt; st.beat -= dt; a.speed = 0;
+        if (sp.type !== 'sit') { a.pos.set(sp.x, 0, sp.z); a.heading = sp.h ?? a.heading; }
+        if (st.beat <= 0) { st.beat = sp.every || 1.2; st.i++; if (sp.act && !a.busy) a.act(sp.act, sp.actDur); else if (sp.type === 'hop') a.act('hop', .55); sp.beat?.(a, st.i); }
+        if (st.t <= 0) { if (a.seat != null) { a.stand(); a.pos.set(sp.x, 0, sp.z + .7); } st.phase = 'rest'; st.t = 1.2 + Math.random() * 2; }
+      }
+    }
+  }
+  function start(a, st) {
+    const sp = st.spot; st.phase = 'do'; st.t = sp.dur || 4 + Math.random() * 3; st.beat = .3; st.i = 0;
+    a.pos.set(sp.x, 0, sp.z); if (sp.h != null) a.heading = sp.h;
+    if (sp.type === 'sit') a.sit(sp.y ?? .5);
+  }
+  return { update, get playing() { return [...state.keys()]; } };
+}
+
+return{createPlay};})();
+const {createPlay}=__m_game_play_js;
 // ---- game/main.js
 const __m_game_main_js=(function(){
 // Sofiaby: the game itself. A day lasts ten minutes, from 07:00 to 21:00. Sofia wakes up at home, brushes her teeth, walks about,
@@ -7142,7 +7247,7 @@ async function talkFriend(id, n) {
   if (isNight() && !SAVE.party.includes(id)) { a.act('sleep'); return ui.talk(a, { name: F.name, text: 'Zzz … God natt, Sofia!', pitch: F.pitch }); }
   a.act('hop'); if (VOICE[id]) sfx.animal(VOICE[id]);
   const choices = [];
-  if (PLAYS[id] && place.id === id) choices.push({ label: '🎲 LEKE', value: 'play' });
+  if (PLAYS[id] && place.id === id && !inside) choices.push({ label: '🎲 LEKE', value: 'play' }); // their game is out in the garden
   if (!SAVE.party.includes(id)) choices.push({ label: '🤝 BLI MED', value: 'join' });
   if (bag.total()) choices.push({ label: '🎁 GI', value: 'give' });
   choices.push({ label: '❤️ KOS', value: 'pet' }, { label: '👋 HADE', value: 'bye', cls: 'no' });
@@ -7269,6 +7374,13 @@ function enterPlace(def, spawn) {
   } else if (info.showcar) { vehicle.setVisible(true); vehicle.place(info.showcar.x, info.showcar.z, info.showcar.heading || 0); applyCar(); } // on the turntable in the garage
   else vehicle.setVisible(false);
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);
+  // The friends who live here always come in with her: Vilde into her room, William into his, Fido into the kindergarten, the pig into the
+  // barn … (Ludvig too, who also comes along with her from his room). They come in by the door; the children play in the room (play.js),
+  // the pets wander about. Not at home (Pusen has his own ways there), not at night, not those already with her, and the chick only once found.
+  if (inside && def.outer !== 'hjem' && !isNight()) Object.keys(FRIENDS).filter(id => FRIENDS[id].home === def.outer && !SAVE.party.includes(id) && (id !== 'kylling' || SAVE.friends.kylling.met)).forEach((id, i) => {
+    const person = isPerson(id), n = engine.addNpc(id, -5.2 + i * .9, 2.2 - i * .4, { wander: person ? 0 : 2.5, still: person, talk: n => talkFriend(id, n) });
+    if (person) n.player = true; else n.home = { x: -2, z: 1.5 }; // the pets wander about the middle of the room
+  });
   $('placeName').textContent = def.name;
   SAVE.place = place.id; SAVE.inside = inside; SAVE.room = inside ? def.id : null; persist();
   tune();
@@ -7825,7 +7937,9 @@ $('grownStart').onclick = () => { sfx.tap(); grownUps(); };
 
 // ---------- each frame ----------
 let hudT = 0;
+const roomPlay = createPlay({ engine }); // the children playing in a friend's room (play.js)
 engine.on('frame', (dt, time) => {
+  roomPlay.update(dt, time);
   if (!paused && !sleeping && !brushingNow && !document.hidden) {
     const was = SAVE.t;
     // While she paints, the day goes slowly (a quarter of the pace), so a picture does not use up the afternoon.

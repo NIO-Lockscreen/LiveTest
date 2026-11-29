@@ -5,6 +5,8 @@
 //  Ludvig's room: his bed, the sofa, the TV, Lego, a football, a guitar and a toy car going round its track.
 //  William's room: his bed, a toy box, dinosaurs, a drum, a bean bag and a rocket from the ceiling.
 //  Vilde's room: her bed, a doll's house, her teddy, a piano, a tea party table with two chairs, and a mirror.
+// The friends who live at a place come in with her (main.js, enterPlace); in Ludvig's, William's and Vilde's rooms the children play at
+// the spots the room lists (play, see play.js).
 //  The kiosk by Lianvannet: ice cream, an aquarium, life jackets, a canoe and fishing rods.
 //  The barn: a cow, a horse, hens and their eggs, hay to jump in and the ladder to the hayloft.
 //  Dalgård ishall: the cloakroom and café, with hot chocolate, skates, lockers, trophies and the ice machine.
@@ -235,8 +237,18 @@ export const LUDVIG_INSIDE = {
     const shade = kit.mat('#ffe9a8', { emissive: '#ffd27a' }); kit.mesh(new T.ConeGeometry(.22, .25, 14, 1, true), shade, 0, 1.02, 0, 1, 1, 1, night).material.side = T.DoubleSide;
     let lampOn = false; ctx.collide(3.4, -3.9, .4);
     ctx.prop(night, 'custom', { word: 'LAMPE', x: 3.4, z: -3.1, h: 1.3, r: 1.3, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); lampOn = !lampOn; shade.emissiveIntensity = lampOn ? 1.6 : 0; fx.emote(p, lampOn ? '💡' : '🌙'); } });
+    // Where the children play: the sofa (watching TV), the bed, the Lego, the guitar, the ball, the robot, the toy cars.
+    const play = [
+      { type: 'sit', x: -4.4, z: -3.1, h: Math.PI, y: .55, dur: 6 },
+      { type: 'hop', x: 4.9, z: -2.2, every: .6, dur: 3.2, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
+      { type: 'act', x: -.8, z: 1.7, h: 0, act: 'reach', every: 1.3, beat: () => ctx.engine.poke(lego, 'hop', { amp: .5 }) },
+      { type: 'act', x: 5.7, z: 1.1, h: -Math.PI / 2, act: 'dance', actDur: 1.6, every: 1.7, beat: () => sfx.ladder(Math.floor(Math.random() * 6)) },
+      { type: 'act', x: 2.8, z: 3.4, h: 0, act: 'hop', actDur: .5, every: 1.4, beat: () => ctx.engine.poke(ball, 'squash', { amp: .6 }) },
+      { type: 'act', x: 1.4, z: 3.2, h: 0, act: 'clap', every: 1.8, beat: () => ctx.engine.poke(robot, 'hop', { amp: .5 }) },
+      { type: 'act', x: -3.6, z: 3.5, h: 0, act: 'reach', every: 1.5, beat: () => { carSpeed = 3; setTimeout(() => { carSpeed = 1; }, 1200); } },
+    ];
     let a = 0;
-    return { ...R.info, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
+    return { ...R.info, play, update(dt) { R.tick(); a += dt * carSpeed; toyCar.position.set(-3.6 + Math.cos(a) * 1.2, .04, 2.4 + Math.sin(a)); toyCar.rotation.y = -a; toyCar.userData.grooveY = null; grooveModel(toyCar, 1, .8, .12); if (tvOn) scr.color.setHSL((performance.now() / 1500) % 1, .55, .5); else scr.color.set('#202428'); } };
   },
 };
 
@@ -302,8 +314,18 @@ export const WILLIAM_INSIDE = {
     const bl = ['#e5373a', '#ffd23a', '#41a7f4', '#5ccf66'].map((c, i) => kit.ball(.16, c, Math.cos(i * 1.6) * .22, .5, Math.sin(i * 1.6) * .22, balls));
     ctx.collide(-5.6, 2.6, .5);
     ctx.prop(balls, 'custom', { word: 'BALLER', h: .9, r: 1.4, use: () => { ctx.sofia.act('reach', .5); bl.forEach((b, i) => setTimeout(() => { ctx.engine.poke(b, 'hop', { amp: 2.2 }); sfx.boing(); }, i * 120)); } });
+    // Where the children play: the bed, the drum, the dinosaurs, the bean bag, the toy box, the train, the balls.
+    const play = [
+      { type: 'hop', x: 4.9, z: -2.2, every: .6, dur: 3.2, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
+      { type: 'act', x: -3.6, z: -2.4, h: 0, act: 'reach', actDur: .35, every: .45, dur: 3, beat: () => { sfx.pop(); ctx.engine.poke(drum, 'squash', { amp: .3 }); } },
+      { type: 'act', x: -1, z: 2.4, h: 0, act: 'reach', every: 1.6, beat: (a, i) => { dinos.children.forEach((d, k) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .6 }), k * 120)); if (i === 1) babble('raaah', .5); } },
+      { type: 'sit', x: -5, z: -1.1, h: Math.PI, y: .45, dur: 5 },
+      { type: 'act', x: 1.6, z: -2.6, h: 0, act: 'reach', every: 1.6, beat: () => ctx.engine.poke(lid, 'none', { dur: 1, fn: (o, k) => { o.rotation.x = -Math.sin(k * Math.PI) * 1.2; } }) },
+      { type: 'act', x: 2.6, z: 3.5, h: 0, act: 'clap', every: 1.8, beat: () => { trainSpeed = 2.2; setTimeout(() => { trainSpeed = .7; }, 1200); } },
+      { type: 'act', x: -5.6, z: 3.5, h: 0, act: 'hop', actDur: .5, every: 1.2, beat: () => bl.forEach(b => ctx.engine.poke(b, 'hop', { amp: 1.2 })) },
+    ];
     let t = 0;
-    return { ...R.info, update(dt) {
+    return { ...R.info, play, update(dt) {
       R.tick(); t += dt; rocket.rotation.y = Math.sin(t * .6) * .5;
       ta += dt * trainSpeed; cars.forEach((c, i) => { const a = ta - i * .42; c.position.set(2.6 + Math.cos(a) * 1.5, .04, 2.3 + Math.sin(a) * .9); c.rotation.y = -Math.atan2(Math.cos(a) * .9, -Math.sin(a) * 1.5); });
       if (stars.visible) starMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * .4;
@@ -392,8 +414,20 @@ export const VILDE_INSIDE = {
     ctx.collide(3.45, -3.95, .35);
     let mbT0 = -1; const TUNE = [784, 659, 698, 784, 1047, 988, 880, 784, 698, 659, 587, 523];
     ctx.prop(mbT, 'custom', { word: 'SPILLEDÅSE', x: 3.45, z: -3.1, h: 1.2, r: 1.3, use: (p, fx) => { if (mbT0 >= 0) return; ctx.sofia.act('reach', .5); mbT0 = 0; ball2.visible = true; TUNE.forEach((f, i) => setTimeout(() => sfx.piano(f * 2), i * 260)); setTimeout(() => fx.emote(p, '🩰'), 400); } });
+    // Where the children play: the piano, the tea party, the teddy, the mirror, the rug, the doll's house, the bed.
+    const SCALE = [523, 587, 659, 698, 784, 880];
+    const play = [
+      { type: 'sit', x: 1.8, z: -2.75, h: 0, y: .5, every: .38, dur: 5, beat: () => sfx.piano(SCALE[Math.floor(Math.random() * SCALE.length)]) },
+      { type: 'sit', x: -3.2, z: 1.6, h: -Math.PI / 2, y: .5, every: 1.8, dur: 6, beat: () => ctx.engine.poke(pot, 'wobble', { amp: .5 }) },
+      { type: 'sit', x: -.4, z: 1.6, h: Math.PI / 2, y: .5, every: 2.2, dur: 6, beat: () => cups.forEach(c => ctx.engine.poke(c, 'hop', { amp: .4 })) },
+      { type: 'act', x: -1.6, z: -2.6, h: 0, act: 'reach', actDur: .8, every: 1.8, beat: () => ctx.engine.poke(ted, 'squash', { amp: .5 }) },
+      { type: 'act', x: 5.7, z: .8, h: -Math.PI / 2, act: 'spin', actDur: 1, every: 1.6 },
+      { type: 'act', x: 1.8, z: 1.4, h: Math.PI, act: 'dance', actDur: 2, every: 2.1 },
+      { type: 'act', x: -4.4, z: -2.5, h: 0, act: 'reach', every: 1.6, beat: () => ctx.engine.poke(dh, 'wobble', { amp: .2 }) },
+      { type: 'hop', x: 5.1, z: -2.2, every: .6, dur: 3, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
+    ];
     return {
-      ...R.info,
+      ...R.info, play,
       leave: () => dressUp(0), // the crown or tiara stays in the chest
       update(dt) { R.tick(); if (mbT0 >= 0) { mbT0 += dt; ball2.rotation.y += dt * 4; if (mbT0 > TUNE.length * .26 + .4) { mbT0 = -1; ball2.visible = false; } } },
     };

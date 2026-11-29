@@ -403,7 +403,8 @@ export function createEngine({ canvas }) {
     // The friends who live here potter about, turn to look at Sofia when she comes close, and wave.
     for (const n of npcs) {
       const a = n.actor, dS = Math.hypot(sofia.pos.x - a.pos.x, sofia.pos.z - a.pos.z);
-      if (n.still) { a.speed = 0; if (dS < 5) a.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3)); }
+      if (n.playing) { /* playing in the room: play.js moves it */ }
+      else if (n.still) { a.speed = 0; if (dS < 5) a.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3)); }
       else if (dS < 3.2) { n.goal = null; a.speed = lerp(a.speed, 0, Math.min(1, dt * 8)); a.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 4)); if (!n.greeted) { n.greeted = true; a.waveT = 1.2; } }
       else {
         if (dS > 6) n.greeted = false;
@@ -443,6 +444,9 @@ export function createEngine({ canvas }) {
     setDay(t) { dayT = t; },
     setSunYaw(y = 0) { sunYaw = y; },
     setDrawing(on) { drawing = !!on; },
+    // A way from one point to another round what is in the way (the same way-finding as Sofia's): the points to walk through, the last
+    // the nearest free point to the end (play.js: the children going from toy to toy).
+    findWay(x0, z0, x1, z1) { const p = plan(x0, z0, x1, z1); return p ? [...p.route.map(q => ({ x: q.x, z: q.z })), { x: p.end.x, z: p.end.z }] : [{ x: x1, z: z1 }]; },
     setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
     crossfade,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },

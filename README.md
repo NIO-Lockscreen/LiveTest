@@ -44,6 +44,11 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   fullt, blir den som ble med først igjen i rommet som gjest: den går rundt der, står som «Er her» i mobilen, og hun kan snakke med den og
   ta den med igjen. Gjestene går hjem når hun kjører et annet sted, og personene om natta; kjæledyrene blir). Om natta sover alle, og da sier mobilen det.
 - **William og Vilde** er fem år, som Sofia. William har oransje hår og fregner og bor i et hvitt hus med trampoline i hagen. Vilde har blondt hår i hestehale og bor i et rødt hus med et blomsterbed foran. Trykk på dem og velg 🎲 LEKE for leken deres; etterpå spør de om de kan bli med.
+- **Vennene blir med inn og leker**: den som bor på et sted, blir alltid med inn når Sofia går inn (Vilde, William, Ludvig, Fido i
+  barnehagen, grisen i låven, anda og kyllingen i kiosken, Stjerne i ishallen). Hos Ludvig, William og Vilde leker barna i rommet på egen
+  hånd, både verten og barna som er med henne: de går rundt møblene fra lek til lek, sitter i sofaen og ser på TV, hopper i senga, slår på
+  trommen, spiller piano, har teselskap, snurrer foran speilet og danser på teppet, og hviler litt imellom. Kjæledyrene går rundt i rommet
+  (de som er med henne, følger henne). Går hun ut, blir barna som er med henne, med ut igjen.
 - **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.
 - **Grisen** bor på Bondegården og vil gjerne være med på tur.

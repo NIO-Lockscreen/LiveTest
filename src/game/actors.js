@@ -147,6 +147,7 @@ export function createParty(T, scene) {
       if (!trail.length) this.reset(sofia.pos, sofia.heading || 0);
       record(sofia.pos);
       members.forEach((m, i) => {
+        if (m.free) { m.update(dt, time); return; } // off playing in the room (play.js)
         const gap = lead + 1.25 + i * 1.1, q = pointBehind(gap);
         const dx = q.x - m.pos.x, dz = q.z - m.pos.z, d = Math.hypot(dx, dz);
         const dS = Math.hypot(sofia.pos.x - m.pos.x, sofia.pos.z - m.pos.z);

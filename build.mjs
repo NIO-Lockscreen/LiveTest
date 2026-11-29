@@ -22,7 +22,7 @@ const MODULES = [
   // The game.
   'game/util.js', 'game/save.js', 'game/words.js', 'game/audio.js', 'game/look.js', 'game/props.js', 'game/tractor.js', 'game/pram.js', 'game/kids.js', 'game/actors.js',
   'game/engine.js', 'game/ui.js', 'game/bag.js', 'game/paint.js', 'game/boombox.js', 'game/score.js', 'game/interact.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/home.js', 'game/meal.js',
-  'game/interiors.js', 'game/places.js', 'game/drive.js', 'game/main.js',
+  'game/interiors.js', 'game/places.js', 'game/drive.js', 'game/play.js', 'game/main.js',
 ];
 
 function wrapThree(code) {
