@@ -109,6 +109,13 @@ server.listen(0, async () => {
     await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('vilde'), null, { timeout: 15000 }).catch(() => { });
     check(await S(() => window.sofiaby.SAVE.party.includes('vilde') && !document.querySelector('.phonecall')), 'calling Vilde on the phone: she comes over and is with her');
     await page.waitForTimeout(600);
+    // Calling one more than can come along: the one who came first stays on in the room as a guest.
+    await S(() => { const s = window.sofiaby; for (const k of ['kylling', 'gris', 'william']) s.SAVE.friends[k].met = true; s.SAVE.party = ['kylling', 'gris', 'vilde']; s.enterPlace(s.HOUSE); });
+    await S(() => window.sofiaby.GAME.phone()); await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 4000 });
+    await page.click('#panelBody .card:has-text("WILLIAM")');
+    await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('william'), null, { timeout: 15000 }).catch(() => { }); await page.waitForTimeout(400);
+    check(await S(() => { const s = window.sofiaby; return s.SAVE.party.length === 3 && !s.SAVE.party.includes('kylling') && s.SAVE.guests.includes('kylling') && s.engine.npcs.some(n => n.id === 'kylling'); }), 'one friend too many on the phone: the first stays in the room as a guest');
+    await S(() => { const s = window.sofiaby; s.SAVE.guests = []; s.SAVE.party = []; s.engine.party.set([]); });
     // Five pictures hang at home (a sixth pushes the oldest out); a tap on one shows it, and FJERN takes it down.
     await S(() => { const s = window.sofiaby, p = s.SAVE.paintings[0]; s.SAVE.paintings = [p, p, p, p, p, p].slice(0, 5); s.GAME.onPainting?.(p); });
     check(await S(() => window.sofiaby.engine.props.filter(p => p.word === 'BILDE').length === 5), 'five picture frames on the wall at home');

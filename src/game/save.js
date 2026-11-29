@@ -57,7 +57,7 @@ export function freshSave() {
     unlocked: { car: true }, ride: 'car', colour: '#14171c', skin: null, behind: 'none', horn: true, hover: false,
     visits: {}, rounds: {}, kindergartenRewards: 0,
     friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { met: false, hearts: 0, fedDay: 0, gifts: 0 }])),
-    party: [], pantry: [],
+    party: [], guests: [], pantry: [],
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
@@ -76,6 +76,7 @@ export function loadSave() {
       replaceSave({ ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) }, level: { ...base.level, ...(s.level || {}) },
         friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { ...base.friends[k], ...((s.friends || {})[k] || {}) }])) });
       SAVE.party = (SAVE.party || []).filter(k => FRIENDS[k] && SAVE.friends[k].met).slice(0, PARTY_MAX);
+      SAVE.guests = Array.isArray(SAVE.guests) ? SAVE.guests.filter(k => FRIENDS[k] && !SAVE.party.includes(k)) : [];
       // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
       if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
       SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 5) : [];

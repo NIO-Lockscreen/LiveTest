@@ -63,7 +63,7 @@ export const HOME = {
     ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], enter: { x: 7.2, z: -3.3 }, action: () => GAME.goIn(GARAGE_INSIDE) });
     ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
-    if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
+    if (!SAVE.party.includes('pusen') && !SAVE.guests?.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
     return {
       spawn: { x: 0, z: -1.6, heading: Math.PI }, arrive: { x: 4.5, z: 2.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
@@ -224,6 +224,12 @@ export const HOUSE = {
     // The front door, front left.
     ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
+    // Friends visiting: those who stayed in the room when she called more friends than can come along. They wander about the room; talk to
+    // one to take them along again. (They go home when she drives off, and the persons at night.)
+    (SAVE.guests || []).filter(id => !SAVE.party.includes(id) && !ctx.engine.npcs.some(n => n.id === id)).forEach((id, i) => {
+      const [x, z] = [[-1.4, 1.4], [1.6, 2], [-2.8, 2.4], [2.8, .6], [0, 3], [-3.8, .6], [1, -.4], [-1, -.6]][i % 8];
+      ctx.npc(id, x, z, { wander: 2.2, talk: n => GAME.talkFriend(id, n) });
+    });
     return {
       spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
       bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,

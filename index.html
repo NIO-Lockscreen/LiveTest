@@ -2230,7 +2230,7 @@ function freshSave() {
     unlocked: { car: true }, ride: 'car', colour: '#14171c', skin: null, behind: 'none', horn: true, hover: false,
     visits: {}, rounds: {}, kindergartenRewards: 0,
     friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { met: false, hearts: 0, fedDay: 0, gifts: 0 }])),
-    party: [], pantry: [],
+    party: [], guests: [], pantry: [],
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
@@ -2249,6 +2249,7 @@ function loadSave() {
       replaceSave({ ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) }, level: { ...base.level, ...(s.level || {}) },
         friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { ...base.friends[k], ...((s.friends || {})[k] || {}) }])) });
       SAVE.party = (SAVE.party || []).filter(k => FRIENDS[k] && SAVE.friends[k].met).slice(0, PARTY_MAX);
+      SAVE.guests = Array.isArray(SAVE.guests) ? SAVE.guests.filter(k => FRIENDS[k] && !SAVE.party.includes(k)) : [];
       // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
       if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
       SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 5) : [];
@@ -4927,7 +4928,7 @@ const HOME = {
     ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], enter: { x: 7.2, z: -3.3 }, action: () => GAME.goIn(GARAGE_INSIDE) });
     ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
-    if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
+    if (!SAVE.party.includes('pusen') && !SAVE.guests?.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
     return {
       spawn: { x: 0, z: -1.6, heading: Math.PI }, arrive: { x: 4.5, z: 2.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
@@ -5088,6 +5089,12 @@ const HOUSE = {
     // The front door, front left.
     ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
     if (!SAVE.party.includes('pusen') && GAME.isEvening?.()) ctx.npc('pusen', -1.6, .8, { still: true, talk: n => GAME.talkFriend('pusen', n) });
+    // Friends visiting: those who stayed in the room when she called more friends than can come along. They wander about the room; talk to
+    // one to take them along again. (They go home when she drives off, and the persons at night.)
+    (SAVE.guests || []).filter(id => !SAVE.party.includes(id) && !ctx.engine.npcs.some(n => n.id === id)).forEach((id, i) => {
+      const [x, z] = [[-1.4, 1.4], [1.6, 2], [-2.8, 2.4], [2.8, .6], [0, 3], [-3.8, .6], [1, -.4], [-1, -.6]][i % 8];
+      ctx.npc(id, x, z, { wander: 2.2, talk: n => GAME.talkFriend(id, n) });
+    });
     return {
       spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
       bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,
@@ -6820,17 +6827,21 @@ function meet(id) {
 function joinParty(id) {
   if (SAVE.party.includes(id)) return;
   // Full: the one who came along first waves goodbye and goes (home, or stays here if this is where they live), and makes room.
-  if (SAVE.party.length >= PARTY_MAX) { const old = SAVE.party[0]; ui.emote(friendActor(old), '👋', 1400); leaveParty(old); }
+  // (At home in the house she stays on in the room as a guest: calling more friends than can come along fills the room.)
+  if (SAVE.party.length >= PARTY_MAX) { const old = SAVE.party[0]; ui.emote(friendActor(old), '👋', 1400); leaveParty(old, { stay: true }); }
+  SAVE.guests = (SAVE.guests || []).filter(x => x !== id);
   const n = engine.removeNpc(id); const a = friendActor(id);
   if (!n) a.pos.set(engine.sofia.pos.x + 1, 0, engine.sofia.pos.z + 1);
   engine.scene.add(a.group); SAVE.party.push(id); persist(); syncParty();
   ui.emote(a, '🎵'); a.act('hop'); sfx.boing();
 }
-function leaveParty(id, { toHome = true } = {}) {
+function leaveParty(id, { toHome = true, stay = false } = {}) {
   SAVE.party = SAVE.party.filter(x => x !== id); persist();
   const a = friendActor(id); engine.scene.remove(a.group); syncParty();
-  // At their own place they stay as one who lives here; elsewhere they go home.
+  // At their own place they stay as one who lives here; making room in the house at home, they stay in the room as a guest (stay);
+  // elsewhere they go home.
   if (place.id === FRIENDS[id].home && !inside) engine.addNpc(id, a.pos.x, a.pos.z, { wander: 2.5, talk: n => talkFriend(id, n) });
+  else if (stay && engine.level?.id === HOUSE.id) { SAVE.guests = [...new Set([...(SAVE.guests || []), id])]; persist(); engine.addNpc(id, a.pos.x, a.pos.z, { wander: 2.2, talk: n => talkFriend(id, n) }); }
   else if (toHome) ui.toast(`${FRIENDS[id].emoji} ${FRIENDS[id].name} gikk hjem.`);
 }
 function syncParty() {
@@ -7004,6 +7015,7 @@ async function enterCar() {
     ui, places: PLACES, here: place.id, night: isNight(),
     onPick: async dest => {
       ui.setActions([]); engine.setInput(false);
+      if (place.id === 'hjem' && SAVE.guests?.length) { SAVE.guests = []; persist(); } // the friends visiting go home when she drives off
       let drive = null;
       await ui.fade(async () => { sfx.door(); drive = driveTo({ engine, ui, vehicle, place: dest, party: engine.party, onHorn: honk }); tune(); });
       await drive;
@@ -7115,7 +7127,7 @@ GAME.phone = () => {
     body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Hvem vil du ringe?</div>'));
     const g = el('div', 'grid'); body.appendChild(g);
     for (const id of met) {
-      const F = FRIENDS[id], here = SAVE.party.includes(id);
+      const F = FRIENDS[id], here = SAVE.party.includes(id) || engine.npcs.some(n => n.id === id && engine.level?.id === HOUSE.id);
       const c = el('button', 'card' + (here ? ' locked' : ''), `<span class="e">${F.emoji}</span><span class="t">${F.name}</span><span class="s">${here ? 'Er her' : '📞 RING'}</span>`);
       c.onclick = () => { if (here) { sfx.wrong(); ui.toast(`${F.emoji} ${F.name} er her allerede!`); return; } sfx.tap(); close(); callFriend(id); };
       g.appendChild(c);
@@ -7373,6 +7385,7 @@ async function sleep() {
     // Ludvig, William and Vilde go home to sleep at their places; the pets stay over.
     for (const id of SAVE.party.filter(isPerson)) engine.scene.remove(friendActor(id).group);
     SAVE.party = SAVE.party.filter(id => !isPerson(id));
+    SAVE.guests = (SAVE.guests || []).filter(id => !isPerson(id));
     for (const id of SAVE.party) friendActor(id).action = null;
     SAVE.day++; SAVE.t = 0; SAVE.brushedMorning = false; SAVE.brushedEvening = false;
     saidMorning = saidEvening = saidNight = false; persist(true);
