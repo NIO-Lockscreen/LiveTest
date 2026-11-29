@@ -190,7 +190,9 @@ server.listen(0, async () => {
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');
-    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 8000 }); await page.click('#bannerOk'); await page.waitForTimeout(400);
+    // (Its card may have come already, when the stars from William's and Vilde's games passed 12.)
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 4000 }).catch(() => { }); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk'); await page.waitForTimeout(400);
+    check(await S(() => !!window.sofiaby.SAVE.unlocked.boombox), 'the boombox is unlocked at 12 stars');
     check(await S(() => { const s = window.sofiaby.SAVE; return s.ride === 'cat' && s.unlocked.cat && s.stars === 40; }), 'buying the cat in the garage: 60 stars, and the car is the cat');
     await S(() => { window.sofiaby.GAME.chooseRide('car'); window.sofiaby.GAME.chooseColour('SVART'); }); await page.waitForTimeout(300);
     check(await S(() => window.sofiaby.SAVE.ride === 'car' && window.sofiaby.SAVE.colour === '#14171c'), 'a tap on the car model and the black paint: back to the black car');
