@@ -372,6 +372,50 @@ GAME.viewPainting = i => {
   });
 };
 
+// ---------- the phone at home ----------
+// Her white mobile on the dresser: the contacts are the friends she has met (a picture and the name to read). She calls one: it rings,
+// they answer on the screen and say they are coming, and a moment later they come in through the door and are with her (if three are
+// already with her, the one who came first goes home). At night they are all asleep.
+const PHONE_HI = { kylling: 'Pip pip! Hei, Sofia!', ludvig: 'Hei, Sofia! Det er Ludvig!', william: 'Hei! Det er William!', vilde: 'Hei, Sofia! Det er Vilde!', gris: 'Nøff! Hallo?', pusen: 'Mjau? Hallo?', anda: 'Kvakk! Hallo!', fido: 'Voff! Hallo?', stjerne: 'Ihihi! Hallo!' };
+GAME.phone = () => {
+  if (busy || mg.active) return;
+  const met = Object.keys(FRIENDS).filter(id => SAVE.friends[id]?.met);
+  sfx.tap(); GAME.phoneGlow?.(true);
+  ui.panel('📱 RING EN VENN', (body, close) => {
+    if (!met.length) { body.appendChild(el('div', 'emptybag', 'Du har ingen å ringe ennå.<br><small>Møt vennene dine først, så kommer de i mobilen.</small>')); return; }
+    body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Hvem vil du ringe?</div>'));
+    const g = el('div', 'grid'); body.appendChild(g);
+    for (const id of met) {
+      const F = FRIENDS[id], here = SAVE.party.includes(id);
+      const c = el('button', 'card' + (here ? ' locked' : ''), `<span class="e">${F.emoji}</span><span class="t">${F.name}</span><span class="s">${here ? 'Er her' : '📞 RING'}</span>`);
+      c.onclick = () => { if (here) { sfx.wrong(); ui.toast(`${F.emoji} ${F.name} er her allerede!`); return; } sfx.tap(); close(); callFriend(id); };
+      g.appendChild(c);
+    }
+  }, () => GAME.phoneGlow?.(false));
+};
+async function callFriend(id) {
+  const F = FRIENDS[id], s = engine.sofia;
+  busy = true; engine.setInput(false); engine.stop(); ui.setActions([]); GAME.phoneGlow?.(true);
+  s.act('reach', .6);
+  const call = el('div', 'phonecall', `<div class="scr"><div class="who">${F.emoji}</div><div class="name">${F.name}</div><div class="st">RINGER …</div></div>`);
+  document.body.appendChild(call); requestAnimationFrame(() => call.classList.add('on'));
+  const st = call.querySelector('.st'), say = (text, ms) => { st.textContent = text; if (VOICE[id]) sfx.animal(VOICE[id]); else babble(text, F.pitch); return wait(ms); };
+  for (let i = 0; i < 2; i++) { sfx.ring(); await wait(1300); }
+  if (isNight()) await say(`Zzz … ${F.name} sover. Ring i morgen!`, 2400);
+  else { sfx.pop(); await say(PHONE_HI[id] || 'Hallo?', 1700); await say(pick(['Jeg kommer!', 'Jeg kommer nå!', 'Ja! Jeg kommer!']), 1500); }
+  call.classList.remove('on'); setTimeout(() => call.remove(), 400); GAME.phoneGlow?.(false);
+  if (!isNight()) {
+    await wait(900);
+    // In through the door (the room's door out, or the house's door when she is outside), and over to her.
+    const d = engine.things.find(t => t.id === 'out' || t.id === 'door'); if (d?.door) engine.poke(d.door, 'open'); sfx.door();
+    joinParty(id); heartUp(id, 'tur');
+    const a = friendActor(id); if (d) { a.pos.set(d.x + (inside ? -.2 : 0), 0, d.z); a.face(s.pos.x, s.pos.z); }
+    ui.emote(a, '👋', 1500);
+    setTimeout(() => ui.talk(a, { name: F.name, text: pick(['Hei, Sofia!', 'Her er jeg!', 'Hei! Jeg kom!']), pitch: F.pitch, sound: !VOICE[id], ms: 1800 }), 900);
+  }
+  busy = false; engine.setInput(true); engine.refreshNear();
+}
+
 // ---------- the garage: everything from the car game ----------
 // In the garage (interiors.js) every ride stands as a model and every paint as a tin: tap one to choose it, or to buy it with stars.
 // The menu (GAME.garage, at the workbench) has the same and the rest: the trail, the bubbles, the horn and the hover car.

@@ -196,6 +196,13 @@ export const HOUSE = {
     kit.box(2.4, 1.1, .6, '#a0683f', -1.4, 0, -4.1, group); kit.box(2.2, .06, .5, '#c48a5a', -1.4, .55, -4.05, group);
     ['#ff7aa8', '#ffd34d', '#7fc7ff', '#7fd26b'].forEach((c, i) => { const b = kit.ball(.16, c, -2.2 + i * .5, 1.27, -4.1, group); ctx.prop(b, 'toy', { word: 'BALL', x: -2.2 + i * .5, z: -3.3, h: 1.5, r: 1.6, anim: 'hop' }); });
     ctx.wall(-2.7, -4.6, -.1, -3.7);
+    // Her white mobile phone, lying on the dresser: RINGE, and she can call a friend she has met to come over (GAME.phone, main.js).
+    const phone = new T.Group(); phone.position.set(-.42, 1.1, -3.98); phone.rotation.y = .35; group.add(phone);
+    kit.box(.26, .03, .48, kit.mat('#fbfbf9', { rough: .3 }), 0, 0, 0, phone);
+    const screen = kit.mat('#1c1f24', { rough: .15, emissive: '#7fd0ff' }); kit.box(.22, .006, .4, screen, 0, .03, 0, phone);
+    kit.ball(.012, '#3a3f45', 0, .034, -.215, phone);
+    GAME.phoneGlow = on => { screen.emissiveIntensity = on ? 1.2 : 0; };
+    ctx.thing({ id: 'phone', x: -.4, z: -2.9, r: 1.6, h: 1.5, sign: 'MOBIL', emoji: '📱', label: 'RINGE', cls: 'sky', obj: phone, anim: 'wobble', action: () => GAME.phone() });
     const lampG = new T.Group(); group.add(lampG);
     kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
     // The boombox (a reward, at 12 stars): on the floor under the window, hot pink, with two speakers that pump to the beat, a cassette deck,

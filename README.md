@@ -36,6 +36,9 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   enhjørningen, T-rexen og edderkoppen) sitter hun oppå ryggen og holder seg fast, med musefletter som blafrer i farta. I ballongen står hun i kurven.
   I bilen, drosjen, brannbilen og raketten er hun inni. Når bilen er parkert, er hun ute og går.
 - **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
+- **Mobilen** 📱: en hvit mobil ligger på kommoden hjemme (RINGE). Kontaktene er vennene hun har møtt, med bilde og navn å lese. Hun ringer
+  en: det ringer, vennen svarer på skjermen («Hei! Det er William!», «Jeg kommer!»), og litt etter kommer vennen inn døra og er med henne (er det
+  fullt, går den som ble med først). Om natta sover alle, og da sier mobilen det.
 - **William og Vilde** er fem år, som Sofia. William har oransje hår og fregner og bor i et hvitt hus med trampoline i hagen. Vilde har blondt hår i hestehale og bor i et rødt hus med et blomsterbed foran. Trykk på dem og velg 🎲 LEKE for leken deres; etterpå spør de om de kan bli med.
 - **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.

@@ -238,6 +238,14 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 #grownStart{position:absolute;bottom:calc(14px + var(--safe-b));left:calc(14px + var(--safe-l));font-size:16px;font-weight:800;color:var(--ink2);background:rgba(255,255,255,.55);border:0;border-radius:16px;padding:8px 14px;font-family:inherit;}
 #clock.hold{box-shadow:0 0 0 5px #ffd23a;transition:box-shadow 3s linear;}
 #grown{z-index:70;}
+/* the phone call: her white mobile, big in the middle of the screen, with the friend on it */
+.phonecall{position:fixed;left:50%;top:50%;z-index:45;width:min(62vw,280px);aspect-ratio:9/17;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;
+  background:#fbfbf9;border-radius:40px;padding:14px;box-shadow:0 14px 40px rgba(60,40,20,.35),inset 0 0 0 2px #e6e2da;pointer-events:none;}
+.phonecall.on{transform:translate(-50%,-50%) scale(1);opacity:1;}
+.phonecall .scr{height:100%;border-radius:28px;background:linear-gradient(170deg,#3a6fd6,#7f5fd6 60%,#c46ab0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:16px;}
+.phonecall .who{font-size:min(20vw,96px);animation:wobble 1.2s ease-in-out infinite;}
+.phonecall .name{font-size:28px;font-weight:900;letter-spacing:2px;}
+.phonecall .st{font-size:21px;font-weight:800;min-height:2.6em;}
 body.standalone .fsbtn{display:none!important;}
 
 /* grown-up menu */

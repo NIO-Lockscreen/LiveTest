@@ -95,6 +95,14 @@ server.listen(0, async () => {
     check(await page.$eval('.paintwrap canvas', c => { const d = c.getContext('2d').getImageData(Math.floor(c.width * .9), Math.floor(c.height * .9), 1, 1).data; return d[2] > 200 && d[0] < 120; }), 'the paint bucket fills the paper with the colour');
     await page.click('.painttop .btn:not(.grey)'); await page.waitForTimeout(800);
     check(await S(() => window.sofiaby.SAVE.paintings.length === 1 && window.sofiaby.SAVE.paintings[0].startsWith('data:image/jpeg')), 'painting at the easel: the picture is kept');
+    // The white phone on the dresser at home: the contacts are the friends she has met; she calls Vilde, and Vilde comes in and is with her.
+    await S(() => { const s = window.sofiaby; s.SAVE.friends.vilde.met = true; s.SAVE.party = []; s.engine.party.set([]); s.enterPlace(s.HOUSE); });
+    await S(() => window.sofiaby.GAME.phone()); await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 4000 });
+    check(await S(() => [...document.querySelectorAll('#panelBody .card .t')].map(t => t.textContent).includes('VILDE')), 'the phone lists the friends she has met');
+    await page.click('#panelBody .card:has-text("VILDE")');
+    await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('vilde'), null, { timeout: 15000 }).catch(() => { });
+    check(await S(() => window.sofiaby.SAVE.party.includes('vilde') && !document.querySelector('.phonecall')), 'calling Vilde on the phone: she comes over and is with her');
+    await page.waitForTimeout(600);
     // Five pictures hang at home (a sixth pushes the oldest out); a tap on one shows it, and FJERN takes it down.
     await S(() => { const s = window.sofiaby, p = s.SAVE.paintings[0]; s.SAVE.paintings = [p, p, p, p, p, p].slice(0, 5); s.GAME.onPainting?.(p); });
     check(await S(() => window.sofiaby.engine.props.filter(p => p.word === 'BILDE').length === 5), 'five picture frames on the wall at home');
