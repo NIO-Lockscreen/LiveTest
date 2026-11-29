@@ -7065,7 +7065,7 @@ const __m_game_play_js=(function(){
 // between beats), dur (seconds), beat(actor, i) (what happens on each beat: a toy moves, a sound) }.
 function createPlay({ engine }) {
   const state = new Map(); // actor -> { phase, t, spot, path, beat, i, npc }
-  let levelId = null;
+  let levelInfo = null; // the room as built: a new one each time a room is entered, even the same room again
   function release(a) {
     const st = state.get(a); state.delete(a);
     if (a.seat != null) a.stand();
@@ -7082,8 +7082,8 @@ function createPlay({ engine }) {
     st.phase = 'go';
   }
   function update(dt, time) {
-    const lv = engine.level?.id, spots = engine.info?.play;
-    if (lv !== levelId) { for (const a of [...state.keys()]) release(a); levelId = lv; }
+    const info = engine.info, spots = info?.play;
+    if (info !== levelInfo) { for (const a of [...state.keys()]) release(a); levelInfo = info; }
     if (!spots?.length) return;
     // Who plays: the friend who lives here, and the children who came in with her.
     const now = new Map();
@@ -7092,6 +7092,7 @@ function createPlay({ engine }) {
     for (const a of [...state.keys()]) if (!now.has(a)) release(a);
     for (const [a, npc] of now) {
       let st = state.get(a);
+      if (st && st.npc !== npc) { release(a); st = null; } // made again (a new npc record for the same friend)
       if (!st) { st = { phase: 'rest', t: .6 + Math.random() * 1.5, spot: null, path: [], npc }; state.set(a, st); a.free = true; if (npc) npc.playing = true; }
       if (st.phase === 'rest') {
         a.speed = 0; st.t -= dt;
