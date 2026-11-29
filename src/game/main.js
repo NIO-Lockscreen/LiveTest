@@ -91,7 +91,8 @@ function meet(id) {
 }
 function joinParty(id) {
   if (SAVE.party.includes(id)) return;
-  if (SAVE.party.length >= PARTY_MAX) { ui.toast(`Bare ${PARTY_MAX} venner kan bli med samtidig.`); return; }
+  // Full: the one who came along first waves goodbye and goes (home, or stays here if this is where they live), and makes room.
+  if (SAVE.party.length >= PARTY_MAX) { const old = SAVE.party[0]; ui.emote(friendActor(old), '👋', 1400); leaveParty(old); }
   const n = engine.removeNpc(id); const a = friendActor(id);
   if (!n) a.pos.set(engine.sofia.pos.x + 1, 0, engine.sofia.pos.z + 1);
   engine.scene.add(a.group); SAVE.party.push(id); persist(); syncParty();
@@ -189,9 +190,9 @@ async function play(id, opts) {
   if (id === 'skriv' && res.stars > 0) { const next = KINDERGARTEN_REWARDS.find(u => !has(u)); if (next) { await ui.talk(friendActor('fido'), { name: 'FIDO', text: 'Voff! Så fint du skrev! Her er en premie.', pitch: .95 }); await unlock(next); } heartUp('fido', 'spill'); }
   if (id === 'fiske' && (SAVE.rounds.fiske || 0) >= 2 && !has('duck')) await unlock('duck');
   if (id === 'fiske') heartUp('anda', 'spill');
-  if (id === 'hopp' || id === 'blomster') { const who = id === 'hopp' ? 'william' : 'vilde'; heartUp(who, 'spill'); if (!SAVE.party.includes(who) && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor(who), { name: FRIENDS[who].name, text: id === 'hopp' ? 'Det var kjempegøy! Kan jeg bli med deg?' : 'Så fine blomster! Kan jeg bli med deg?', pitch: FRIENDS[who].pitch, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty(who); } }
+  if (id === 'hopp' || id === 'blomster') { const who = id === 'hopp' ? 'william' : 'vilde'; heartUp(who, 'spill'); if (!SAVE.party.includes(who)) { const r = await ui.talk(friendActor(who), { name: FRIENDS[who].name, text: id === 'hopp' ? 'Det var kjempegøy! Kan jeg bli med deg?' : 'Så fine blomster! Kan jeg bli med deg?', pitch: FRIENDS[who].pitch, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty(who); } }
   if (id === 'simon') { heartUp('ludvig', 'spill'); if (!SAVE.party.includes('ludvig')) { const r = await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Det var gøy! Kan jeg bli med deg hjem og spise?', pitch: 1.15, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('ludvig'); } }
-  if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris') && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
+  if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris')) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
   if (id === 'rakett' && !has('rocket')) await unlock('rocket');
   if (id === 'gard' && (SAVE.rounds.gard || 0) >= 2 && !has('tractor')) { await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Du har gitt dyra mat to ganger. Traktoren er din!', pitch: .7 }); await unlock('tractor'); }
 }
@@ -318,7 +319,7 @@ GAME.goIn = async def => {
   // Going in to Ludvig: he comes in with her (and so he is with her afterwards, to come home with her).
   if (def.outer === 'ludvig' && !SAVE.party.includes('ludvig') && !isNight()) {
     const L = engine.npcs.find(n => n.id === 'ludvig');
-    if (L && SAVE.party.length < PARTY_MAX) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
+    if (L) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
   }
   await wait(420); await ui.fade(() => { enterPlace(def); throughDoor(); });
   doorBusy = false; engine.setInput(true);
@@ -350,10 +351,24 @@ GAME.paint = async () => {
   const url = await painter.open();
   busy = false; engine.setInput(true); engine.refreshNear();
   if (!url) return;
-  SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 4); persist();
+  SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 5); persist(); // the five newest hang at home
   GAME.onPainting?.(url);
   sfx.fanfare(); ui.confetti(30); engine.sofia.act('hop'); ui.talk(engine.sofia, { text: pick(['Se, jeg har malt!', 'Så fint det ble!', 'Det skal henge på veggen!']), ms: 2200 });
   for (const id of SAVE.party) { const a = friendActor(id); setTimeout(() => { a.act('hop'); ui.emote(a, pick(['😍', '👏', '⭐'])); }, 400); }
+};
+
+// A picture on the wall at home, tapped: shown big, to keep or take down (the others move up; the easel shows the newest).
+GAME.viewPainting = i => {
+  const url = SAVE.paintings?.[i]; if (!url || busy) { if (!url) GAME.paint(); return; }
+  sfx.pop();
+  ui.panel('BILDET DITT', (body, close) => {
+    const img = el('img'); img.src = url; img.style.cssText = 'display:block;width:auto;height:auto;max-width:min(70vw,520px);max-height:46vh;margin:0 auto 16px;border:10px solid #a0683f;border-radius:8px;background:#fff;'; body.appendChild(img);
+    const row = el('div', 'row'); row.style.justifyContent = 'center'; body.appendChild(row);
+    const keep = el('button', 'btn sky', '✓ BEHOLD'), drop = el('button', 'btn pink', '🗑️ FJERN');
+    keep.onclick = () => { sfx.tap(); close(); };
+    drop.onclick = () => { sfx.whoosh(); close(); SAVE.paintings = SAVE.paintings.filter((_, k) => k !== i); persist(); GAME.onPainting?.(SAVE.paintings[0]); ui.toast('🖼️ Bildet er tatt ned.', 2000); };
+    row.append(keep, drop);
+  });
 };
 
 // ---------- the garage: everything from the car game ----------

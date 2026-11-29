@@ -2243,7 +2243,7 @@ function loadSave() {
       SAVE.party = (SAVE.party || []).filter(k => FRIENDS[k] && SAVE.friends[k].met).slice(0, PARTY_MAX);
       // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
       if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
-      SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 4) : [];
+      SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 5) : [];
     }
   } catch { replaceSave(freshSave()); }
   return SAVE;
@@ -2897,6 +2897,7 @@ function createTractor(T, { logos = {} } = {}) {
   box(1.6, .12, 1.45, paint, 0, 2.8, .75); box(1.45, .08, 1.3, mat('#ffffff', .6), 0, 2.88, .75);
   box(1.3, 1.25, .03, glass, 0, 2.05, .15); box(1.3, 1.25, .03, glass, 0, 2.05, 1.35); for (const s of [-1, 1]) box(.03, 1.25, 1.1, glass, s * .68, 2.05, .75);
   box(.6, .14, .55, mat('#2f3336'), 0, 1.5, 1); box(.6, .6, .12, mat('#2f3336'), 0, 1.8, 1.25);
+  const seat = new T.Group(); seat.position.set(0, 1.57, .98); body.add(seat); // the top of the seat cushion: where the driver sits
   const wheelSteer = add(new T.TorusGeometry(.17, .025, 6, 16), dark, 0, 1.95, .45); wheelSteer.rotation.x = -1.1; box(.04, .5, .04, dark, 0, 1.7, .5).rotation.x = .5;
   // Mudguards over the rear wheels, and the exhaust pipe up beside the bonnet.
   paint.side = T.DoubleSide;
@@ -2926,7 +2927,7 @@ function createTractor(T, { logos = {} } = {}) {
     for (const p of puffs) { p.t = (p.t + dt * rate) % 1; p.m.position.set(.32 + Math.sin(p.t * 5) * .08, 2.8 + p.t * 1.1, -1.55 + p.t * (speed > .3 ? .9 : .15)); p.m.scale.setScalar(.6 + p.t * 1.8); p.m.material.opacity = (1 - p.t) * .5; }
   }
   update(0, 0, 0);
-  return { group, update, paint, wheels, skins: { kiwi } };
+  return { group, update, paint, wheels, seat, skins: { kiwi } };
 }
 
 return{createTractor};})();
@@ -3010,13 +3011,16 @@ const DEFS = {
 const isPerson = id => DEFS[id]?.kind === 'person' && id !== 'sofia';
 
 // The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time. On the beat they are squashed flat and wide
-// (about a third lower), then they spring back like jelly: tall and thin in the hop, a little short, a little tall, dying away before the next
-// beat. Width follows height so the volume stays the same. A sway from side to side every two beats, and persons pump their arms.
+// (almost half as high, half as wide again), then they spring back like jelly: long and thin in the hop (a quarter taller), a little short,
+// a little tall, dying away before the next beat. Width goes the other way to height, a little more than keeping the volume would. A sway from side to side every two beats, and persons pump their arms.
 // amp: how much (the car takes a little less). main.js sets GROOVE every frame.
 const GROOVE = { on: false, beat: 0 };
 function grooveSquish(beat, amp = 1) {
-  const f = beat - Math.floor(beat), spring = Math.exp(-f * 5.5) * Math.cos(f * Math.PI * 4.4), y = 1 - .36 * amp * spring;
-  return { y, w: 1 / Math.sqrt(y), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
+  const f = beat - Math.floor(beat), spring = Math.exp(-f * 5.5) * Math.cos(f * Math.PI * 4.4);
+  // Squashed deep and wide on the beat; stretched long and thin as it springs up (the stretch is pushed harder, since the spring has
+  // already died down a little by then). Width goes further than keeping the volume, so both ends read clearly.
+  const y = 1 - amp * spring * (spring > 0 ? .46 : 1);
+  return { y, w: Math.pow(y, -.72), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
 }
 
 // The same for any model that is not an actor (the tractor on the farm, the models in the garage, the toy car): base is its own scale.
@@ -3333,7 +3337,7 @@ function createEngine({ canvas }) {
     if (best) return best;
     // 3. Close to a prop on screen (a finger just beside the bench): that counts too, but only quite close, so walking past is still a walk.
     let bp = null, bpD = Math.min(innerWidth, innerHeight) * .04;
-    for (const p of props) { if (p.spread) continue; const s = screen(p.x, Math.min(p.h, 2) * .4, p.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bpD) { bpD = d; bp = { prop: p }; } }
+    for (const p of props) { if (p.spread || !shown(p.obj)) continue; const s = screen(p.x, Math.min(p.h, 2) * .4, p.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bpD) { bpD = d; bp = { prop: p }; } }
     return bp;
   }
   // Go to something and use it (or use it at once when she is already there).
@@ -3824,8 +3828,8 @@ const {ITEMS,WISHES,FAVS,createBag}=__m_game_bag_js;
 // ---- game/paint.js
 const __m_game_paint_js=(function(){
 // Painting (28 November 2026): an easel at home and in the kindergarten. A sheet of paper, paint pots in ten colours and a rainbow brush,
-// a thin and a fat brush, stamps (a star, a heart, a flower, a sun), a rubber, NY for a clean sheet and FERDIG when the picture is done.
-// The picture is kept (the last four, small) and hangs on the wall at home and on the easel.
+// a thin and a fat brush, stamps (a star, a heart, a flower, a sun), a paint bucket that fills an area (🪣), a rubber, NY for a clean sheet
+// and FERDIG when the picture is done. The picture is kept (the last five, small): they hang on the wall at home, the newest on the easel.
 
 
 const COLOURS = ['#1c1c22', '#e5373a', '#ff8a2c', '#ffd23a', '#5ccf66', '#2f9e5a', '#41a7f4', '#3b4fd6', '#b06ad9', '#ff7aa8', '#8a5a3b', 'rainbow'];
@@ -3843,15 +3847,16 @@ function createPainter() {
     const paper = el('div', 'paper'); wrap.appendChild(paper);
     cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; paper.appendChild(cv); q = cv.getContext('2d');
     const bar = el('div', 'paintbar'); wrap.appendChild(bar);
-    const pots = COLOURS.map(c => { const b = el('button', 'pot'); b.style.background = c === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : c; b.onclick = () => { sfx.pop(); colour = c; if (tool !== 'brush' && tool !== 'stamp') tool = 'brush'; mark(); }; bar.appendChild(b); return [c, b]; });
-    const sizes = [[7, '•'], [18, '●'], [34, '⬤']].map(([s, t]) => { const b = el('button', 'tool', t); b.onclick = () => { sfx.tap(); size = s; if (tool === 'stamp') tool = 'brush'; mark(); }; bar.appendChild(b); return [s, b]; });
+    const pots = COLOURS.map(c => { const b = el('button', 'pot'); b.style.background = c === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : c; b.onclick = () => { sfx.pop(); colour = c; if (tool === 'rubber') tool = 'brush'; mark(); }; bar.appendChild(b); return [c, b]; });  // a colour keeps the brush, stamp or bucket
+    const sizes = [[7, '•'], [18, '●'], [34, '⬤']].map(([s, t]) => { const b = el('button', 'tool', t); b.onclick = () => { sfx.tap(); size = s; if (tool === 'stamp' || tool === 'fill') tool = 'brush'; mark(); }; bar.appendChild(b); return [s, b]; });
     const stampBtns = STAMPS.map(s => { const b = el('button', 'tool', s); b.onclick = () => { sfx.tap(); tool = 'stamp'; stamp = s; mark(); }; bar.appendChild(b); return [s, b]; });
+    const bucket = el('button', 'tool', '🪣'); bucket.onclick = () => { sfx.tap(); tool = 'fill'; mark(); }; bar.appendChild(bucket);
     const rub = el('button', 'tool', '🧽'); rub.onclick = () => { sfx.tap(); tool = 'rubber'; mark(); }; bar.appendChild(rub);
     function mark() {
       for (const [c, b] of pots) b.classList.toggle('on', tool !== 'rubber' && c === colour);
-      for (const [s, b] of sizes) b.classList.toggle('on', tool !== 'stamp' && s === size);
+      for (const [s, b] of sizes) b.classList.toggle('on', (tool === 'brush' || tool === 'rubber') && s === size);
       for (const [s, b] of stampBtns) b.classList.toggle('on', tool === 'stamp' && s === stamp);
-      rub.classList.toggle('on', tool === 'rubber');
+      rub.classList.toggle('on', tool === 'rubber'); bucket.classList.toggle('on', tool === 'fill');
     }
     mark();
     const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * PW, (e.clientY - r.top) / r.height * PH]; };
@@ -3859,6 +3864,7 @@ function createPainter() {
     cv.addEventListener('pointerdown', e => {
       e.preventDefault(); cv.setPointerCapture?.(e.pointerId); const [x, y] = at(e); dirty = true;
       if (tool === 'stamp') { q.font = `${size * 4 + 40}px sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(stamp, x, y); sfx.pop(); return; }
+      if (tool === 'fill') { const c = ink(); hue += 47; if (fill(x, y, c)) sfx.splash(); else sfx.tap(); return; }
       drawing = { x, y, mx: x, my: y }; q.fillStyle = ink(); q.beginPath(); q.arc(x, y, (tool === 'rubber' ? size * 1.6 : size) / 2, 0, Math.PI * 2); q.fill();
     });
     cv.addEventListener('pointermove', e => {
@@ -3874,6 +3880,29 @@ function createPainter() {
     bNew.onclick = () => { sfx.whoosh(); clear(); };
     bDone.onclick = () => { sfx.sparkle(); finish(true); };
     bX.onclick = () => { sfx.tap(); finish(false); };
+  }
+  // The paint bucket: the area of one colour under the finger (and the soft edge round it) turns the new colour. A scanline flood fill
+  // on the pixels; colours close to the one tapped count as the same, so a brushed area fills right up to the lines.
+  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); probe.canvas.width = probe.canvas.height = 1;
+  function rgbOf(css) { probe.clearRect(0, 0, 1, 1); probe.fillStyle = css; probe.fillRect(0, 0, 1, 1); return probe.getImageData(0, 0, 1, 1).data; }
+  function fill(fx, fy, css) {
+    const x0 = Math.floor(fx), y0 = Math.floor(fy); if (x0 < 0 || y0 < 0 || x0 >= PW || y0 >= PH) return false;
+    const img = q.getImageData(0, 0, PW, PH), d = img.data, at = (y0 * PW + x0) * 4, [r0, g0, b0] = [d[at], d[at + 1], d[at + 2]], [r1, g1, b1] = rgbOf(css);
+    if (Math.abs(r0 - r1) + Math.abs(g0 - g1) + Math.abs(b0 - b1) < 12) return false; // it is that colour already
+    const TOL = 70, done = new Uint8Array(PW * PH);
+    const same = p => !done[p] && Math.abs(d[p * 4] - r0) + Math.abs(d[p * 4 + 1] - g0) + Math.abs(d[p * 4 + 2] - b0) <= TOL;
+    const set = p => { done[p] = 1; d[p * 4] = r1; d[p * 4 + 1] = g1; d[p * 4 + 2] = b1; d[p * 4 + 3] = 255; };
+    const stack = [y0 * PW + x0];
+    while (stack.length) {
+      const p = stack.pop(); if (!same(p)) continue;
+      const y = Math.floor(p / PW); let l = p, r = p; const row0 = y * PW, row1 = row0 + PW - 1;
+      while (l > row0 && same(l - 1)) l--; while (r < row1 && same(r + 1)) r++;
+      for (let i = l; i <= r; i++) { set(i); if (y > 0 && same(i - PW)) stack.push(i - PW); if (y < PH - 1 && same(i + PW)) stack.push(i + PW); }
+    }
+    // One pixel more all round, over the soft edge of the lines, so no pale rim is left between the fill and the line.
+    const grow = []; for (let p = 0; p < done.length; p++) { if (done[p]) continue; const x = p % PW; if ((x > 0 && done[p - 1] === 1) || (x < PW - 1 && done[p + 1] === 1) || (p >= PW && done[p - PW] === 1) || (p < done.length - PW && done[p + PW] === 1)) grow.push(p); }
+    for (const p of grow) { d[p * 4] = r1; d[p * 4 + 1] = g1; d[p * 4 + 2] = b1; d[p * 4 + 3] = 255; }
+    q.putImageData(img, 0, 0); return true;
   }
   function clear() { q.fillStyle = '#ffffff'; q.fillRect(0, 0, PW, PH); dirty = false; }
   function finish(keep) {
@@ -4989,11 +5018,22 @@ const HOUSE = {
     for (const [c, x] of [['#e5373a', -.4], ['#41a7f4', -.25], ['#ffd23a', -.1]]) kit.cyl(.06, .08, c, x, .78, .12, easel);
     ctx.collide(5.3, 3.3, .5);
     ctx.thing({ id: 'easel', x: 4.6, z: 3.5, r: 1.7, h: 1.9, sign: 'STAFFELI', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
-    const frame = new T.Group(); frame.position.set(-3.1, 2.45, -D / 2 + .14); group.add(frame);
-    kit.box(1.5, 1.15, .06, '#a0683f', 0, -.575, 0, frame); const wallPic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(1.32, .99), wallPic, 0, 0, .04, 1, 1, 1, frame, false);
-    ctx.prop(frame, 'thing', { word: 'BILDE', x: -3.1, z: -D / 2 + 1.1, h: 3, r: 1.8, anim: 'wobble', amp: .3, icon: '🖼️' });
-    const hang = url => { for (const m of [easelPic, wallPic]) { m.map?.dispose(); m.map = url ? paintingTexture(T, url) : kit.textTexture('MAL ET BILDE!', { w: 512, h: 384, size: 64, bg: '#ffffff', fg: '#d9c9a6' }); m.needsUpdate = true; } };
-    hang(SAVE.paintings?.[0]); GAME.onPainting = hang;
+    // The gallery: her five newest pictures in frames on the wall over the bed, three over two, the newest first. An empty frame says MAL!
+    // (tap it to paint); tap a picture to see it big and keep it or take it down (GAME.viewPainting).
+    const SPOTS = [[-6.25, 3.12], [-5, 3.12], [-3.75, 3.12], [-5.62, 2.2], [-4.37, 2.2]];
+    const frames = SPOTS.map(([x, y], i) => {
+      const f = new T.Group(); f.position.set(x, y, -D / 2 + .14); group.add(f);
+      kit.box(1.1, .84, .06, '#a0683f', 0, -.42, 0, f); const pic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(.96, .72), pic, 0, 0, .04, 1, 1, 1, f, false);
+      ctx.prop(f, 'custom', { word: 'BILDE', x, z: -D / 2 + 1.1, h: y + .4, r: 1.2, anim: 'none', use: () => { ctx.engine.poke(f, 'wobble', { amp: .3 }); GAME.viewPainting(i); } });
+      return { f, pic };
+    });
+    const blank = () => kit.textTexture('MAL!', { w: 512, h: 384, size: 120, bg: '#ffffff', fg: '#d9c9a6' });
+    const hang = () => {
+      const list = SAVE.paintings || [];
+      frames.forEach(({ f, pic }, i) => { pic.map?.dispose(); pic.map = list[i] ? paintingTexture(T, list[i]) : blank(); pic.needsUpdate = true; f.visible = i <= list.length; });
+      easelPic.map?.dispose(); easelPic.map = list[0] ? paintingTexture(T, list[0]) : kit.textTexture('MAL ET BILDE!', { w: 512, h: 384, size: 64, bg: '#ffffff', fg: '#d9c9a6' }); easelPic.needsUpdate = true;
+    };
+    hang(); GAME.onPainting = hang;
     // A clock on the wall over the window that shows the time of the day, and curtains at the window.
     const clock = new T.Group(); clock.position.set(0, 3.55, -D / 2 + .16); group.add(clock);
     kit.mesh(kit.G.cyl, kit.mat('#fffdf6'), 0, 0, 0, .34, .06, .34, clock).rotation.x = Math.PI / 2; kit.mesh(kit.G.torus, kit.mat('#f48fb1'), 0, 0, .02, .34, .34, .34, clock);
@@ -6399,11 +6439,49 @@ function createVehicle(T, scene) {
   const { car, wheels, paint, skins, taxi, glow, hover: carHover } = createET5(T); scene.add(car);
   const bodywork = [...car.children], skinParts = new Set([...Object.values(skins).flat(), taxi, glow]);
   const logos = Object.fromEntries(Object.entries(skins).map(([k, list]) => [k, list[0].material]));
+  const spiderRider = createGirlModel(T);
   const rides = { cat: createCat(T, { logos }), dog: createDog(T, { logos }), duck: createRideDuck(T, { logos }), rocket: createRocket(T, { logos }), unicorn: createUnicorn(T, { logos }),
-    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: createGirlModel(T) }),
+    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: spiderRider }),
     tractor: createTractor(T, { logos }) };
   for (const r of Object.values(rides)) { r.group.visible = false; car.add(r.group); }
-  const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = true; rides.balloon.seat.add(balloonGirl.group);
+  const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = false; rides.balloon.seat.add(balloonGirl.group);
+  spiderRider.group.visible = false;
+  // Sofia rides along where she can be seen: in the tractor's seat with her hands on the wheel, and astride the animals (cat, dog, duck,
+  // pig, unicorn, T. rex), on the top of the back a little behind the middle, found by looking straight down at the animal; in the balloon's
+  // basket and on the spider's saddle as before. In the car, the taxi, the fire engine and the rocket she is inside, out of sight.
+  // Only while driving (setRider): parked at a place she is out of the car, walking about.
+  const SOFIA = 1.6, riders = [], ray = new T.Raycaster(), wp = new T.Vector3(), ws = new T.Vector3();
+  car.updateMatrixWorld(true);
+  for (const name of ['cat', 'dog', 'duck', 'pig', 'unicorn', 'trex', 'tractor']) {
+    const r = rides[name], girl = createGirlModel(T); girl.group.visible = false;
+    if (name === 'tractor') { girl.group.scale.setScalar(SOFIA); girl.group.position.y = -.42 * SOFIA + .06; r.seat.add(girl.group); riders.push({ girl, pose: 'seat' }); continue; }
+    r.group.visible = true; r.group.updateMatrixWorld(true);
+    const box = new T.Box3(); r.group.traverseVisible(o => { if (o.isMesh) box.expandByObject(o); });
+    const zc = (box.min.z + box.max.z) / 2 + (box.max.z - box.min.z) * .08, solid = [];
+    r.group.traverseVisible(o => { if (o.isMesh && !o.material.transparent) solid.push(o); });
+    ray.set(new T.Vector3(0, box.max.y + 5, zc), new T.Vector3(0, -1, 0));
+    const hit = ray.intersectObjects(solid, false)[0]; r.group.visible = false;
+    if (!hit) continue;
+    const parent = hit.object.parent; parent.getWorldScale(ws);
+    girl.group.scale.setScalar(SOFIA / ws.x); parent.add(girl.group);
+    girl.group.position.copy(parent.worldToLocal(wp.copy(hit.point).add(new T.Vector3(0, -.36 * SOFIA, 0))));
+    riders.push({ girl, pose: 'astride' });
+  }
+  let riding = false;
+  function poseRiders(dt, time, v) {
+    const wind = clamp(v / 14, 0, 1);
+    for (const { girl, pose } of riders) {
+      if (!girl.group.visible) continue;
+      girl.update(dt, 0, time, 0);
+      for (let i = 0; i < 2; i++) {
+        const s = i ? 1 : -1;
+        if (pose === 'seat') { girl.legs[i].rotation.set(1.35, 0, s * .08); girl.arms[i].rotation.set(1.1, 0, -s * .18); } // sitting, hands on the wheel
+        else { girl.legs[i].rotation.set(.25, 0, s * .95); girl.arms[i].rotation.set(.95, 0, -s * .32); } // astride, holding on
+        girl.pigtails[i].rotation.x += -.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2);
+      }
+      girl.head.rotation.y *= 1 - wind; girl.head.rotation.z *= 1 - wind;
+    }
+  }
   car.traverse(o => { if (o.isMesh) o.castShadow = true; });
   let model = 'car', skin = null, rainbow = false, hoverOn = false, hv = 0, hopT = 0;
   function showModel() {
@@ -6432,6 +6510,9 @@ function createVehicle(T, scene) {
     turn(h) { heading = h; }, // on the turntable in the garage
     place(x, z, h) { car.position.set(x, 0, z); heading = h; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.clear(); bubbles.clear(); },
     setVisible(v) { car.visible = v; if (!v) { trail.clear(); bubbles.clear(); } },
+    // Sofia on (or in) the ride while it drives; off when it is parked and she is out.
+    setRider(on) { riding = !!on; for (const r of riders) r.girl.group.visible = riding; balloonGirl.group.visible = riding; spiderRider.group.visible = riding; },
+    get riding() { return riding; },
     get heading() { return heading; }, get position() { return car.position; },
     // Move along: pos (Vector3 on the ground), facing (unit Vector3), v (m/s).
     update(dt, time, pos = null, facing = null, v = 0) {
@@ -6443,6 +6524,7 @@ function createVehicle(T, scene) {
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
       if (rides[model]) rides[model].update(dt, Math.abs(v), time, paint.color);
       if (model === 'balloon') balloonGirl.update(dt, 0, time, clamp(Math.sin(time * .5) * 1.7 - .9));
+      if (riding) poseRiders(dt, time, Math.abs(v));
       const wheeled = model === 'car' || model === 'taxi' || model === 'firetruck';
       hv = wheeled ? hv + ((hoverOn ? 1 : 0) - hv) * (1 - Math.exp(-dt * 3)) : 0;
       carHover(model === 'firetruck' ? 0 : hv, time); rides.firetruck.hover?.(model === 'firetruck' ? hv : 0, time);
@@ -6545,7 +6627,7 @@ async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   const info = engine.load(ROAD_PLACE); engine.setSunYaw(info.yaw);
   const { curve, len, arrive } = info;
   engine.sofia.group.visible = false;
-  vehicle.setVisible(true);
+  vehicle.setVisible(true); vehicle.setRider(true); // she is in the car (or on the ride) now
   const start = curve.getPointAt(0), dir = curve.getTangentAt(0);
   vehicle.place(start.x, start.z, Math.atan2(-dir.x, -dir.z));
   const ghost = { pos: start.clone() };
@@ -6583,7 +6665,7 @@ async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
         // Sofia gets out by the car's door and steps over to where she will stand at the place, turning to face the camera.
         const girl = engine.sofia;
         if (parked >= 1 && !out) {
-          out = true; door.copy(p).lerp(arrive.spot, .45); girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
+          out = true; vehicle.setRider(false); door.copy(p).lerp(arrive.spot, .45); girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
           girl.group.visible = true; girl.act('hop', .5); sfx.door(); ghost.pos.copy(arrive.spot);
         }
         if (out) {
@@ -6693,7 +6775,8 @@ function meet(id) {
 }
 function joinParty(id) {
   if (SAVE.party.includes(id)) return;
-  if (SAVE.party.length >= PARTY_MAX) { ui.toast(`Bare ${PARTY_MAX} venner kan bli med samtidig.`); return; }
+  // Full: the one who came along first waves goodbye and goes (home, or stays here if this is where they live), and makes room.
+  if (SAVE.party.length >= PARTY_MAX) { const old = SAVE.party[0]; ui.emote(friendActor(old), '👋', 1400); leaveParty(old); }
   const n = engine.removeNpc(id); const a = friendActor(id);
   if (!n) a.pos.set(engine.sofia.pos.x + 1, 0, engine.sofia.pos.z + 1);
   engine.scene.add(a.group); SAVE.party.push(id); persist(); syncParty();
@@ -6791,9 +6874,9 @@ async function play(id, opts) {
   if (id === 'skriv' && res.stars > 0) { const next = KINDERGARTEN_REWARDS.find(u => !has(u)); if (next) { await ui.talk(friendActor('fido'), { name: 'FIDO', text: 'Voff! Så fint du skrev! Her er en premie.', pitch: .95 }); await unlock(next); } heartUp('fido', 'spill'); }
   if (id === 'fiske' && (SAVE.rounds.fiske || 0) >= 2 && !has('duck')) await unlock('duck');
   if (id === 'fiske') heartUp('anda', 'spill');
-  if (id === 'hopp' || id === 'blomster') { const who = id === 'hopp' ? 'william' : 'vilde'; heartUp(who, 'spill'); if (!SAVE.party.includes(who) && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor(who), { name: FRIENDS[who].name, text: id === 'hopp' ? 'Det var kjempegøy! Kan jeg bli med deg?' : 'Så fine blomster! Kan jeg bli med deg?', pitch: FRIENDS[who].pitch, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty(who); } }
+  if (id === 'hopp' || id === 'blomster') { const who = id === 'hopp' ? 'william' : 'vilde'; heartUp(who, 'spill'); if (!SAVE.party.includes(who)) { const r = await ui.talk(friendActor(who), { name: FRIENDS[who].name, text: id === 'hopp' ? 'Det var kjempegøy! Kan jeg bli med deg?' : 'Så fine blomster! Kan jeg bli med deg?', pitch: FRIENDS[who].pitch, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty(who); } }
   if (id === 'simon') { heartUp('ludvig', 'spill'); if (!SAVE.party.includes('ludvig')) { const r = await ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Det var gøy! Kan jeg bli med deg hjem og spise?', pitch: 1.15, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('ludvig'); } }
-  if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris') && SAVE.party.length < PARTY_MAX) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
+  if (id === 'gard') { heartUp('gris', 'spill'); meet('gris'); if (!SAVE.party.includes('gris')) { const r = await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Kan jeg bli med på tur?', pitch: .7, choices: [{ label: '🤝 JA!', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] }); if (r === 'y') joinParty('gris'); } }
   if (id === 'rakett' && !has('rocket')) await unlock('rocket');
   if (id === 'gard' && (SAVE.rounds.gard || 0) >= 2 && !has('tractor')) { await ui.talk(friendActor('gris'), { name: 'GRISEN', text: 'Nøff! Du har gitt dyra mat to ganger. Traktoren er din!', pitch: .7 }); await unlock('tractor'); }
 }
@@ -6920,7 +7003,7 @@ GAME.goIn = async def => {
   // Going in to Ludvig: he comes in with her (and so he is with her afterwards, to come home with her).
   if (def.outer === 'ludvig' && !SAVE.party.includes('ludvig') && !isNight()) {
     const L = engine.npcs.find(n => n.id === 'ludvig');
-    if (L && SAVE.party.length < PARTY_MAX) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
+    if (L) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
   }
   await wait(420); await ui.fade(() => { enterPlace(def); throughDoor(); });
   doorBusy = false; engine.setInput(true);
@@ -6952,10 +7035,24 @@ GAME.paint = async () => {
   const url = await painter.open();
   busy = false; engine.setInput(true); engine.refreshNear();
   if (!url) return;
-  SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 4); persist();
+  SAVE.paintings = [url, ...(SAVE.paintings || [])].slice(0, 5); persist(); // the five newest hang at home
   GAME.onPainting?.(url);
   sfx.fanfare(); ui.confetti(30); engine.sofia.act('hop'); ui.talk(engine.sofia, { text: pick(['Se, jeg har malt!', 'Så fint det ble!', 'Det skal henge på veggen!']), ms: 2200 });
   for (const id of SAVE.party) { const a = friendActor(id); setTimeout(() => { a.act('hop'); ui.emote(a, pick(['😍', '👏', '⭐'])); }, 400); }
+};
+
+// A picture on the wall at home, tapped: shown big, to keep or take down (the others move up; the easel shows the newest).
+GAME.viewPainting = i => {
+  const url = SAVE.paintings?.[i]; if (!url || busy) { if (!url) GAME.paint(); return; }
+  sfx.pop();
+  ui.panel('BILDET DITT', (body, close) => {
+    const img = el('img'); img.src = url; img.style.cssText = 'display:block;width:auto;height:auto;max-width:min(70vw,520px);max-height:46vh;margin:0 auto 16px;border:10px solid #a0683f;border-radius:8px;background:#fff;'; body.appendChild(img);
+    const row = el('div', 'row'); row.style.justifyContent = 'center'; body.appendChild(row);
+    const keep = el('button', 'btn sky', '✓ BEHOLD'), drop = el('button', 'btn pink', '🗑️ FJERN');
+    keep.onclick = () => { sfx.tap(); close(); };
+    drop.onclick = () => { sfx.whoosh(); close(); SAVE.paintings = SAVE.paintings.filter((_, k) => k !== i); persist(); GAME.onPainting?.(SAVE.paintings[0]); ui.toast('🖼️ Bildet er tatt ned.', 2000); };
+    row.append(keep, drop);
+  });
 };
 
 // ---------- the garage: everything from the car game ----------

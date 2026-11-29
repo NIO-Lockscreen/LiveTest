@@ -89,9 +89,18 @@ server.listen(0, async () => {
     const pb = await page.$eval('.paintwrap canvas', c => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
     await page.mouse.move(pb[0] + pb[2] * .2, pb[1] + pb[3] * .3); await page.mouse.down();
     for (let i = 1; i <= 12; i++) await page.mouse.move(pb[0] + pb[2] * (.2 + i * .05), pb[1] + pb[3] * (.3 + Math.sin(i / 2) * .2));
-    await page.mouse.up(); await shot('11-paint');
+    await page.mouse.up();
+    // The paint bucket: a tap on the white paper fills it with the colour.
+    await page.click('.paintbar .tool:has-text("🪣")'); await page.click('.paintbar .pot >> nth=6'); await page.mouse.click(pb[0] + pb[2] * .9, pb[1] + pb[3] * .9); await shot('11-paint');
+    check(await page.$eval('.paintwrap canvas', c => { const d = c.getContext('2d').getImageData(Math.floor(c.width * .9), Math.floor(c.height * .9), 1, 1).data; return d[2] > 200 && d[0] < 120; }), 'the paint bucket fills the paper with the colour');
     await page.click('.painttop .btn:not(.grey)'); await page.waitForTimeout(800);
     check(await S(() => window.sofiaby.SAVE.paintings.length === 1 && window.sofiaby.SAVE.paintings[0].startsWith('data:image/jpeg')), 'painting at the easel: the picture is kept');
+    // Five pictures hang at home (a sixth pushes the oldest out); a tap on one shows it, and FJERN takes it down.
+    await S(() => { const s = window.sofiaby, p = s.SAVE.paintings[0]; s.SAVE.paintings = [p, p, p, p, p, p].slice(0, 5); s.GAME.onPainting?.(p); });
+    check(await S(() => window.sofiaby.engine.props.filter(p => p.word === 'BILDE').length === 5), 'five picture frames on the wall at home');
+    await S(() => window.sofiaby.GAME.viewPainting(1)); await page.waitForSelector('#panel:not(.hidden) #panelBody img', { timeout: 4000 });
+    await page.click('#panelBody .btn.pink'); await page.waitForTimeout(400);
+    check(await S(() => window.sofiaby.SAVE.paintings.length === 4), 'a picture at home can be taken down (FJERN)');
     // The bag and giving: Ludvig wished for a flower in the letter; she has one; 🎁 GI and it makes him very happy (+3 stars, wish done).
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.bag = {}; s.bag.add('BLOMST', 1); s.SAVE.wish = { from: 'ludvig', item: 'BLOMST', day: s.SAVE.day }; s.enterPlace(s.places.find(p => p.id === 'ludvig')); });
     await page.waitForTimeout(600);
@@ -115,11 +124,13 @@ server.listen(0, async () => {
     // (read a colour, plant that flower in her bed) play through with the right answers, and the flowers stay in the bed.
     check(await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ludvig')); const l = !s.engine.things.some(t => t.id === 'tramp'); s.enterPlace(s.places.find(p => p.id === 'william')); return l && s.engine.things.some(t => t.id === 'tramp'); }), 'the trampoline is at William\'s, not at Ludvig\'s');
     for (const [placeId, who, game] of [['william', 'william', 'hopp'], ['vilde', 'vilde', 'blomster']]) {
+      for (let i = 0; i < 3 && await page.isVisible('#bannerOk'); i++) { await page.click('#bannerOk'); await page.waitForTimeout(400); } // a card left from before
       await S(([p, w]) => { const s = window.sofiaby; s.SAVE.party = []; s.engine.party.set([]); s.enterPlace(s.places.find(x => x.id === p)); s.GAME.talkFriend(w, s.engine.npcs.find(n => n.id === w)); }, [placeId, who]);
       await page.waitForSelector('.bubble .choices button', { timeout: 6000 }); await page.waitForTimeout(300);
       await page.$$eval('.bubble .choices button', bs => bs.find(b => b.textContent.includes('LEKE')).click());
       for (let r = 0; r < 3; r++) {
         await page.waitForSelector('#mgBody .choice:not(.right)', { timeout: 15000 }); await page.waitForTimeout(300);
+        if (await page.isVisible('#bannerOk')) { await page.click('#bannerOk'); await page.waitForTimeout(400); }
         const idx = await S(() => {
           const word = document.querySelector('#mgBody .word').textContent, NUM = { EN: 1, TO: 2, TRE: 3, FIRE: 4, FEM: 5, SEKS: 6 };
           const COL = { RØD: '#e5373a', BLÅ: '#2f7fd6', GUL: '#ffd23a', ROSA: '#ff8ac0', HVIT: '#ffffff', LILLA: '#8e4fd0', ORANSJE: '#ff8a2c' };

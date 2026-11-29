@@ -13,11 +13,49 @@ export function createVehicle(T, scene) {
   const { car, wheels, paint, skins, taxi, glow, hover: carHover } = createET5(T); scene.add(car);
   const bodywork = [...car.children], skinParts = new Set([...Object.values(skins).flat(), taxi, glow]);
   const logos = Object.fromEntries(Object.entries(skins).map(([k, list]) => [k, list[0].material]));
+  const spiderRider = createGirlModel(T);
   const rides = { cat: createCat(T, { logos }), dog: createDog(T, { logos }), duck: createRideDuck(T, { logos }), rocket: createRocket(T, { logos }), unicorn: createUnicorn(T, { logos }),
-    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: createGirlModel(T) }),
+    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: spiderRider }),
     tractor: createTractor(T, { logos }) };
   for (const r of Object.values(rides)) { r.group.visible = false; car.add(r.group); }
-  const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = true; rides.balloon.seat.add(balloonGirl.group);
+  const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = false; rides.balloon.seat.add(balloonGirl.group);
+  spiderRider.group.visible = false;
+  // Sofia rides along where she can be seen: in the tractor's seat with her hands on the wheel, and astride the animals (cat, dog, duck,
+  // pig, unicorn, T. rex), on the top of the back a little behind the middle, found by looking straight down at the animal; in the balloon's
+  // basket and on the spider's saddle as before. In the car, the taxi, the fire engine and the rocket she is inside, out of sight.
+  // Only while driving (setRider): parked at a place she is out of the car, walking about.
+  const SOFIA = 1.6, riders = [], ray = new T.Raycaster(), wp = new T.Vector3(), ws = new T.Vector3();
+  car.updateMatrixWorld(true);
+  for (const name of ['cat', 'dog', 'duck', 'pig', 'unicorn', 'trex', 'tractor']) {
+    const r = rides[name], girl = createGirlModel(T); girl.group.visible = false;
+    if (name === 'tractor') { girl.group.scale.setScalar(SOFIA); girl.group.position.y = -.42 * SOFIA + .06; r.seat.add(girl.group); riders.push({ girl, pose: 'seat' }); continue; }
+    r.group.visible = true; r.group.updateMatrixWorld(true);
+    const box = new T.Box3(); r.group.traverseVisible(o => { if (o.isMesh) box.expandByObject(o); });
+    const zc = (box.min.z + box.max.z) / 2 + (box.max.z - box.min.z) * .08, solid = [];
+    r.group.traverseVisible(o => { if (o.isMesh && !o.material.transparent) solid.push(o); });
+    ray.set(new T.Vector3(0, box.max.y + 5, zc), new T.Vector3(0, -1, 0));
+    const hit = ray.intersectObjects(solid, false)[0]; r.group.visible = false;
+    if (!hit) continue;
+    const parent = hit.object.parent; parent.getWorldScale(ws);
+    girl.group.scale.setScalar(SOFIA / ws.x); parent.add(girl.group);
+    girl.group.position.copy(parent.worldToLocal(wp.copy(hit.point).add(new T.Vector3(0, -.36 * SOFIA, 0))));
+    riders.push({ girl, pose: 'astride' });
+  }
+  let riding = false;
+  function poseRiders(dt, time, v) {
+    const wind = clamp(v / 14, 0, 1);
+    for (const { girl, pose } of riders) {
+      if (!girl.group.visible) continue;
+      girl.update(dt, 0, time, 0);
+      for (let i = 0; i < 2; i++) {
+        const s = i ? 1 : -1;
+        if (pose === 'seat') { girl.legs[i].rotation.set(1.35, 0, s * .08); girl.arms[i].rotation.set(1.1, 0, -s * .18); } // sitting, hands on the wheel
+        else { girl.legs[i].rotation.set(.25, 0, s * .95); girl.arms[i].rotation.set(.95, 0, -s * .32); } // astride, holding on
+        girl.pigtails[i].rotation.x += -.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2);
+      }
+      girl.head.rotation.y *= 1 - wind; girl.head.rotation.z *= 1 - wind;
+    }
+  }
   car.traverse(o => { if (o.isMesh) o.castShadow = true; });
   let model = 'car', skin = null, rainbow = false, hoverOn = false, hv = 0, hopT = 0;
   function showModel() {
@@ -46,6 +84,9 @@ export function createVehicle(T, scene) {
     turn(h) { heading = h; }, // on the turntable in the garage
     place(x, z, h) { car.position.set(x, 0, z); heading = h; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.clear(); bubbles.clear(); },
     setVisible(v) { car.visible = v; if (!v) { trail.clear(); bubbles.clear(); } },
+    // Sofia on (or in) the ride while it drives; off when it is parked and she is out.
+    setRider(on) { riding = !!on; for (const r of riders) r.girl.group.visible = riding; balloonGirl.group.visible = riding; spiderRider.group.visible = riding; },
+    get riding() { return riding; },
     get heading() { return heading; }, get position() { return car.position; },
     // Move along: pos (Vector3 on the ground), facing (unit Vector3), v (m/s).
     update(dt, time, pos = null, facing = null, v = 0) {
@@ -57,6 +98,7 @@ export function createVehicle(T, scene) {
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
       if (rides[model]) rides[model].update(dt, Math.abs(v), time, paint.color);
       if (model === 'balloon') balloonGirl.update(dt, 0, time, clamp(Math.sin(time * .5) * 1.7 - .9));
+      if (riding) poseRiders(dt, time, Math.abs(v));
       const wheeled = model === 'car' || model === 'taxi' || model === 'firetruck';
       hv = wheeled ? hv + ((hoverOn ? 1 : 0) - hv) * (1 - Math.exp(-dt * 3)) : 0;
       carHover(model === 'firetruck' ? 0 : hv, time); rides.firetruck.hover?.(model === 'firetruck' ? hv : 0, time);
@@ -159,7 +201,7 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   const info = engine.load(ROAD_PLACE); engine.setSunYaw(info.yaw);
   const { curve, len, arrive } = info;
   engine.sofia.group.visible = false;
-  vehicle.setVisible(true);
+  vehicle.setVisible(true); vehicle.setRider(true); // she is in the car (or on the ride) now
   const start = curve.getPointAt(0), dir = curve.getTangentAt(0);
   vehicle.place(start.x, start.z, Math.atan2(-dir.x, -dir.z));
   const ghost = { pos: start.clone() };
@@ -197,7 +239,7 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
         // Sofia gets out by the car's door and steps over to where she will stand at the place, turning to face the camera.
         const girl = engine.sofia;
         if (parked >= 1 && !out) {
-          out = true; door.copy(p).lerp(arrive.spot, .45); girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
+          out = true; vehicle.setRider(false); door.copy(p).lerp(arrive.spot, .45); girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
           girl.group.visible = true; girl.act('hop', .5); sfx.door(); ghost.pos.copy(arrive.spot);
         }
         if (out) {

@@ -22,13 +22,16 @@ const DEFS = {
 export const isPerson = id => DEFS[id]?.kind === 'person' && id !== 'sofia';
 
 // The boombox's beat (boombox.js): while it plays, everyone does the squish bounce, in time. On the beat they are squashed flat and wide
-// (about a third lower), then they spring back like jelly: tall and thin in the hop, a little short, a little tall, dying away before the next
-// beat. Width follows height so the volume stays the same. A sway from side to side every two beats, and persons pump their arms.
+// (almost half as high, half as wide again), then they spring back like jelly: long and thin in the hop (a quarter taller), a little short,
+// a little tall, dying away before the next beat. Width goes the other way to height, a little more than keeping the volume would. A sway from side to side every two beats, and persons pump their arms.
 // amp: how much (the car takes a little less). main.js sets GROOVE every frame.
 export const GROOVE = { on: false, beat: 0 };
 export function grooveSquish(beat, amp = 1) {
-  const f = beat - Math.floor(beat), spring = Math.exp(-f * 5.5) * Math.cos(f * Math.PI * 4.4), y = 1 - .36 * amp * spring;
-  return { y, w: 1 / Math.sqrt(y), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
+  const f = beat - Math.floor(beat), spring = Math.exp(-f * 5.5) * Math.cos(f * Math.PI * 4.4);
+  // Squashed deep and wide on the beat; stretched long and thin as it springs up (the stretch is pushed harder, since the spring has
+  // already died down a little by then). Width goes further than keeping the volume, so both ends read clearly.
+  const y = 1 - amp * spring * (spring > 0 ? .46 : 1);
+  return { y, w: Math.pow(y, -.72), hop: Math.sin(Math.PI * f), sway: Math.sin(beat * Math.PI) };
 }
 
 // The same for any model that is not an actor (the tractor on the farm, the models in the garage, the toy car): base is its own scale.

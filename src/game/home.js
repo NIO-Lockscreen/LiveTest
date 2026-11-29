@@ -168,11 +168,22 @@ export const HOUSE = {
     for (const [c, x] of [['#e5373a', -.4], ['#41a7f4', -.25], ['#ffd23a', -.1]]) kit.cyl(.06, .08, c, x, .78, .12, easel);
     ctx.collide(5.3, 3.3, .5);
     ctx.thing({ id: 'easel', x: 4.6, z: 3.5, r: 1.7, h: 1.9, sign: 'STAFFELI', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
-    const frame = new T.Group(); frame.position.set(-3.1, 2.45, -D / 2 + .14); group.add(frame);
-    kit.box(1.5, 1.15, .06, '#a0683f', 0, -.575, 0, frame); const wallPic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(1.32, .99), wallPic, 0, 0, .04, 1, 1, 1, frame, false);
-    ctx.prop(frame, 'thing', { word: 'BILDE', x: -3.1, z: -D / 2 + 1.1, h: 3, r: 1.8, anim: 'wobble', amp: .3, icon: '🖼️' });
-    const hang = url => { for (const m of [easelPic, wallPic]) { m.map?.dispose(); m.map = url ? paintingTexture(T, url) : kit.textTexture('MAL ET BILDE!', { w: 512, h: 384, size: 64, bg: '#ffffff', fg: '#d9c9a6' }); m.needsUpdate = true; } };
-    hang(SAVE.paintings?.[0]); GAME.onPainting = hang;
+    // The gallery: her five newest pictures in frames on the wall over the bed, three over two, the newest first. An empty frame says MAL!
+    // (tap it to paint); tap a picture to see it big and keep it or take it down (GAME.viewPainting).
+    const SPOTS = [[-6.25, 3.12], [-5, 3.12], [-3.75, 3.12], [-5.62, 2.2], [-4.37, 2.2]];
+    const frames = SPOTS.map(([x, y], i) => {
+      const f = new T.Group(); f.position.set(x, y, -D / 2 + .14); group.add(f);
+      kit.box(1.1, .84, .06, '#a0683f', 0, -.42, 0, f); const pic = new T.MeshBasicMaterial({ color: '#ffffff' }); kit.mesh(new T.PlaneGeometry(.96, .72), pic, 0, 0, .04, 1, 1, 1, f, false);
+      ctx.prop(f, 'custom', { word: 'BILDE', x, z: -D / 2 + 1.1, h: y + .4, r: 1.2, anim: 'none', use: () => { ctx.engine.poke(f, 'wobble', { amp: .3 }); GAME.viewPainting(i); } });
+      return { f, pic };
+    });
+    const blank = () => kit.textTexture('MAL!', { w: 512, h: 384, size: 120, bg: '#ffffff', fg: '#d9c9a6' });
+    const hang = () => {
+      const list = SAVE.paintings || [];
+      frames.forEach(({ f, pic }, i) => { pic.map?.dispose(); pic.map = list[i] ? paintingTexture(T, list[i]) : blank(); pic.needsUpdate = true; f.visible = i <= list.length; });
+      easelPic.map?.dispose(); easelPic.map = list[0] ? paintingTexture(T, list[0]) : kit.textTexture('MAL ET BILDE!', { w: 512, h: 384, size: 64, bg: '#ffffff', fg: '#d9c9a6' }); easelPic.needsUpdate = true;
+    };
+    hang(); GAME.onPainting = hang;
     // A clock on the wall over the window that shows the time of the day, and curtains at the window.
     const clock = new T.Group(); clock.position.set(0, 3.55, -D / 2 + .16); group.add(clock);
     kit.mesh(kit.G.cyl, kit.mat('#fffdf6'), 0, 0, 0, .34, .06, .34, clock).rotation.x = Math.PI / 2; kit.mesh(kit.G.torus, kit.mat('#f48fb1'), 0, 0, .02, .34, .34, .34, clock);

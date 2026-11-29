@@ -78,7 +78,7 @@ export function loadSave() {
       SAVE.party = (SAVE.party || []).filter(k => FRIENDS[k] && SAVE.friends[k].met).slice(0, PARTY_MAX);
       // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
       if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
-      SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 4) : [];
+      SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 5) : [];
     }
   } catch { replaceSave(freshSave()); }
   return SAVE;

@@ -183,7 +183,7 @@ export function createEngine({ canvas }) {
     if (best) return best;
     // 3. Close to a prop on screen (a finger just beside the bench): that counts too, but only quite close, so walking past is still a walk.
     let bp = null, bpD = Math.min(innerWidth, innerHeight) * .04;
-    for (const p of props) { if (p.spread) continue; const s = screen(p.x, Math.min(p.h, 2) * .4, p.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bpD) { bpD = d; bp = { prop: p }; } }
+    for (const p of props) { if (p.spread || !shown(p.obj)) continue; const s = screen(p.x, Math.min(p.h, 2) * .4, p.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bpD) { bpD = d; bp = { prop: p }; } }
     return bp;
   }
   // Go to something and use it (or use it at once when she is already there).

@@ -32,7 +32,10 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 - **Alle steder har et inne**: GÅ INN ved døra. Se tabellen under.
 - **Snakke**: trykk på en venn, så kommer en boble med valg (LEKE, BLI MED, GI, KOS, HADE). Et trykk utenfor boblen lukker den, og bare lukker den: hun går ikke av gårde på det samme trykket. Trykker hun på en knapp (sekken, klokka), lukkes boblen og knappen virker.
 - **Bilen**: sett deg i den, så kommer listen over steder. Så en kort kjøretur der vennene løper etter bilen, og et veiskilt som sier hvor dere skal.
-- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
+  Sofia synes der det gir mening: i traktoren sitter hun i førerhuset med hendene på rattet, og på dyrene (katten, hunden, anda, grisen,
+  enhjørningen, T-rexen og edderkoppen) sitter hun oppå ryggen og holder seg fast, med musefletter som blafrer i farta. I ballongen står hun i kurven.
+  I bilen, drosjen, brannbilen og raketten er hun inni. Når bilen er parkert, er hun ute og går.
+- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
 - **William og Vilde** er fem år, som Sofia. William har oransje hår og fregner og bor i et hvitt hus med trampoline i hagen. Vilde har blondt hår i hestehale og bor i et rødt hus med et blomsterbed foran. Trykk på dem og velg 🎲 LEKE for leken deres; etterpå spør de om de kan bli med.
 - **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.
@@ -100,14 +103,16 @@ Ludvig liker blomster, kake og is, William is, banan og eple, Vilde blomster, ki
 ## Male
 
 Staffeliet hjemme (i hjørnet foran til høyre) og i barnehagen: et ark, tolv fargekrukker (med regnbuepensel), tre penselstørrelser, stempler (⭐ ❤️ 🌸 ☀️ 🐥 🚗),
-viskelær, NY og FERDIG. De fire siste bildene lagres, og det siste henger i rammen over senga og på staffeliene.
+malingsbøtte 🪣 som fyller et område med fargen (et trykk inni en ring fyller ringen, et trykk på arket fyller resten), viskelær, NY og FERDIG.
+De fem siste bildene lagres og henger i rammer på veggen over senga hjemme, tre over to, det nyeste først (en tom ramme sier MAL!, og et trykk på
+den starter et nytt bilde). Trykk på et bilde for å se det stort: ✓ BEHOLD eller 🗑️ FJERN (da tas det ned, og de andre rykker opp). Det nyeste står også på staffeliene.
 
 ## Boomboxen
 
 En belønning på 12 ⭐: en rosa boombox dukker opp hjemme, på gulvet under vinduet. Trykk MUSIKK, så spiller den en funky låt (laget i spillet med
 Web Audio, ingen filer: 112 slag i minuttet, trommer, slap-bass, akkordstøt og en liten synth-melodi i E), helt til hun legger seg, også når hun
-kjører andre steder. Mens den spiller, gjør alle squish-bounce i takt: Sofia, vennene, dyrene og bilen klemmes flate og brede på slaget (omtrent en
-tredjedel lavere, like mye volum), og fjærer så tilbake som gelé: høye og tynne i hoppet, så litt lave, litt høye, til det dør ut før neste
+kjører andre steder. Mens den spiller, gjør alle squish-bounce i takt: Sofia, vennene, dyrene og bilen klemmes flate og brede på slaget (nesten halvparten så
+høye og halvparten bredere), og fjærer så tilbake som gelé: lange og tynne i hoppet (en tredjedel høyere og smalere), så litt lave, litt høye, til det dør ut før neste
 slag. De svaier, og personene pumper armene (bilen bouncer litt mindre). Høyttalerne pumper og lysene hopper. STOPP slår den av. Den følger voksen-innstillingen
 for musikk (uten lyd danser de likevel), og bakgrunnsmusikken hviler mens den spiller.
 

@@ -25,6 +25,7 @@ export function createTractor(T, { logos = {} } = {}) {
   box(1.6, .12, 1.45, paint, 0, 2.8, .75); box(1.45, .08, 1.3, mat('#ffffff', .6), 0, 2.88, .75);
   box(1.3, 1.25, .03, glass, 0, 2.05, .15); box(1.3, 1.25, .03, glass, 0, 2.05, 1.35); for (const s of [-1, 1]) box(.03, 1.25, 1.1, glass, s * .68, 2.05, .75);
   box(.6, .14, .55, mat('#2f3336'), 0, 1.5, 1); box(.6, .6, .12, mat('#2f3336'), 0, 1.8, 1.25);
+  const seat = new T.Group(); seat.position.set(0, 1.57, .98); body.add(seat); // the top of the seat cushion: where the driver sits
   const wheelSteer = add(new T.TorusGeometry(.17, .025, 6, 16), dark, 0, 1.95, .45); wheelSteer.rotation.x = -1.1; box(.04, .5, .04, dark, 0, 1.7, .5).rotation.x = .5;
   // Mudguards over the rear wheels, and the exhaust pipe up beside the bonnet.
   paint.side = T.DoubleSide;
@@ -54,5 +55,5 @@ export function createTractor(T, { logos = {} } = {}) {
     for (const p of puffs) { p.t = (p.t + dt * rate) % 1; p.m.position.set(.32 + Math.sin(p.t * 5) * .08, 2.8 + p.t * 1.1, -1.55 + p.t * (speed > .3 ? .9 : .15)); p.m.scale.setScalar(.6 + p.t * 1.8); p.m.material.opacity = (1 - p.t) * .5; }
   }
   update(0, 0, 0);
-  return { group, update, paint, wheels, skins: { kiwi } };
+  return { group, update, paint, wheels, seat, skins: { kiwi } };
 }
