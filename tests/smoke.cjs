@@ -198,6 +198,7 @@ server.listen(0, async () => {
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');
     await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 8000 }); await page.click('#bannerOk'); await page.waitForTimeout(400);
     check(await S(() => { const s = window.sofiaby.SAVE; return s.ride === 'cat' && s.unlocked.cat && s.stars === 40; }), 'buying the cat in the garage: 60 stars, and the car is the cat');
+    check(await S(() => window.sofiaby.SAVE.colour === '#e07b39' && !window.sofiaby.SAVE.skin), 'a new ride comes in its own colours (the cat is ginger)');
     await S(() => { window.sofiaby.GAME.chooseRide('car'); window.sofiaby.GAME.chooseColour('SVART'); }); await page.waitForTimeout(300);
     check(await S(() => window.sofiaby.SAVE.ride === 'car' && window.sofiaby.SAVE.colour === '#14171c'), 'a tap on the car model and the black paint: back to the black car');
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'out')); });

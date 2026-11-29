@@ -42,6 +42,13 @@ export function createVehicle(T, scene) {
     riders.push({ girl, pose: 'astride' });
   }
   let riding = false;
+  // Ludvig in the T. rex's mouth (the car game's easter egg): driving as the T. rex with Ludvig along, it carries him by the back of his
+  // shirt in the corner of its mouth, his legs running in the air (boy.js: createBoy's hold, a little ragdoll on a string). He is drawn at
+  // the size he has in the town, so the follower lives in a scaled group and is given the mouth's place in that group's units.
+  const CARRY_S = 1.6, carryRoot = new T.Group(); carryRoot.scale.setScalar(CARRY_S); scene.add(carryRoot);
+  const carried = createBoy({ T, scene: carryRoot }); carried.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  let carrying = false; const gripAt = new T.Vector3(), gripQ = new T.Quaternion();
+  function setCarry(on) { carrying = !!on; carried.setOn(carrying); rides.trex.carrying = carrying; }
   function poseRiders(dt, time, v) {
     const wind = clamp(v / 14, 0, 1);
     for (const { girl, pose } of riders) {
@@ -87,6 +94,9 @@ export function createVehicle(T, scene) {
     // Sofia on (or in) the ride while it drives; off when it is parked and she is out.
     setRider(on) { riding = !!on; for (const r of riders) r.girl.group.visible = riding; balloonGirl.group.visible = riding; spiderRider.group.visible = riding; },
     get riding() { return riding; },
+    setCarry, get carrying() { return carrying; },
+    // Where Ludvig is in the mouth (to set him down there when the drive is over).
+    gripPoint(out) { rides.trex.grip.getWorldPosition(out); return out; },
     get heading() { return heading; }, get position() { return car.position; },
     // Move along: pos (Vector3 on the ground), facing (unit Vector3), v (m/s).
     update(dt, time, pos = null, facing = null, v = 0) {
@@ -99,6 +109,10 @@ export function createVehicle(T, scene) {
       if (rides[model]) rides[model].update(dt, Math.abs(v), time, paint.color);
       if (model === 'balloon') balloonGirl.update(dt, 0, time, clamp(Math.sin(time * .5) * 1.7 - .9));
       if (riding) poseRiders(dt, time, Math.abs(v));
+      if (carrying) {
+        if (model !== 'trex') setCarry(false);
+        else { car.updateMatrixWorld(true); rides.trex.grip.getWorldPosition(gripAt); rides.trex.grip.getWorldQuaternion(gripQ); carried.hold(gripAt.divideScalar(CARRY_S), gripQ, dt, time); }
+      }
       const wheeled = model === 'car' || model === 'taxi' || model === 'firetruck';
       hv = wheeled ? hv + ((hoverOn ? 1 : 0) - hv) * (1 - Math.exp(-dt * 3)) : 0;
       carHover(model === 'firetruck' ? 0 : hv, time); rides.firetruck.hover?.(model === 'firetruck' ? hv : 0, time);
@@ -202,6 +216,9 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
   const { curve, len, arrive } = info;
   engine.sofia.group.visible = false;
   vehicle.setVisible(true); vehicle.setRider(true); // she is in the car (or on the ride) now
+  // Driving as the T. rex with Ludvig along: he is carried in its mouth instead of running behind.
+  const ludvig = vehicle.model === 'trex' && SAVE.party.includes('ludvig') ? engine.actor('ludvig') : null;
+  if (ludvig) { ludvig.group.visible = false; party.set(party.members.filter(m => m !== ludvig)); vehicle.setCarry(true); }
   const start = curve.getPointAt(0), dir = curve.getTangentAt(0);
   vehicle.place(start.x, start.z, Math.atan2(-dir.x, -dir.z));
   const ghost = { pos: start.clone() };
@@ -239,7 +256,8 @@ export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
         // Sofia gets out by the car's door and steps over to where she will stand at the place, turning to face the camera.
         const girl = engine.sofia;
         if (parked >= 1 && !out) {
-          out = true; vehicle.setRider(false); door.copy(p).lerp(arrive.spot, .45); girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
+          out = true; vehicle.setRider(false); door.copy(p).lerp(arrive.spot, .45);
+          if (ludvig) { const g = vehicle.gripPoint(new T.Vector3()); vehicle.setCarry(false); ludvig.pos.set(g.x, 0, g.z); ludvig.group.visible = true; ludvig.act('hop', .6); party.set([...party.members, ludvig]); } girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
           girl.group.visible = true; girl.act('hop', .5); sfx.door(); ghost.pos.copy(arrive.spot);
         }
         if (out) {

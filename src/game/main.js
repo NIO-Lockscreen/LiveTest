@@ -36,6 +36,10 @@ let paused = true, place = HOME, inside = false, busy = false, sleeping = false,
 let saidMorning = false, saidEvening = false, saidNight = false;
 
 // ---------- applying the unlocks to the car ----------
+// Each ride's own colours (as in the car game and the dream): changing ride puts them back, and the KIWI paint comes off; a paint
+// from the garage's shelf can be put on afterwards.
+const RIDE_PAINT = { car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+function setRide(id) { SAVE.ride = id; SAVE.colour = RIDE_PAINT[id] || '#14171c'; SAVE.skin = null; }
 function applyCar() {
   vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
   const kiwi = SAVE.skin === 'kiwi' && has('kiwi'); // the KIWI car is KIWI green with the shop's logo on the doors (as in Sofiatur)
@@ -49,7 +53,7 @@ async function unlock(id, { quiet = false } = {}) {
   if (!UNLOCKS[id]) return false;
   if (has(id)) { addStars(5); ui.toast('⭐ +5'); return false; }
   SAVE.unlocked[id] = true; const u = UNLOCKS[id];
-  if (u.kind === 'ride') SAVE.ride = id;
+  if (u.kind === 'ride') setRide(id);
   if (u.kind === 'behind') SAVE.behind = id;
   if (id === 'kiwi') SAVE.skin = 'kiwi';
   if (id === 'hover') SAVE.hover = true;
@@ -435,7 +439,7 @@ async function buy(id, who) {
 GAME.chooseRide = async (id, who = engine.sofia) => {
   if (!has(id)) return buy(id, who);
   if (SAVE.ride === id) { ui.talk(engine.sofia, { text: `Bilen er allerede ${UNLOCKS[id].name}!`, ms: 1800 }); return true; }
-  SAVE.ride = id; persist(); applyCar(); vehicle.hop(); honk(); sfx.sparkle(); ui.emote(who, '✨', 1200);
+  setRide(id); persist(); applyCar(); vehicle.hop(); honk(); sfx.sparkle(); ui.emote(who, '✨', 1200);
   ui.talk(engine.sofia, { text: CHOSEN_TEXT(id), ms: 2400 }); return true;
 };
 GAME.chooseColour = async (key, who = engine.sofia) => {
@@ -476,7 +480,7 @@ GAME.garage = () => {
         };
         g.appendChild(c);
       };
-      if (tab === 'ride') { card('car', SAVE.ride === 'car', () => SAVE.ride = 'car'); for (const [id, u] of Object.entries(UNLOCKS)) if (u.kind === 'ride' && id !== 'car') card(id, SAVE.ride === id, () => SAVE.ride = id); }
+      if (tab === 'ride') { card('car', SAVE.ride === 'car', () => setRide('car')); for (const [id, u] of Object.entries(UNLOCKS)) if (u.kind === 'ride' && id !== 'car') card(id, SAVE.ride === id, () => setRide(id)); }
       if (tab === 'colour') {
         card('kiwi', SAVE.skin === 'kiwi', () => { SAVE.skin = SAVE.skin === 'kiwi' ? null : 'kiwi'; });
         for (const [name, hex] of CAR_COLOURS) card('col_' + name, SAVE.colour === hex && SAVE.skin !== 'kiwi', () => { SAVE.colour = hex; SAVE.skin = null; });

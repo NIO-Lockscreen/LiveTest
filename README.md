@@ -35,6 +35,9 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   Sofia synes der det gir mening: i traktoren sitter hun i førerhuset med hendene på rattet, og på dyrene (katten, hunden, anda, grisen,
   enhjørningen, T-rexen og edderkoppen) sitter hun oppå ryggen og holder seg fast, med musefletter som blafrer i farta. I ballongen står hun i kurven.
   I bilen, drosjen, brannbilen og raketten er hun inni. Når bilen er parkert, er hun ute og går.
+  Kjører hun som T-rex og Ludvig er med, bærer T-rexen ham i skjorta i munnviken (som i bilspillet), med beina som spreller i lufta, og setter
+  ham ned når de er framme.
+  Bytter hun bil i garasjen, får den nye sine egne farger igjen (rød traktor, oransje katt, rosa gris, grønn T-rex …); malingen fra hylla kan tas på etterpå.
 - **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
 - **Mobilen** 📱: en hvit mobil ligger på kommoden hjemme (RINGE). Kontaktene er vennene hun har møtt, med bilde og navn å lese. Hun ringer
   en: det ringer, vennen svarer på skjermen («Hei! Det er William!», «Jeg kommer!»), og litt etter kommer vennen inn døra og er med henne (er det
