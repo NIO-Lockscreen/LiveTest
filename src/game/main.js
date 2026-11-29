@@ -359,7 +359,8 @@ GAME.paint = async () => {
 
 // A picture on the wall at home, tapped: shown big, to keep or take down (the others move up; the easel shows the newest).
 GAME.viewPainting = i => {
-  const url = SAVE.paintings?.[i]; if (!url || busy) { if (!url) GAME.paint(); return; }
+  const url = SAVE.paintings?.[i]; if (busy) return;
+  if (!url) { engine.sofia.act('reach', .5); sfx.tap(); ui.toast('🎨 Mal et bilde ved staffeliet, så henger det her!', 2600); return; } // an empty frame
   sfx.pop();
   ui.panel('BILDET DITT', (body, close) => {
     const img = el('img'); img.src = url; img.style.cssText = 'display:block;width:auto;height:auto;max-width:min(70vw,520px);max-height:46vh;margin:0 auto 16px;border:10px solid #a0683f;border-radius:8px;background:#fff;'; body.appendChild(img);

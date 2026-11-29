@@ -169,7 +169,7 @@ export const HOUSE = {
     ctx.collide(5.3, 3.3, .5);
     ctx.thing({ id: 'easel', x: 4.6, z: 3.5, r: 1.7, h: 1.9, sign: 'STAFFELI', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
     // The gallery: her five newest pictures in frames on the wall over the bed, three over two, the newest first. An empty frame says MAL!
-    // (tap it to paint); tap a picture to see it big and keep it or take it down (GAME.viewPainting).
+    // (tap it: paint at the easel); tap a picture to see it big and keep it or take it down (GAME.viewPainting).
     const SPOTS = [[-6.25, 3.12], [-5, 3.12], [-3.75, 3.12], [-5.62, 2.2], [-4.37, 2.2]];
     const frames = SPOTS.map(([x, y], i) => {
       const f = new T.Group(); f.position.set(x, y, -D / 2 + .14); group.add(f);

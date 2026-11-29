@@ -105,7 +105,7 @@ Ludvig liker blomster, kake og is, William is, banan og eple, Vilde blomster, ki
 Staffeliet hjemme (i hjørnet foran til høyre) og i barnehagen: et ark, tolv fargekrukker (med regnbuepensel), tre penselstørrelser, stempler (⭐ ❤️ 🌸 ☀️ 🐥 🚗),
 malingsbøtte 🪣 som fyller et område med fargen (et trykk inni en ring fyller ringen, et trykk på arket fyller resten), viskelær, NY og FERDIG.
 De fem siste bildene lagres og henger i rammer på veggen over senga hjemme, tre over to, det nyeste først (en tom ramme sier MAL!, og et trykk på
-den starter et nytt bilde). Trykk på et bilde for å se det stort: ✓ BEHOLD eller 🗑️ FJERN (da tas det ned, og de andre rykker opp). Det nyeste står også på staffeliene.
+den minner om staffeliet). Trykk på et bilde for å se det stort: ✓ BEHOLD eller 🗑️ FJERN (da tas det ned, og de andre rykker opp). Det nyeste står også på staffeliene.
 
 ## Boomboxen
 
