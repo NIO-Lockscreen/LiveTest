@@ -2,17 +2,23 @@
 //
 // The rules (so she has to read and write, not tap everything until something is right):
 //  - The answers are never read aloud. The voice may say the task, or the word to write, but never the choices.
+//    The reading help (a grown-ups' setting, on while she cannot read yet) reads the task aloud: the word or sentence to read, the
+//    instructions and what the friend says, and each letter as she writes it; 🔊 at the top reads the task again. Still never the choices.
 //  - A wrong answer gives a "thinking pause": the buttons rest for a moment (1.6 s, longer for each wrong in a row) while a friend thinks.
 //    Fast tapping gets her nowhere.
 //  - Right the first time: 2 stars. Right the second time: 1 star. Wrong twice: the answer is shown (and then read, to learn from),
 //    no star, and a new task comes. Trying everything costs more than thinking.
 //  - Writing has no letter-by-letter checking: she writes the whole word, then presses FERDIG ✓, and only then sees which letters were right.
-//  - The words grow with her: three letters first, then four, five and six as she gets them right the first time (SAVE.level).
+//  - The reading words grow with her: three letters first, then four, five and six as she gets them right the first time (SAVE.level).
+//    The writing words are always three letters.
 import { $, el, wait, clamp } from './util.js';
 
+// The reading help: read aloud what she would read (a grown-ups' setting, on by default).
+export const readHelp = () => SAVE.settings.readAloud !== false;
 export function createMinigames({ engine, ui }) {
-  const ovl = $('mg'), panel = ovl.querySelector('.panel'), body = $('mgBody'), msg = $('mgMsg'), dots = $('mgDots');
-  let current = null, wrongRun = 0;
+  const ovl = $('mg'), panel = ovl.querySelector('.panel'), body = $('mgBody'), msg = $('mgMsg'), dots = $('mgDots'), hear = $('mgHear');
+  let current = null, wrongRun = 0, prompt = '';
+  hear.onclick = () => { if (prompt) say(prompt, { force: true, rate: .85 }); };
   function setDots(n, i, results) {
     dots.innerHTML = '';
     for (let k = 0; k < n; k++) { const d = el('i'); if (k < results.length) d.className = results[k] === 2 ? 'ok2' : results[k] === 1 ? 'ok1' : 'miss'; else if (k === i) d.className = 'now'; dots.appendChild(d); }
@@ -21,8 +27,13 @@ export function createMinigames({ engine, ui }) {
   function makeApi(game, state) {
     return {
       body, game, state,
-      msg(text, cls = '') { msg.textContent = text; msg.className = cls; },
-      clear() { body.innerHTML = ''; msg.textContent = ''; },
+      // A message under the task; read aloud with the reading help on.
+      msg(text, cls = '') { msg.textContent = text; msg.className = cls; if (text && readHelp()) say(text, { rate: .92 }); },
+      clear() { body.innerHTML = ''; msg.textContent = ''; prompt = ''; hear.classList.add('hidden'); },
+      // The task to read (the word, the sentence): read aloud after the instruction (reading help), and again with 🔊.
+      prompt(text) { prompt = text; hear.classList.remove('hidden'); if (readHelp()) setTimeout(() => { if (prompt === text) say(text, { rate: .85, queue: true }); }, 300); },
+      // Anything else to read aloud with the reading help on (a letter as she writes it).
+      say(text, o = {}) { if (readHelp()) say(text, { rate: .9, ...o }); },
       // Lock the buttons for a moment after a wrong answer, with someone thinking in the corner.
       async think(ms) {
         wrongRun++; const t = ms ?? Math.min(3200, 1300 + wrongRun * 350);
@@ -63,7 +74,7 @@ export function createMinigames({ engine, ui }) {
         const r = await Promise.race([game.task(api, i), closed]);
         if (state.closed || r === 'closed') break;
         results.push(r);
-        if (game.kind) { const up = levelUp(game.kind, r); if (up) { ui.toast(`🎉 Nå kommer ord med ${up} bokstaver!`); sfx.sparkle(); } }
+        if (game.kind === 'read') { const up = levelUp('read', r); if (up) { ui.toast(`🎉 Nå kommer ord med ${up} bokstaver!`); sfx.sparkle(); } } // (writing stays at three letters)
         setDots(game.rounds, i + 1, results);
         if (r > 0) sfx.star();
         await wait(r === 0 ? 400 : 700);
@@ -84,7 +95,7 @@ export function createMinigames({ engine, ui }) {
       SAVE.rounds[game.id] = (SAVE.rounds[game.id] || 0) + 1; persist();
       void best;
     }
-    ovl.classList.add('hidden'); panel.style.cssText = ''; ovl.style.background = ''; current = null; engine.setFrame();
+    ovl.classList.add('hidden'); panel.style.cssText = ''; ovl.style.background = ''; current = null; engine.setFrame(); prompt = ''; hear.classList.add('hidden');
     engine.setInput(true); engine.refreshNear();
     const result = { stars, results, finished: !state.closed && results.length === game.rounds };
     await game.end?.(api, result);

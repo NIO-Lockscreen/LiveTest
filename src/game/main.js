@@ -410,16 +410,26 @@ GAME.phone = () => {
     }
   }, () => GAME.phoneGlow?.(false));
 };
+const voiceAllowed = () => SAVE.settings.voice !== false && SAVE.settings.readAloud !== false;
 async function callFriend(id) {
   const F = FRIENDS[id], s = engine.sofia;
   busy = true; engine.setInput(false); engine.stop(); ui.setActions([]); GAME.phoneGlow?.(true);
   s.act('reach', .6);
   const call = el('div', 'phonecall', `<div class="scr"><div class="who">${F.emoji}</div><div class="name">${F.name}</div><div class="st">RINGER …</div></div>`);
   document.body.appendChild(call); requestAnimationFrame(() => call.classList.add('on'));
-  const st = call.querySelector('.st'), say = (text, ms) => { st.textContent = text; if (VOICE[id]) sfx.animal(VOICE[id]); else babble(text, F.pitch); return wait(ms); };
+  // What is said on the phone is shown on the screen and read aloud (she cannot read it yet), in a voice a little like the friend's;
+  // a pet makes its own sound first. With the voice off, the friend babbles instead.
+  const st = call.querySelector('.st'), talking = voiceAllowed(), vp = Math.min(1.8, Math.max(.7, F.pitch));
+  const line = (text, ms) => {
+    st.textContent = text;
+    if (VOICE[id]) sfx.animal(VOICE[id]); else if (!talking) babble(text, F.pitch);
+    if (talking) say(text, { pitch: vp, rate: .95, queue: true });
+    return wait(Math.max(ms, talking ? 700 + text.length * 70 : 0));
+  };
+  if (talking) say(`Ringer ${F.name}.`, { rate: .95 });
   for (let i = 0; i < 2; i++) { sfx.ring(); await wait(1300); }
-  if (isNight()) await say(`Zzz … ${F.name} sover. Ring i morgen!`, 2400);
-  else { sfx.pop(); await say(PHONE_HI[id] || 'Hallo?', 1700); await say(pick(['Jeg kommer!', 'Jeg kommer nå!', 'Ja! Jeg kommer!']), 1500); }
+  if (isNight()) await line(`Zzz … ${F.name} sover. Ring i morgen!`, 2400);
+  else { sfx.pop(); await line(PHONE_HI[id] || 'Hallo?', 1700); await line(pick(['Jeg kommer!', 'Jeg kommer nå!', 'Ja! Jeg kommer!']), 1500); }
   call.classList.remove('on'); setTimeout(() => call.remove(), 400); GAME.phoneGlow?.(false);
   if (!isNight()) {
     await wait(900);
@@ -792,7 +802,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)'], ['readAloud', 'Lesehjelp: les oppgavene og samtalene høyt']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
   row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
   // (The writing games always use three-letter words.)
@@ -800,7 +810,7 @@ function grownUps() {
   const rs = el('button', 'btn pink', '🗑️ Start helt på nytt …'); rs.style.fontSize = '18px';
   rs.onclick = () => { const a = 6 + Math.floor(Math.random() * 4), c = 6 + Math.floor(Math.random() * 4); const ans = prompt(`Alt blir slettet. Skriv svaret for å bekrefte: ${a} × ${c} = ?`); if (ans !== null && +ans === a * c) { resetSave(); location.reload(); } };
   const r = el('div', 'row'); r.style.marginTop = '12px'; r.append(ev, rs); b.appendChild(r);
-  b.appendChild(el('div', 'small', '<br>Ordspillene er laget slik at gjetting ikke lønner seg: svarene leses aldri opp, feil gir en liten tenkepause, og bare riktig på første eller andre forsøk gir stjerner. Skriving sjekkes først når hele ordet er skrevet.'));
+  b.appendChild(el('div', 'small', '<br>Ordspillene er laget slik at gjetting ikke lønner seg: svarene leses aldri opp, feil gir en liten tenkepause, og bare riktig på første eller andre forsøk gir stjerner. Skriving sjekkes først når hele ordet er skrevet. Lesehjelpen (på til hun kan lese) leser oppgaven høyt (ordet eller setningen hun skal lese, beskjedene, og hver bokstav hun skriver), men aldri svaralternativene; 🔊 øverst leser oppgaven igjen. Den leser også det vennene sier i mobilen.'));
 }
 function closeGrown() { $('grown').classList.add('hidden'); paused = grownWasPaused; engine.setInput(true); }
 $('grownClose').onclick = closeGrown;

@@ -62,7 +62,7 @@ export function freshSave() {
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
-    settings: { dayMinutes: 15, music: true, voice: true, sfx: true },
+    settings: { dayMinutes: 15, music: true, voice: true, sfx: true, readAloud: true }, // readAloud: the reading help (she cannot read yet)
     place: 'hjem', inside: true, asleep: true,
   };
 }

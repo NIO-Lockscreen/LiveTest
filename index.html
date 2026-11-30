@@ -104,6 +104,8 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 /* ---------- mini games ---------- */
 #mg .panel{width:min(98vw,1060px);min-height:min(92vh,720px);display:flex;flex-direction:column;background:linear-gradient(180deg,#fffaf0,#fdf0d5);}
 #mgHead{display:flex;align-items:center;gap:12px;justify-content:center;margin:0 60px 6px;}
+#mgHear{width:54px;height:54px;font-size:28px;flex:none;}
+#mgHear.hidden{display:none;}
 #mgTitle{font-size:30px;font-weight:900;letter-spacing:2px;}
 #mgDots{display:flex;gap:6px;justify-content:center;margin-bottom:6px;}
 #mgDots i{width:18px;height:18px;border-radius:50%;background:#eadbbd;display:block;}
@@ -297,7 +299,7 @@ body.standalone .fsbtn{display:none!important;}
 
 <div id="mg" class="ovl hidden"><div class="panel">
   <button class="x" id="mgClose">✕</button>
-  <div id="mgHead"><span id="mgIcon" style="font-size:38px"></span><span id="mgTitle"></span></div>
+  <div id="mgHead"><span id="mgIcon" style="font-size:38px"></span><span id="mgTitle"></span><button class="roundbtn hidden" id="mgHear" title="Les høyt" aria-label="Les høyt">🔊</button></div>
   <div id="mgDots"></div>
   <div id="mgBody"></div>
   <div id="mgMsg"></div>
@@ -2249,7 +2251,7 @@ function freshSave() {
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
-    settings: { dayMinutes: 15, music: true, voice: true, sfx: true },
+    settings: { dayMinutes: 15, music: true, voice: true, sfx: true, readAloud: true }, // readAloud: the reading help (she cannot read yet)
     place: 'hjem', inside: true, asleep: true,
   };
 }
@@ -2527,12 +2529,13 @@ function findVoice() {
   return vs.find(v => /nb[-_]NO/i.test(v.lang)) || vs.find(v => /no[-_]NO|^no$/i.test(v.lang)) || vs.find(v => /^nn|^da|^sv/i.test(v.lang)) || null;
 }
 if ('speechSynthesis' in window) { voice = findVoice(); speechSynthesis.onvoiceschanged = () => { voice = findVoice(); }; }
-function say(text, { rate = .95, pitch = 1.05, force = false } = {}) {
+// queue: after what is being said (a task after its instruction), instead of cutting it off.
+function say(text, { rate = .95, pitch = 1.05, force = false, queue = false } = {}) {
   if (!('speechSynthesis' in window) || (!voiceOn() && !force)) return;
   const t = String(text).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
   if (!t) return;
   try {
-    speechSynthesis.cancel();
+    if (!queue) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(spokenText(t));
     u.lang = 'nb-NO'; if (voice) u.voice = voice; u.rate = rate; u.pitch = pitch;
     u.onstart = () => duckFn(true); u.onend = u.onerror = () => duckFn(false);
@@ -2541,9 +2544,10 @@ function say(text, { rate = .95, pitch = 1.05, force = false } = {}) {
 }
 function unlockVoice() { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { } }
 function hush() { try { speechSynthesis.cancel(); } catch { } duckFn(false); }
-// Words in capitals are read as words, not spelled (Sofiatur's spoken()): "KIWI" stays, "SOFIABY" becomes "Sofiaby"; PEG is "pegg".
+// Words in capitals are read as words, not spelled (Sofiatur's spoken()): "SOFIABY" becomes "Sofiaby", and two-letter words too ("HOPP TO",
+// "JEG VIL HA EN KAKE"); a single letter stays a letter (the letters she writes). PEG is "pegg".
 function spokenText(t) {
-  return t.replace(/\bPEG\b/g, 'pegg').replace(/(^|[^\p{L}])(\p{Lu})(\p{Lu}{2,})(?!\p{L})/gu, (m, pre, a, b) => pre + a + b.toLowerCase());
+  return t.replace(/\bPEG\b/g, 'pegg').replace(/(^|[^\p{L}])(\p{Lu})(\p{Lu}+)(?!\p{L})/gu, (m, pre, a, b) => pre + a + b.toLowerCase());
 }
 
 // The car game's music and horns. The horns are real recordings (CC0, src/sounds/SOURCES.md), here as data: URLs.
@@ -4394,17 +4398,23 @@ const __m_game_minigames_js=(function(){
 //
 // The rules (so she has to read and write, not tap everything until something is right):
 //  - The answers are never read aloud. The voice may say the task, or the word to write, but never the choices.
+//    The reading help (a grown-ups' setting, on while she cannot read yet) reads the task aloud: the word or sentence to read, the
+//    instructions and what the friend says, and each letter as she writes it; 🔊 at the top reads the task again. Still never the choices.
 //  - A wrong answer gives a "thinking pause": the buttons rest for a moment (1.6 s, longer for each wrong in a row) while a friend thinks.
 //    Fast tapping gets her nowhere.
 //  - Right the first time: 2 stars. Right the second time: 1 star. Wrong twice: the answer is shown (and then read, to learn from),
 //    no star, and a new task comes. Trying everything costs more than thinking.
 //  - Writing has no letter-by-letter checking: she writes the whole word, then presses FERDIG ✓, and only then sees which letters were right.
-//  - The words grow with her: three letters first, then four, five and six as she gets them right the first time (SAVE.level).
+//  - The reading words grow with her: three letters first, then four, five and six as she gets them right the first time (SAVE.level).
+//    The writing words are always three letters.
 
 
+// The reading help: read aloud what she would read (a grown-ups' setting, on by default).
+const readHelp = () => SAVE.settings.readAloud !== false;
 function createMinigames({ engine, ui }) {
-  const ovl = $('mg'), panel = ovl.querySelector('.panel'), body = $('mgBody'), msg = $('mgMsg'), dots = $('mgDots');
-  let current = null, wrongRun = 0;
+  const ovl = $('mg'), panel = ovl.querySelector('.panel'), body = $('mgBody'), msg = $('mgMsg'), dots = $('mgDots'), hear = $('mgHear');
+  let current = null, wrongRun = 0, prompt = '';
+  hear.onclick = () => { if (prompt) say(prompt, { force: true, rate: .85 }); };
   function setDots(n, i, results) {
     dots.innerHTML = '';
     for (let k = 0; k < n; k++) { const d = el('i'); if (k < results.length) d.className = results[k] === 2 ? 'ok2' : results[k] === 1 ? 'ok1' : 'miss'; else if (k === i) d.className = 'now'; dots.appendChild(d); }
@@ -4413,8 +4423,13 @@ function createMinigames({ engine, ui }) {
   function makeApi(game, state) {
     return {
       body, game, state,
-      msg(text, cls = '') { msg.textContent = text; msg.className = cls; },
-      clear() { body.innerHTML = ''; msg.textContent = ''; },
+      // A message under the task; read aloud with the reading help on.
+      msg(text, cls = '') { msg.textContent = text; msg.className = cls; if (text && readHelp()) say(text, { rate: .92 }); },
+      clear() { body.innerHTML = ''; msg.textContent = ''; prompt = ''; hear.classList.add('hidden'); },
+      // The task to read (the word, the sentence): read aloud after the instruction (reading help), and again with 🔊.
+      prompt(text) { prompt = text; hear.classList.remove('hidden'); if (readHelp()) setTimeout(() => { if (prompt === text) say(text, { rate: .85, queue: true }); }, 300); },
+      // Anything else to read aloud with the reading help on (a letter as she writes it).
+      say(text, o = {}) { if (readHelp()) say(text, { rate: .9, ...o }); },
       // Lock the buttons for a moment after a wrong answer, with someone thinking in the corner.
       async think(ms) {
         wrongRun++; const t = ms ?? Math.min(3200, 1300 + wrongRun * 350);
@@ -4455,7 +4470,7 @@ function createMinigames({ engine, ui }) {
         const r = await Promise.race([game.task(api, i), closed]);
         if (state.closed || r === 'closed') break;
         results.push(r);
-        if (game.kind) { const up = levelUp(game.kind, r); if (up) { ui.toast(`🎉 Nå kommer ord med ${up} bokstaver!`); sfx.sparkle(); } }
+        if (game.kind === 'read') { const up = levelUp('read', r); if (up) { ui.toast(`🎉 Nå kommer ord med ${up} bokstaver!`); sfx.sparkle(); } } // (writing stays at three letters)
         setDots(game.rounds, i + 1, results);
         if (r > 0) sfx.star();
         await wait(r === 0 ? 400 : 700);
@@ -4476,7 +4491,7 @@ function createMinigames({ engine, ui }) {
       SAVE.rounds[game.id] = (SAVE.rounds[game.id] || 0) + 1; persist();
       void best;
     }
-    ovl.classList.add('hidden'); panel.style.cssText = ''; ovl.style.background = ''; current = null; engine.setFrame();
+    ovl.classList.add('hidden'); panel.style.cssText = ''; ovl.style.background = ''; current = null; engine.setFrame(); prompt = ''; hear.classList.add('hidden');
     engine.setInput(true); engine.refreshNear();
     const result = { stars, results, finished: !state.closed && results.length === game.rounds };
     await game.end?.(api, result);
@@ -4518,8 +4533,8 @@ function pickTask(api, { options, isRight, cls, onRight, reveal, word }) {
   });
 }
 
-return{createMinigames,choiceButtons,pickTask};})();
-const {createMinigames,choiceButtons,pickTask}=__m_game_minigames_js;
+return{readHelp,createMinigames,choiceButtons,pickTask};})();
+const {readHelp,createMinigames,choiceButtons,pickTask}=__m_game_minigames_js;
 // ---- game/games-read.js
 const __m_game_games_read_js=(function(){
 // The reading games. In each the word is the only way to the answer: the choices are pictures (or the word must be found among
@@ -4527,6 +4542,7 @@ const __m_game_games_read_js=(function(){
 
 
 const maxLen = api => clamp(api.level('read'), 3, 7);
+const andList = ws => ws.length < 2 ? ws.join('') : ws.slice(0, -1).join(', ') + ' og ' + ws.at(-1);
 const lenOk = (w, L) => w.length <= L && w.length >= Math.min(3, L);
 
 // KIWI: the shopping list. A note with 2–4 words (no pictures) and a shelf of groceries (pictures, no words).
@@ -4551,6 +4567,8 @@ function shoppingGame({ friendName = 'PUSEN' } = {}) {
       const sh = el('div', 'shelf'); right.appendChild(sh);
       const basket = el('div', 'basket', '🧺'); right.appendChild(basket);
       api.msg('Les lista og finn varene!');
+      api.prompt('På lista står: ' + andList(list.map(([w]) => w)));
+      lines.forEach((d, i) => { d.style.cursor = 'pointer'; d.onclick = () => api.say(list[i][0], { force: true }); });
       return new Promise(resolve => {
         let found = 0, mistakes = 0, busy = false;
         for (const item of shelf) {
@@ -4591,6 +4609,7 @@ function fishingGame() {
       api.body.appendChild(el('div', 'bigpic', E));
       const pond = el('div', 'pond'); api.body.appendChild(pond);
       api.msg('Fang fisken med riktig ord!');
+      api.prompt(W);
       const fish = words.map((w, i) => {
         const f = el('button', 'fish', `<span class="f">🐟</span>${w}`); pond.appendChild(f);
         return { w, f, x: rnd(.05, .7), y: (i + .5) / words.length, vx: (Math.random() < .5 ? -1 : 1) * rnd(.035, .06), ph: rnd(0, 6), gone: false };
@@ -4637,7 +4656,7 @@ function simonGame({ sofia, ludvig, ui }) {
       const top = el('div', 'row'); api.body.appendChild(top);
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">LUDVIG SIER:</div>'));
       top.appendChild(el('div', 'word', target.w));
-      api.msg('');
+      api.msg(''); api.prompt(`Ludvig sier: ${target.w}!`);
       const ACT = { HOPP: 'hop', VINK: 'wave', SNURR: 'spin', DANS: 'dance', SITT: 'sit', SOV: 'sleep', KLAPP: 'clap', 'LØP': 'run', LE: 'laugh', BUKK: 'bow' };
       return pickTask(api, {
         options: options.map(a => ({ html: a.e, a })), isRight: o => o.a === target, word: target.w,
@@ -4661,7 +4680,7 @@ function hoppGame({ jump } = {}) {
       const top = el('div', 'row'); api.body.appendChild(top);
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">WILLIAM SIER: HOPP</div>'));
       top.appendChild(el('div', 'word', target[0]));
-      api.msg('');
+      api.msg(''); api.prompt(`William sier: hopp ${target[0]}!`);
       return pickTask(api, {
         options: options.map(o => ({ html: dots(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await jump?.(target[1]); },
@@ -4688,7 +4707,7 @@ function flowerGame({ plant } = {}) {
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">PLANT EN</div>'));
       top.appendChild(el('div', 'word', target[0]));
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">BLOMST</div>'));
-      api.msg('');
+      api.msg(''); api.prompt(`Plant en ${target[0]} blomst.`);
       return pickTask(api, {
         options: options.map(o => ({ html: flowerSvg(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await plant?.(target[1]); },
@@ -4706,7 +4725,7 @@ function farmGame({ ui, pig } = {}) {
       const L = maxLen(api), nA = L <= 3 ? 2 : L <= 4 ? 3 : 4, nF = L <= 3 ? 3 : 4;
       const animals = shuffle(FARM).slice(0, nA), A = pick(animals);
       const foodWord = pick(A.likes), foods = shuffle([foodWord, ...shuffle(FOODS.map(f => f[0]).filter(w => w !== foodWord && w.length <= 6)).slice(0, nF - 1)]);
-      api.body.appendChild(el('div', 'sentence', `${A.the} VIL HA ${foodWord}`));
+      api.body.appendChild(el('div', 'sentence', `${A.the} VIL HA ${foodWord}`)); api.prompt(`${A.the} vil ha ${foodWord}.`);
       const rowA = el('div', 'row'), rowF = el('div', 'row'); api.body.appendChild(rowF); api.body.appendChild(rowA);
       api.msg('Velg mat, og velg dyret som skal få den.');
       return new Promise(resolve => {
@@ -4771,7 +4790,7 @@ function planetGame({ onLaunch } = {}) {
       options = shuffle(options);
       const space = el('div', 'space'); api.body.appendChild(space);
       space.appendChild(el('div', 'sentence', `FLY TIL ${words}`));
-      api.msg('Les, og trykk på planeten!');
+      api.msg('Les, og trykk på planeten!'); api.prompt(`Fly til ${words}.`);
       const rocket = el('div', 'rkt', '🚀');
       return pickTask({ ...api, body: space }, {
         options: options.map(p => ({ html: planetHtml(p), p })), isRight: o => o.p === target, word: words.split(' ').pop(), cls: 'choice planet-btn',
@@ -4803,11 +4822,13 @@ function letterGame({ from, gift, onAnswered }) {
       api.body.appendChild(letter);
       if (i === 0) {
         api.body.appendChild(el('div', 'sentence', 'HVEM SKREV BREVET?'));
+        api.prompt(`Hei Sofia! Jeg vil ha ${art}${gift[0]}. Hilsen ${F.name}. Hvem skrev brevet?`);
         const met = Object.keys(FRIENDS).filter(k => SAVE.friends[k].met || k === from);
         const pool = shuffle([from, ...shuffle((met.length >= 4 ? met : Object.keys(FRIENDS)).filter(k => k !== from)).slice(0, 3)]);
         return pickTask(api, { options: pool.map(k => ({ html: FRIENDS[k].emoji, k })), isRight: o => o.k === from, word: F.name, reveal: async () => api.msg(`Det var ${F.name}.`) });
       }
       api.body.appendChild(el('div', 'sentence', `HVA VIL ${F.name} HA?`));
+      api.prompt(`Hei Sofia! Jeg vil ha ${art}${gift[0]}. Hilsen ${F.name}. Hva vil ${F.name} ha?`);
       const gifts = shuffle([gift, ...shuffle(LETTER_GIFTS.filter(g => g !== gift)).slice(0, 3)]);
       return pickTask(api, { options: gifts.map(g => ({ html: g[1], g })), isRight: o => o.g === gift, word: gift[0], reveal: async () => api.msg('Det var denne.'),
         onRight: async () => onAnswered?.() });
@@ -4842,7 +4863,7 @@ function writeGame({ teacher = '🐶' } = {}) {
       pic.appendChild(el('div', 'bigpic', E));
       const hear = el('button', 'roundbtn', '🔊'); hear.style.cssText = 'width:72px;height:72px;font-size:36px'; pic.appendChild(hear);
       hear.onclick = () => say(W.toLowerCase(), { force: true, rate: .8 });
-      setTimeout(() => say(W.toLowerCase(), { rate: .8 }), 350);
+      api.prompt(`Skriv ${W.toLowerCase()}.`); // (and 🔊 at the top too)
       const slotsEl = el('div', 'slots'); api.body.appendChild(slotsEl);
       const slots = letters.map(() => { const s = el('div', 'slot'); slotsEl.appendChild(s); return { el: s, ch: '', locked: false }; });
       const kb = el('div', 'keys'); api.body.appendChild(kb);
@@ -4852,7 +4873,7 @@ function writeGame({ teacher = '🐶' } = {}) {
         const resolve = v => { removeEventListener('keydown', onKey); done0(v); };
         const firstEmpty = () => slots.findIndex(s => !s.ch);
         const mark = () => { const i = firstEmpty(); slots.forEach((s, k) => { s.el.classList.toggle('on', k === i); s.el.classList.toggle('filled', !!s.ch); }); done.disabled = i >= 0; done.style.opacity = i >= 0 ? .45 : 1; };
-        const typeLetter = c => { if (busy) return; const i = firstEmpty(); if (i < 0) return; sfx.tap(); slots[i].ch = c; slots[i].el.textContent = c; mark(); };
+        const typeLetter = c => { if (busy) return; const i = firstEmpty(); if (i < 0) return; sfx.tap(); slots[i].ch = c; slots[i].el.textContent = c; mark(); api.say(c, { rate: .85 }); }; // each letter read as she types it
         const keyBtn = {};
         for (const c of keys) { const b = el('button', 'key', c); kb.appendChild(b); keyBtn[c] = b; b.onclick = () => typeLetter(c); }
         const back = el('button', 'key wide back', '⌫'); kb.appendChild(back);
@@ -4913,10 +4934,10 @@ function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
     hudEl.innerHTML = ''; hudEl.appendChild(el('div', '', `<span style="font-size:64px">${word[1]}</span>`));
     const s = el('div', 'slots'); hudEl.appendChild(s); slotEls = letters.map(() => { const d = el('div', 'slot'); d.style.cssText = 'width:54px;height:62px;font-size:40px'; s.appendChild(d); return d; });
     const hear = el('button', 'roundbtn', '🔊'); hearBtn(hear); hudEl.appendChild(hear);
-    say(word[0].toLowerCase(), { rate: .8 });
+    say(word[0].toLowerCase(), { rate: .8, queue: true });
   }
   function hearBtn(b) { b.onclick = () => say(word[0].toLowerCase(), { force: true, rate: .8 }); }
-  function start() { active = true; round = 0; results = []; document.body.appendChild(hudEl); nextWord(); ui.hint('Skøyt til bokstavene i riktig rekkefølge!', 4000); }
+  function start() { active = true; round = 0; results = []; document.body.appendChild(hudEl); ui.hint('Skøyt til bokstavene i riktig rekkefølge!', 4000); if (readHelp()) say('Skøyt til bokstavene i riktig rekkefølge!', { rate: .92 }); nextWord(); }
   function stopGame() { active = false; hudEl.remove(); for (const b of blocks) group.remove(b.g); blocks = []; }
   async function finishWord() {
     const s = falls <= 1 ? 2 : falls <= 3 ? 1 : 0; results.push(s); api.note(word[0], falls === 0);
@@ -4934,12 +4955,13 @@ function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
       if (Math.hypot(s.pos.x - b.x, s.pos.z - b.z) > .9) continue;
       if (b.ch === word[0][idx]) {
         slotEls[idx].textContent = b.ch; slotEls[idx].classList.add('good'); sfx.ladder(idx); idx++;
+        if (readHelp()) say(idx >= word[0].length ? word[0] : b.ch, { rate: .85 }); // the letter she skated to (and the whole word at the end)
         group.remove(b.g); blocks.splice(blocks.indexOf(b), 1);
         if (idx >= word[0].length) { finishWord(); return; }
       } else {
         falls++; fallT = 1.6; engine.stop(); s.act('fall', 1.5); sfx.slip(); ui.emote(s, '💫', 1400);
         const dx = b.x - s.pos.x, dz = b.z - s.pos.z, d = Math.hypot(dx, dz) || 1; b.vx = dx / d * 7; b.vz = dz / d * 7;
-        ui.hint(`Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`, 2400);
+        ui.hint(`Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`, 2400); if (readHelp()) say(`Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`, { rate: .92 });
         return;
       }
     }
@@ -7534,16 +7556,26 @@ GAME.phone = () => {
     }
   }, () => GAME.phoneGlow?.(false));
 };
+const voiceAllowed = () => SAVE.settings.voice !== false && SAVE.settings.readAloud !== false;
 async function callFriend(id) {
   const F = FRIENDS[id], s = engine.sofia;
   busy = true; engine.setInput(false); engine.stop(); ui.setActions([]); GAME.phoneGlow?.(true);
   s.act('reach', .6);
   const call = el('div', 'phonecall', `<div class="scr"><div class="who">${F.emoji}</div><div class="name">${F.name}</div><div class="st">RINGER …</div></div>`);
   document.body.appendChild(call); requestAnimationFrame(() => call.classList.add('on'));
-  const st = call.querySelector('.st'), say = (text, ms) => { st.textContent = text; if (VOICE[id]) sfx.animal(VOICE[id]); else babble(text, F.pitch); return wait(ms); };
+  // What is said on the phone is shown on the screen and read aloud (she cannot read it yet), in a voice a little like the friend's;
+  // a pet makes its own sound first. With the voice off, the friend babbles instead.
+  const st = call.querySelector('.st'), talking = voiceAllowed(), vp = Math.min(1.8, Math.max(.7, F.pitch));
+  const line = (text, ms) => {
+    st.textContent = text;
+    if (VOICE[id]) sfx.animal(VOICE[id]); else if (!talking) babble(text, F.pitch);
+    if (talking) say(text, { pitch: vp, rate: .95, queue: true });
+    return wait(Math.max(ms, talking ? 700 + text.length * 70 : 0));
+  };
+  if (talking) say(`Ringer ${F.name}.`, { rate: .95 });
   for (let i = 0; i < 2; i++) { sfx.ring(); await wait(1300); }
-  if (isNight()) await say(`Zzz … ${F.name} sover. Ring i morgen!`, 2400);
-  else { sfx.pop(); await say(PHONE_HI[id] || 'Hallo?', 1700); await say(pick(['Jeg kommer!', 'Jeg kommer nå!', 'Ja! Jeg kommer!']), 1500); }
+  if (isNight()) await line(`Zzz … ${F.name} sover. Ring i morgen!`, 2400);
+  else { sfx.pop(); await line(PHONE_HI[id] || 'Hallo?', 1700); await line(pick(['Jeg kommer!', 'Jeg kommer nå!', 'Ja! Jeg kommer!']), 1500); }
   call.classList.remove('on'); setTimeout(() => call.remove(), 400); GAME.phoneGlow?.(false);
   if (!isNight()) {
     await wait(900);
@@ -7916,7 +7948,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)'], ['readAloud', 'Lesehjelp: les oppgavene og samtalene høyt']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
   row('Lengde på leseord', lv).onchange = () => { SAVE.level.read = +lv.value; persist(); };
   // (The writing games always use three-letter words.)
@@ -7924,7 +7956,7 @@ function grownUps() {
   const rs = el('button', 'btn pink', '🗑️ Start helt på nytt …'); rs.style.fontSize = '18px';
   rs.onclick = () => { const a = 6 + Math.floor(Math.random() * 4), c = 6 + Math.floor(Math.random() * 4); const ans = prompt(`Alt blir slettet. Skriv svaret for å bekrefte: ${a} × ${c} = ?`); if (ans !== null && +ans === a * c) { resetSave(); location.reload(); } };
   const r = el('div', 'row'); r.style.marginTop = '12px'; r.append(ev, rs); b.appendChild(r);
-  b.appendChild(el('div', 'small', '<br>Ordspillene er laget slik at gjetting ikke lønner seg: svarene leses aldri opp, feil gir en liten tenkepause, og bare riktig på første eller andre forsøk gir stjerner. Skriving sjekkes først når hele ordet er skrevet.'));
+  b.appendChild(el('div', 'small', '<br>Ordspillene er laget slik at gjetting ikke lønner seg: svarene leses aldri opp, feil gir en liten tenkepause, og bare riktig på første eller andre forsøk gir stjerner. Skriving sjekkes først når hele ordet er skrevet. Lesehjelpen (på til hun kan lese) leser oppgaven høyt (ordet eller setningen hun skal lese, beskjedene, og hver bokstav hun skriver), men aldri svaralternativene; 🔊 øverst leser oppgaven igjen. Den leser også det vennene sier i mobilen.'));
 }
 function closeGrown() { $('grown').classList.add('hidden'); paused = grownWasPaused; engine.setInput(true); }
 $('grownClose').onclick = closeGrown;

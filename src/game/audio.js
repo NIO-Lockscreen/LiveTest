@@ -143,12 +143,13 @@ function findVoice() {
   return vs.find(v => /nb[-_]NO/i.test(v.lang)) || vs.find(v => /no[-_]NO|^no$/i.test(v.lang)) || vs.find(v => /^nn|^da|^sv/i.test(v.lang)) || null;
 }
 if ('speechSynthesis' in window) { voice = findVoice(); speechSynthesis.onvoiceschanged = () => { voice = findVoice(); }; }
-export function say(text, { rate = .95, pitch = 1.05, force = false } = {}) {
+// queue: after what is being said (a task after its instruction), instead of cutting it off.
+export function say(text, { rate = .95, pitch = 1.05, force = false, queue = false } = {}) {
   if (!('speechSynthesis' in window) || (!voiceOn() && !force)) return;
   const t = String(text).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
   if (!t) return;
   try {
-    speechSynthesis.cancel();
+    if (!queue) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(spokenText(t));
     u.lang = 'nb-NO'; if (voice) u.voice = voice; u.rate = rate; u.pitch = pitch;
     u.onstart = () => duckFn(true); u.onend = u.onerror = () => duckFn(false);
@@ -157,9 +158,10 @@ export function say(text, { rate = .95, pitch = 1.05, force = false } = {}) {
 }
 export function unlockVoice() { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { } }
 export function hush() { try { speechSynthesis.cancel(); } catch { } duckFn(false); }
-// Words in capitals are read as words, not spelled (Sofiatur's spoken()): "KIWI" stays, "SOFIABY" becomes "Sofiaby"; PEG is "pegg".
+// Words in capitals are read as words, not spelled (Sofiatur's spoken()): "SOFIABY" becomes "Sofiaby", and two-letter words too ("HOPP TO",
+// "JEG VIL HA EN KAKE"); a single letter stays a letter (the letters she writes). PEG is "pegg".
 function spokenText(t) {
-  return t.replace(/\bPEG\b/g, 'pegg').replace(/(^|[^\p{L}])(\p{Lu})(\p{Lu}{2,})(?!\p{L})/gu, (m, pre, a, b) => pre + a + b.toLowerCase());
+  return t.replace(/\bPEG\b/g, 'pegg').replace(/(^|[^\p{L}])(\p{Lu})(\p{Lu}+)(?!\p{L})/gu, (m, pre, a, b) => pre + a + b.toLowerCase());
 }
 
 // The car game's music and horns. The horns are real recordings (CC0, src/sounds/SOURCES.md), here as data: URLs.

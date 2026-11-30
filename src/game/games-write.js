@@ -21,7 +21,7 @@ export function writeGame({ teacher = '🐶' } = {}) {
       pic.appendChild(el('div', 'bigpic', E));
       const hear = el('button', 'roundbtn', '🔊'); hear.style.cssText = 'width:72px;height:72px;font-size:36px'; pic.appendChild(hear);
       hear.onclick = () => say(W.toLowerCase(), { force: true, rate: .8 });
-      setTimeout(() => say(W.toLowerCase(), { rate: .8 }), 350);
+      api.prompt(`Skriv ${W.toLowerCase()}.`); // (and 🔊 at the top too)
       const slotsEl = el('div', 'slots'); api.body.appendChild(slotsEl);
       const slots = letters.map(() => { const s = el('div', 'slot'); slotsEl.appendChild(s); return { el: s, ch: '', locked: false }; });
       const kb = el('div', 'keys'); api.body.appendChild(kb);
@@ -31,7 +31,7 @@ export function writeGame({ teacher = '🐶' } = {}) {
         const resolve = v => { removeEventListener('keydown', onKey); done0(v); };
         const firstEmpty = () => slots.findIndex(s => !s.ch);
         const mark = () => { const i = firstEmpty(); slots.forEach((s, k) => { s.el.classList.toggle('on', k === i); s.el.classList.toggle('filled', !!s.ch); }); done.disabled = i >= 0; done.style.opacity = i >= 0 ? .45 : 1; };
-        const typeLetter = c => { if (busy) return; const i = firstEmpty(); if (i < 0) return; sfx.tap(); slots[i].ch = c; slots[i].el.textContent = c; mark(); };
+        const typeLetter = c => { if (busy) return; const i = firstEmpty(); if (i < 0) return; sfx.tap(); slots[i].ch = c; slots[i].el.textContent = c; mark(); api.say(c, { rate: .85 }); }; // each letter read as she types it
         const keyBtn = {};
         for (const c of keys) { const b = el('button', 'key', c); kb.appendChild(b); keyBtn[c] = b; b.onclick = () => typeLetter(c); }
         const back = el('button', 'key wide back', '⌫'); kb.appendChild(back);
@@ -92,10 +92,10 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
     hudEl.innerHTML = ''; hudEl.appendChild(el('div', '', `<span style="font-size:64px">${word[1]}</span>`));
     const s = el('div', 'slots'); hudEl.appendChild(s); slotEls = letters.map(() => { const d = el('div', 'slot'); d.style.cssText = 'width:54px;height:62px;font-size:40px'; s.appendChild(d); return d; });
     const hear = el('button', 'roundbtn', '🔊'); hearBtn(hear); hudEl.appendChild(hear);
-    say(word[0].toLowerCase(), { rate: .8 });
+    say(word[0].toLowerCase(), { rate: .8, queue: true });
   }
   function hearBtn(b) { b.onclick = () => say(word[0].toLowerCase(), { force: true, rate: .8 }); }
-  function start() { active = true; round = 0; results = []; document.body.appendChild(hudEl); nextWord(); ui.hint('Skøyt til bokstavene i riktig rekkefølge!', 4000); }
+  function start() { active = true; round = 0; results = []; document.body.appendChild(hudEl); ui.hint('Skøyt til bokstavene i riktig rekkefølge!', 4000); if (readHelp()) say('Skøyt til bokstavene i riktig rekkefølge!', { rate: .92 }); nextWord(); }
   function stopGame() { active = false; hudEl.remove(); for (const b of blocks) group.remove(b.g); blocks = []; }
   async function finishWord() {
     const s = falls <= 1 ? 2 : falls <= 3 ? 1 : 0; results.push(s); api.note(word[0], falls === 0);
@@ -113,12 +113,13 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
       if (Math.hypot(s.pos.x - b.x, s.pos.z - b.z) > .9) continue;
       if (b.ch === word[0][idx]) {
         slotEls[idx].textContent = b.ch; slotEls[idx].classList.add('good'); sfx.ladder(idx); idx++;
+        if (readHelp()) say(idx >= word[0].length ? word[0] : b.ch, { rate: .85 }); // the letter she skated to (and the whole word at the end)
         group.remove(b.g); blocks.splice(blocks.indexOf(b), 1);
         if (idx >= word[0].length) { finishWord(); return; }
       } else {
         falls++; fallT = 1.6; engine.stop(); s.act('fall', 1.5); sfx.slip(); ui.emote(s, '💫', 1400);
         const dx = b.x - s.pos.x, dz = b.z - s.pos.z, d = Math.hypot(dx, dz) || 1; b.vx = dx / d * 7; b.vz = dz / d * 7;
-        ui.hint(`Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`, 2400);
+        ui.hint(`Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`, 2400); if (readHelp()) say(`Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`, { rate: .92 });
         return;
       }
     }

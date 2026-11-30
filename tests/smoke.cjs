@@ -14,6 +14,8 @@ server.listen(0, async () => {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
   page.setDefaultTimeout(10000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
+  // What the voice is asked to say (the reading help), kept for the checks.
+  await page.addInitScript(() => { window.__said = []; const sp = window.speechSynthesis; if (sp) { const o = sp.speak.bind(sp); sp.speak = u => { window.__said.push(u.text); try { o(u); } catch (e) { } }; } });
   const S = (fn, arg) => page.evaluate(fn, arg);
   const shot = n => page.screenshot({ path: path.join(SHOTS, n + '.png') });
   try {
@@ -239,6 +241,9 @@ server.listen(0, async () => {
     await S(() => { const s = window.sofiaby; s.SAVE.stars = 0; s.enterPlace(s.HOUSE); });
     // Fishing: catching two wrong fish gives no star for that task.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'lianvannet')); s.GAME.play('fiske'); }); await page.waitForTimeout(900);
+    // The reading help reads the word that goes with the picture (never the fish's words one by one), and 🔊 is there to hear it again.
+    await page.waitForTimeout(700);
+    check(await S(() => { const pic = document.querySelector('#mgBody .bigpic').textContent.trim(), said = window.__said.join(' ').toUpperCase(); const ws = window.sofiaby.wordsFor(pic); return ws.some(w => said.includes(w)) && !document.getElementById('mgHear').classList.contains('hidden'); }), 'the reading help reads the word to find, and 🔊 is there');
     // Catch two wrong fish on purpose (the ones whose word does not go with the picture): that task must give no star.
     const pic = (await page.textContent('#mgBody .bigpic')).trim();
     const wrongIdx = await page.$$eval('#mgBody .fish', (fs, pic) => fs.map((f, i) => [i, f.textContent.replace('🐟', '').trim()]).filter(([, w]) => window.sofiaby.emojiOf(w) !== pic).map(([i]) => i), pic);

@@ -172,6 +172,13 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Svarene er bilder, eller ord som ligner** (ØRN/ØRE/ØYE, HUS/MUS), så første bokstav alene ikke holder.
 - **Tenkepause etter feil**: knappene hviler 1,6 sekunder (lenger for hver feil på rad) mens en venn tenker.
 - **2 ⭐ for riktig første gang, 1 ⭐ andre gang, ingen etter to feil**: da vises svaret, og en ny oppgave kommer.
+- **Lesehjelp** (på som standard, kan slås av for voksne, «Lesehjelp: les oppgavene og samtalene høyt»): hun kan ikke lese ennå, så iPadens
+  norske stemme leser oppgaven høyt i alle ordspillene: handlelista på KIWI (og et trykk på et ord på lista leser det igjen), ordet til bildet i
+  ordfisket, «Ludvig sier: HOPP!», «William sier: hopp tre!», «Plant en rød blomst», «Grisen vil ha eple», «Fly til den røde», brevet og
+  spørsmålet, ordet hun skal skrive, og beskjedene under («Nesten! Én bokstav er feil.»). Når hun skriver, leses hver bokstav hun trykker, og i
+  skøyteordene hver bokstav hun skøyter til. 🔊 øverst i spillet leser oppgaven igjen. Svaralternativene leses fortsatt aldri opp: hun hører
+  ordet og må finne det skrevne ordet eller bildet selv. I mobilen leses det vennen sier høyt («Hei! Det er William!», «Jeg kommer!»), i en stemme
+  som ligner litt på vennens.
 - **Alle skriveord har tre bokstaver** (SOL, BIL, APE, HUS …), både på tavla i barnehagen og i skøyteordene i ishallen: hun har så vidt begynt å skrive. 33 slike ord har bilde.
 - **Skriving sjekkes først når hele ordet er skrevet** og hun trykker FERDIG ✓. Et ekte tastatur virker også (PC, eller iPad med tastatur): alle bokstaver A–Å, ⌫ for å viske ut og Enter for FERDIG. Det kan skrive bokstaver som ikke står på skjermen, så det gjør oppgaven vanskeligere, aldri lettere. Da blir riktige bokstaver grønne og feil røde, og hun får ett forsøk til på de røde. Ingen bokstav-for-bokstav-gjetting. Tastaturet vokser: først ordets bokstaver og noen få andre, så flere, så hele alfabetet.
 - **Tre ord per spill**: hvert ordspill er ferdig etter tre ord (brevet har to spørsmål).
