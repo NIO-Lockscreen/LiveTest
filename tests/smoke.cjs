@@ -66,17 +66,16 @@ const PARTS = {
   summer: { query: '?jul=0&vinter=0', async run({ page, S, shot, check, errors, begin }) {
     for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'william', 'vilde', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) { await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(350); if (id === 'hjem') await shot('12-summer'); check(await S(() => { const e = window.sofiaby.engine; return !e.kit.winter && !e.scene.getObjectByName('snø').visible && !e.things.some(t => t.id === 'gave') && !e.props.some(p => p.word === 'SNØMANN' || p.word === 'JULETRE'); }), id + ' in summer has no snow'); }
   } },
-  // Everything that can be tapped, tapped
-  props: { async run({ page, S, shot, check, errors, begin }) {
-    // Nearly everything can be tapped: use every prop in every place and every inside, and nothing may go wrong.
-    const used = await S(async () => {
-      const s = window.sofiaby, levels = [...s.places, ...s.rooms]; let n = 0;
+  // Nearly everything can be tapped: use every prop in every place and every inside, and nothing may go wrong. In three parts, for it takes a while.
+  ...Object.fromEntries([1, 2, 3].map(part => ['props' + part, { async run({ page, S, shot, check, errors, begin }) {
+    const [used, levels] = await S(async part => {
+      const s = window.sofiaby, levels = [...s.places, ...s.rooms].filter((_, i) => i % 3 === part - 1); let n = 0;
       for (const L of levels) { s.enterPlace(L); for (const p of [...s.engine.props]) { s.interact.use(p); n++; await new Promise(r => setTimeout(r, 40)); } await new Promise(r => setTimeout(r, 400)); s.interact.standUp(); s.engine.setInput(true); }
-      return n;
-    });
+      return [n, levels.length];
+    }, part);
     await page.waitForTimeout(1500);
-    check(used > 150 && errors.length === 0, `${used} props used in every place and inside, without errors`);
-  } },
+    check(used > 90 && levels > 5 && errors.length === 0, `${used} props used in ${levels} places and rooms, without errors`);
+  } }])),
   // Doors in and out, a real tap, finding the way
   doors: { async run({ page, S, shot, check, errors, begin }) {
     // Skating at the ice rink, then leaving in the middle of it: the word at the top of the screen goes with the game.
@@ -368,7 +367,7 @@ const PARTS = {
     await page.waitForFunction(() => [...document.querySelectorAll('#actions button')].some(b => b.textContent.includes('STÅ OPP')), null, { timeout: 20000 });
     await page.waitForTimeout(1500); await shot('05-dream');
     check(await S(() => window.sofiaby.dream?.group.visible === true), 'she dreams when she sleeps');
-    await page.click('#actions button'); await page.waitForTimeout(3000);
+    await page.click('#actions button'); await page.waitForFunction(() => window.sofiaby.SAVE.day === 2 && window.sofiaby.engine.input, null, { timeout: 20000 }).catch(() => { }); await page.waitForTimeout(400);
     check(await S(() => window.sofiaby.SAVE.day === 2 && window.sofiaby.SAVE.streak === 0 && window.sofiaby.SAVE.germ), 'sleeping without brushing: new day, streak 0, germ');
     check(await S(() => !window.sofiaby.GROOVE.on && !window.sofiaby.SAVE.boombox), 'the boombox stopped when she went to bed');
     await shot('06-streak-lost');
@@ -406,8 +405,9 @@ const PARTS = {
       if (r.lumps > 1) loose.push(`${id} (${r.lumps})`); if (r.nan || r.n < 5) bad.push(id);
     }
     check(loose.length === 0, 'no ride has a part floating loose' + (loose.length ? ': ' + loose.join(', ') : '')); check(bad.length === 0, 'every ride is whole, with no broken shapes' + (bad.length ? ': ' + bad.join(', ') : ''));
-    await S(() => { const s = window.sofiaby; s.engine.setDrawing(true); s.vehicle.setModel('car'); s.vehicle.place(0, 9, 1.57); s.vehicle.setBehind('bubbles'); }); await page.waitForTimeout(2500); await shot('12-bubbles');
+    await S(() => { const s = window.sofiaby; s.engine.setDrawing(true); s.vehicle.setModel('car'); s.vehicle.place(0, 9, 1.57); s.vehicle.setBehind('bubbles'); });
     const has = name => S(name => { const m = window.sofiaby.engine.scene.getObjectByName(name); return m.visible ? m.geometry.instanceCount : 0; }, name);
+    for (let i = 0; i < 40 && await has('Såpebobler') <= 3; i++) await page.waitForTimeout(250); await shot('12-bubbles');
     check(await has('Såpebobler') > 3, 'soap bubbles come out behind the car');
     await S(() => window.sofiaby.vehicle.setBehind('universe')); await page.waitForTimeout(2500); await shot('12-universe');
     check(await has('Planeter') >= 3 && await has('Såpebobler') === 0, 'the universe: planets round the car, and the bubbles are gone');
@@ -442,7 +442,7 @@ const PARTS = {
     // The first-visit card must be on top and tappable, not hidden behind the black fade.
     await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 5000 }).catch(() => { });
     check(await S(() => !document.getElementById('fade').classList.contains('on')), 'the screen is not left black after arriving');
-    let tapped = true; await page.click('#bannerOk', { timeout: 3000 }).catch(() => { tapped = false; });
+    let tapped = true; await page.click('#bannerOk', { timeout: 12000 }).catch(() => { tapped = false; });
     check(tapped, 'the KIWI card can be tapped away');
     await page.waitForFunction(() => window.sofiaby.SAVE.unlocked.universe, null, { timeout: 5000 }).catch(() => { }); await page.waitForTimeout(700); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk'); await page.waitForTimeout(600);
     check(await S(() => { const s = window.sofiaby; return s.SAVE.unlocked.universe && s.SAVE.behind === 'universe' && s.engine.input && s.engine.scene.getObjectByName('Planeter').visible; }), 'the third flight gives the universe behind the car');

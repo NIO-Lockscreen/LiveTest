@@ -119,9 +119,7 @@ export function createKit(T) {
   // A flat path or road, through points [[x,z],...], width w.
   function path(parent, points, { w = 2, color = '#e6cf9f', y = .02, plain = false } = {}) {
     const g = new T.Group(); parent.add(g);
-    // In winter the roads are white with dark wheel tracks, and the paths are trodden snow.
-    if (W && !plain && (w === 5 || w === 6 || w === 7.01) && points.length === 2) { const [[x0, z0], [x1, z1]] = points, l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l, nz = (x1 - x0) / l; for (const o of w > 5.5 ? [-1.95, -.75, .75, 1.95] : [-.8, .8]) path(parent, [[x0 + nx * o, z0 + nz * o], [x1 + nx * o, z1 + nz * o]], { w: .42, color: '#a9b6c3', y: y + .004, plain: true }); }
-    if (!plain) color = snowed(color, w >= 5 ? .62 : .72);
+    if (!plain) color = snowed(color, w >= 5 ? .62 : .72); // in winter the paths are trodden snow
     const m = mat(color, { rough: 1 });
     for (let i = 0; i < points.length; i++) {
       const [x, z] = points[i];
@@ -133,6 +131,49 @@ export function createKit(T) {
       }
     }
     return g;
+  }
+  // A flat shape with its corners rounded: corners [x, z, r], r how far from the corner the rounding begins (0 or none: a sharp corner). It rounds corners
+  // that go out and corners that go in alike, so a road that meets another widens into it.
+  function slab(parent, corners, { color, y = .02 }) {
+    const S = new T.Shape(), n = corners.length; let first = true; const to = (x, z) => { S[first ? 'moveTo' : 'lineTo'](x, -z); first = false; };
+    corners.forEach(([x, z, r = 0], i) => {
+      if (!r) return to(x, z); const [ax, az] = corners[(i + n - 1) % n], [bx, bz] = corners[(i + 1) % n], la = Math.hypot(ax - x, az - z), lb = Math.hypot(bx - x, bz - z), ux = (ax - x) / la, uz = (az - z) / la, vx = (bx - x) / lb, vz = (bz - z) / lb;
+      for (let k = 0; k <= 12; k++) { const t = k / 12 * Math.PI / 2, c = 1 - Math.sin(t), d = 1 - Math.cos(t); to(x + r * (ux * c + vx * d), z + r * (uz * c + vz * d)); }
+    });
+    const m = new T.Mesh(new T.ShapeGeometry(S), mat(color, { rough: 1 })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; parent.add(m); return m;
+  }
+  // Lines painted or pressed on the ground, all in one shape: each { p: [[x, z], …], w, dash: [on, off] }.
+  function lines(parent, list, { color, y = .03 }) {
+    const pos = [], idx = [], quad = (a, b, na, nb, w) => { const k = pos.length / 3, c = [[a, na, -1], [a, na, 1], [b, nb, 1], [b, nb, -1]].map(([q, m, s]) => [q[0] + m[0] * s * w / 2, q[1] + m[1] * s * w / 2]); for (const [x, z] of c) pos.push(x, 0, z); const up = (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]) > (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]); idx.push(...up ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]); };
+    for (const { p, w, dash } of list) {
+      const dir = p.slice(1).map((q, i) => { const dx = q[0] - p[i][0], dz = q[1] - p[i][1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, l]; }), nor = p.map((_, i) => { const a = dir[Math.max(0, i - 1)], b = dir[Math.min(dir.length - 1, i)], x = -(a[1] + b[1]), z = a[0] + b[0], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
+      if (!dash) { dir.forEach((_, i) => quad(p[i], p[i + 1], nor[i], nor[i + 1], w)); continue; }
+      dir.forEach(([dx, dz, l], i) => { for (let s = 0; s < l; s += dash[0] + dash[1]) { const e = Math.min(l, s + dash[0]), n = [-dz, dx]; quad([p[i][0] + dx * s, p[i][1] + dz * s], [p[i][0] + dx * e, p[i][1] + dz * e], n, n, w); } });
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
+    const m = new T.Mesh(g, mat(color, { rough: 1 })); m.position.y = y; m.receiveShadow = true; parent.add(m); return m;
+  }
+  // The streets by a place (22 December 2026; before, the drive lay on top of the road like a tongue, and stopped in the middle of it): the road past it,
+  // the road she comes by from the south, and the drive in to where the car stands, which opens out into the road and into the yard with rounded corners.
+  // In winter the wheels have made tracks along the road, straight over it and round each corner; in summer there are white lines.
+  // x, z: where the car stands. x0, x1: the sides of the drive, top: how far in it goes. yard: { z0, z1, x1 } a yard to the right of the drive, in one
+  // with it. flare: how much it opens at the road. half, south: how far the roads go.
+  const asphalt = () => W ? '#b4bac0' : '#6f7378', RUT = '#a3b0bd', LINE = '#f4f0e0';
+  function streets(parent, { x = -11.5, z = 5.2, x0 = x - 2.5, x1 = x + 2.5, top = 1.6, color = null, yard = null, flare = 2.3, round = 1.5, half = 70, south = 60, low = .015, y = .025 } = {}) {
+    const N = 10, S = 16, HW = 3.5, R = 3, right = yard ? 1.5 : flare; // the road goes from z = 10 to 16
+    slab(parent, [[x0 - flare - .1, N + .5], [x0 - flare - .1, N], [x0, N, flare], ...yard ? [[x0, yard.z0, 2.6], [yard.x1, yard.z0, 2.6], [yard.x1, yard.z1, 2.6], [x1, yard.z1, 1]] : [[x0, top, round], [x1, top, round]], [x1, N, right], [x1 + right + .1, N], [x1 + right + .1, N + .5]], { color: color ? snowed(color, .62) : asphalt(), y: low });
+    slab(parent, [[-half, N], [half, N], [half, S], [x + HW, S, R], [x + HW, south], [x - HW, south], [x - HW, S, R], [-half, S]], { color: asphalt(), y });
+    if (W) {
+      const bend = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; }), G = .95, out = [], turn = [];
+      for (const o of [11.05, 12.25, 13.75, 14.95]) out.push({ p: [[-half, o], [half, o]], w: .42 }); for (const s of [-1, 1]) out.push({ p: [[x + s * G, z - 1], [x + s * G, south]], w: .46 });
+      for (const s of [-1, 1]) for (const [from, near, far] of [[N - 2.6, 11.05, 12.25], [S + 3.4, 14.95, 13.75]]) turn.push({ p: bend([x + s * G, from], [x + s * G, near], [x + s * (G + 4.4), near]), w: .36 }, { p: bend([x - s * G, from], [x - s * G, far], [x - s * G + s * 6.4, far]), w: .36 });
+      lines(parent, turn, { color: RUT, y: y + .003 }); lines(parent, out, { color: RUT, y: y + .004 });
+    } else {
+      const out = [], w = .14, e = .3, mouth = [x0 - flare, x1 + right], arc = s => [[s * half, S - e], ...Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return [x + s * (HW + R - (R + e) * Math.sin(t)), S + R - (R + e) * Math.cos(t)]; }), [x + s * (HW - e), south]];
+      out.push({ p: [[-half, N + e], [mouth[0], N + e]], w }, { p: [[mouth[1], N + e], [half, N + e]], w }, { p: [[mouth[0] + .3, N + e], [mouth[1], N + e]], w, dash: [.55, .55] }, { p: arc(-1), w }, { p: arc(1), w }, { p: [[x - HW - 1.6, S - e], [x + HW + 1.6, S - e]], w, dash: [.55, .55] });
+      for (const [a, b] of [[x - 6.4, -half], [x + 6.4, half]]) out.push({ p: [[a, 13], [b, 13]], w: .2, dash: [2.4, 2.4] }); if (south > 24) out.push({ p: [[x, 19.5], [x, south]], w: .2, dash: [2.4, 2.4] });
+      lines(parent, out, { color: LINE, y: y + .004 });
+    }
   }
   function water(parent, x, z, rx, rz, { color = '#4fb0e0' } = {}) {
     const m = new T.MeshStandardMaterial({ color, roughness: .12, metalness: .15, transparent: true, opacity: .9 });
@@ -318,6 +359,6 @@ export function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+  return { T, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
     kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }

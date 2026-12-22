@@ -31,7 +31,7 @@ export function createET5(T){
  const cabin=[[-1.30,.81,.971],[-1.11,.785,1.095],[-.75,.73,1.36],[-.48,.698,1.445],[0,.70,1.472],[.57,.706,1.44],[.86,.72,1.34],[1.22,.77,1.12],[1.66,.83,.99]];
  const roof=cabin.map(([z,w,y])=>Array.from({length:17},(_,i)=>{const u=(i-8)/8;return [u*w,y-.11*u*u,z];}));skin(roof.slice(0,3),glass);skin(roof.slice(6),glass);
  // The roof itself is painted (22 December 2026): what stands on it, the sensors, the fin, the taxi sign and its luggage, stands on something.
- {const top=roof.slice(2,7),mid=(a,b,f)=>a.map((p,i)=>p.map((q,k)=>q+(b[i][k]-q)*f));skin(top,paint);skin(top.map(r=>r.map(([x,y,z])=>[x*.985,y-.03,z])),new T.MeshStandardMaterial({color:'#cfc8ba',roughness:.9}));void mid;}
+ {const top=roof.slice(2,7);skin(top,paint);skin(top.map(r=>r.map(([x,y,z])=>[x*.985,y-.03,z])),new T.MeshStandardMaterial({color:'#cfc8ba',roughness:.9}));}
  for(const side of [-1,1]){
   const rows=cabin.map(([z,w,y])=>[[side*w,y-.11,z],[side*(.84+Math.sin((z+1.3)/3*Math.PI)*.025),.965,z]]);skin(rows,glass);
   // Narrow silver window surround, black B-pillar and painted roof rails.

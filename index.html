@@ -551,7 +551,7 @@ function createET5(T){
  const cabin=[[-1.30,.81,.971],[-1.11,.785,1.095],[-.75,.73,1.36],[-.48,.698,1.445],[0,.70,1.472],[.57,.706,1.44],[.86,.72,1.34],[1.22,.77,1.12],[1.66,.83,.99]];
  const roof=cabin.map(([z,w,y])=>Array.from({length:17},(_,i)=>{const u=(i-8)/8;return [u*w,y-.11*u*u,z];}));skin(roof.slice(0,3),glass);skin(roof.slice(6),glass);
  // The roof itself is painted (22 December 2026): what stands on it, the sensors, the fin, the taxi sign and its luggage, stands on something.
- {const top=roof.slice(2,7),mid=(a,b,f)=>a.map((p,i)=>p.map((q,k)=>q+(b[i][k]-q)*f));skin(top,paint);skin(top.map(r=>r.map(([x,y,z])=>[x*.985,y-.03,z])),new T.MeshStandardMaterial({color:'#cfc8ba',roughness:.9}));void mid;}
+ {const top=roof.slice(2,7);skin(top,paint);skin(top.map(r=>r.map(([x,y,z])=>[x*.985,y-.03,z])),new T.MeshStandardMaterial({color:'#cfc8ba',roughness:.9}));}
  for(const side of [-1,1]){
   const rows=cabin.map(([z,w,y])=>[[side*w,y-.11,z],[side*(.84+Math.sin((z+1.3)/3*Math.PI)*.025),.965,z]]);skin(rows,glass);
   // Narrow silver window surround, black B-pillar and painted roof rails.
@@ -3407,9 +3407,7 @@ function createKit(T) {
   // A flat path or road, through points [[x,z],...], width w.
   function path(parent, points, { w = 2, color = '#e6cf9f', y = .02, plain = false } = {}) {
     const g = new T.Group(); parent.add(g);
-    // In winter the roads are white with dark wheel tracks, and the paths are trodden snow.
-    if (W && !plain && (w === 5 || w === 6 || w === 7.01) && points.length === 2) { const [[x0, z0], [x1, z1]] = points, l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l, nz = (x1 - x0) / l; for (const o of w > 5.5 ? [-1.95, -.75, .75, 1.95] : [-.8, .8]) path(parent, [[x0 + nx * o, z0 + nz * o], [x1 + nx * o, z1 + nz * o]], { w: .42, color: '#a9b6c3', y: y + .004, plain: true }); }
-    if (!plain) color = snowed(color, w >= 5 ? .62 : .72);
+    if (!plain) color = snowed(color, w >= 5 ? .62 : .72); // in winter the paths are trodden snow
     const m = mat(color, { rough: 1 });
     for (let i = 0; i < points.length; i++) {
       const [x, z] = points[i];
@@ -3421,6 +3419,49 @@ function createKit(T) {
       }
     }
     return g;
+  }
+  // A flat shape with its corners rounded: corners [x, z, r], r how far from the corner the rounding begins (0 or none: a sharp corner). It rounds corners
+  // that go out and corners that go in alike, so a road that meets another widens into it.
+  function slab(parent, corners, { color, y = .02 }) {
+    const S = new T.Shape(), n = corners.length; let first = true; const to = (x, z) => { S[first ? 'moveTo' : 'lineTo'](x, -z); first = false; };
+    corners.forEach(([x, z, r = 0], i) => {
+      if (!r) return to(x, z); const [ax, az] = corners[(i + n - 1) % n], [bx, bz] = corners[(i + 1) % n], la = Math.hypot(ax - x, az - z), lb = Math.hypot(bx - x, bz - z), ux = (ax - x) / la, uz = (az - z) / la, vx = (bx - x) / lb, vz = (bz - z) / lb;
+      for (let k = 0; k <= 12; k++) { const t = k / 12 * Math.PI / 2, c = 1 - Math.sin(t), d = 1 - Math.cos(t); to(x + r * (ux * c + vx * d), z + r * (uz * c + vz * d)); }
+    });
+    const m = new T.Mesh(new T.ShapeGeometry(S), mat(color, { rough: 1 })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; parent.add(m); return m;
+  }
+  // Lines painted or pressed on the ground, all in one shape: each { p: [[x, z], …], w, dash: [on, off] }.
+  function lines(parent, list, { color, y = .03 }) {
+    const pos = [], idx = [], quad = (a, b, na, nb, w) => { const k = pos.length / 3, c = [[a, na, -1], [a, na, 1], [b, nb, 1], [b, nb, -1]].map(([q, m, s]) => [q[0] + m[0] * s * w / 2, q[1] + m[1] * s * w / 2]); for (const [x, z] of c) pos.push(x, 0, z); const up = (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]) > (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]); idx.push(...up ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]); };
+    for (const { p, w, dash } of list) {
+      const dir = p.slice(1).map((q, i) => { const dx = q[0] - p[i][0], dz = q[1] - p[i][1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, l]; }), nor = p.map((_, i) => { const a = dir[Math.max(0, i - 1)], b = dir[Math.min(dir.length - 1, i)], x = -(a[1] + b[1]), z = a[0] + b[0], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
+      if (!dash) { dir.forEach((_, i) => quad(p[i], p[i + 1], nor[i], nor[i + 1], w)); continue; }
+      dir.forEach(([dx, dz, l], i) => { for (let s = 0; s < l; s += dash[0] + dash[1]) { const e = Math.min(l, s + dash[0]), n = [-dz, dx]; quad([p[i][0] + dx * s, p[i][1] + dz * s], [p[i][0] + dx * e, p[i][1] + dz * e], n, n, w); } });
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
+    const m = new T.Mesh(g, mat(color, { rough: 1 })); m.position.y = y; m.receiveShadow = true; parent.add(m); return m;
+  }
+  // The streets by a place (22 December 2026; before, the drive lay on top of the road like a tongue, and stopped in the middle of it): the road past it,
+  // the road she comes by from the south, and the drive in to where the car stands, which opens out into the road and into the yard with rounded corners.
+  // In winter the wheels have made tracks along the road, straight over it and round each corner; in summer there are white lines.
+  // x, z: where the car stands. x0, x1: the sides of the drive, top: how far in it goes. yard: { z0, z1, x1 } a yard to the right of the drive, in one
+  // with it. flare: how much it opens at the road. half, south: how far the roads go.
+  const asphalt = () => W ? '#b4bac0' : '#6f7378', RUT = '#a3b0bd', LINE = '#f4f0e0';
+  function streets(parent, { x = -11.5, z = 5.2, x0 = x - 2.5, x1 = x + 2.5, top = 1.6, color = null, yard = null, flare = 2.3, round = 1.5, half = 70, south = 60, low = .015, y = .025 } = {}) {
+    const N = 10, S = 16, HW = 3.5, R = 3, right = yard ? 1.5 : flare; // the road goes from z = 10 to 16
+    slab(parent, [[x0 - flare - .1, N + .5], [x0 - flare - .1, N], [x0, N, flare], ...yard ? [[x0, yard.z0, 2.6], [yard.x1, yard.z0, 2.6], [yard.x1, yard.z1, 2.6], [x1, yard.z1, 1]] : [[x0, top, round], [x1, top, round]], [x1, N, right], [x1 + right + .1, N], [x1 + right + .1, N + .5]], { color: color ? snowed(color, .62) : asphalt(), y: low });
+    slab(parent, [[-half, N], [half, N], [half, S], [x + HW, S, R], [x + HW, south], [x - HW, south], [x - HW, S, R], [-half, S]], { color: asphalt(), y });
+    if (W) {
+      const bend = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; }), G = .95, out = [], turn = [];
+      for (const o of [11.05, 12.25, 13.75, 14.95]) out.push({ p: [[-half, o], [half, o]], w: .42 }); for (const s of [-1, 1]) out.push({ p: [[x + s * G, z - 1], [x + s * G, south]], w: .46 });
+      for (const s of [-1, 1]) for (const [from, near, far] of [[N - 2.6, 11.05, 12.25], [S + 3.4, 14.95, 13.75]]) turn.push({ p: bend([x + s * G, from], [x + s * G, near], [x + s * (G + 4.4), near]), w: .36 }, { p: bend([x - s * G, from], [x - s * G, far], [x - s * G + s * 6.4, far]), w: .36 });
+      lines(parent, turn, { color: RUT, y: y + .003 }); lines(parent, out, { color: RUT, y: y + .004 });
+    } else {
+      const out = [], w = .14, e = .3, mouth = [x0 - flare, x1 + right], arc = s => [[s * half, S - e], ...Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return [x + s * (HW + R - (R + e) * Math.sin(t)), S + R - (R + e) * Math.cos(t)]; }), [x + s * (HW - e), south]];
+      out.push({ p: [[-half, N + e], [mouth[0], N + e]], w }, { p: [[mouth[1], N + e], [half, N + e]], w }, { p: [[mouth[0] + .3, N + e], [mouth[1], N + e]], w, dash: [.55, .55] }, { p: arc(-1), w }, { p: arc(1), w }, { p: [[x - HW - 1.6, S - e], [x + HW + 1.6, S - e]], w, dash: [.55, .55] });
+      for (const [a, b] of [[x - 6.4, -half], [x + 6.4, half]]) out.push({ p: [[a, 13], [b, 13]], w: .2, dash: [2.4, 2.4] }); if (south > 24) out.push({ p: [[x, 19.5], [x, south]], w: .2, dash: [2.4, 2.4] });
+      lines(parent, out, { color: LINE, y: y + .004 });
+    }
   }
   function water(parent, x, z, rx, rz, { color = '#4fb0e0' } = {}) {
     const m = new T.MeshStandardMaterial({ color, roughness: .12, metalness: .15, transparent: true, opacity: .9 });
@@ -3606,7 +3647,7 @@ function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+  return { T, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
     kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }
 
@@ -5936,10 +5977,10 @@ function homeFacade(kit, T, g) {
 function homeGarden(kit, T, g, D = null) {
   const tree = D ? D.tree : (x, z, o) => kit.tree(g, x, z, o), flowers = D ? D.flowers : (x, z, n, sp, seed) => kit.flowers(g, x, z, n, sp, seed);
   const bush = D ? D.bush : (x, z, sc, c) => kit.bush(g, x, z, sc, c), lamp = D ? D.lamp : (x, z) => kit.lampPost(g, x, z), bench = D ? D.bench : (x, z, r) => kit.bench(g, x, z, r);
-  kit.path(g, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3', y: .04 });
+  kit.path(g, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3', y: .009 });
   // The stone wall along the road, with the planted slope above it.
   const stones = new T.Group(); g.add(stones);
-  for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, stones); }
+  for (let x = -13; x <= 13; x += .9) if (x < 2.7 || x > 10.7) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 9.75, .55, .4, .4, stones); }
   for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) flowers(x, z, 7, 1.1, x);
   bush(-12, 7.5, 1.2); bush(12.5, 7.8, 1); bush(-5.8, -2.4, .9, '#4e9a46');
   // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
@@ -5964,20 +6005,19 @@ function homeGarden(kit, T, g, D = null) {
 const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
   carSpot: { x: 6.5, z: 2.2 }, arriveSpot: { x: 4.5, z: 2.6 }, view: { x: 2, z: -6 },
-  ground: { w: 140, d: 140, seed: 3 },
-  landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 }); kit.mailbox(g, -3.2, 9.3, 0); homeGarden(kit, T, g); },
+  // The drive goes from the road up to the garage door, through the gap in the stone wall.
+  ground: { w: 140, d: 140, seed: 3, street: { x: 6.5, z: 2.2, x0: 4.5, x1: 9.1, top: -3.4, round: 0, flare: 1.5, color: '#b5ab9c' } },
+  landmark(kit, T, g) { homeFacade(kit, T, g); kit.mailbox(g, -3.2, 9.3, 0); homeGarden(kit, T, g); },
   build(ctx) {
     const { T, kit, group } = ctx, D = decorate(ctx);
     kit.ground(group, { color: '#86c266', color2: '#a2d27b', ...this.ground });
-    // The road in front, the drive up to the garage on it, and a path to the door on that (a centimetre apart, so they do not flicker).
-    kit.path(group, [[-60, 13], [60, 13]], { w: 6, color: '#70757a', y: .02 });
-    kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 });
+    kit.streets(group, this.ground.street);
     const { H, garage, gd } = homeFacade(kit, T, group);
     ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
     const { stones, ball, gift } = homeGarden(kit, T, group, D);
     if (gift) { ctx.collide(-2.5, 3.3, 1); ctx.thing({ id: 'gave', x: -2.5, z: 3.3, r: 2.2, h: 1.9, sign: 'GAVE', emoji: '🎁', label: 'ÅPNE', cls: 'pink', obj: gift.group, anim: 'none', when: () => !has('sleigh'), action: () => GAME.openPresent(gift) }); }
     let hopT = 2;
-    ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6); ctx.collide(-9, 1, .6);
+    ctx.wall(-14, 9.5, 2.9, 10.6); ctx.wall(10.5, 9.5, 14, 10.6); ctx.collide(-9, 1, .6);
     ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // The mailbox by the road; its flag is up when there is a letter.
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
@@ -6041,6 +6081,8 @@ const HOUSE = {
     ctx.prop(teddy, 'toy', { word: 'BAMSE', x: -5, z: -2.2, h: 1.6, r: 2, anim: 'hop', icon: '❤️' });
     ctx.wall(-5.8, -4.6, -3.4, -1.1);
     ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', obj: bed, anim: false, gesture: false, action: () => GAME.bed() });
+    // At Christmas: a tree with lights and presents by the left wall, between the bed and the door.
+    if (isChristmas()) { const tr = kit.christmasTree(group, -5.85, .65, { s: .56, snow: false }); ctx.prop(tr.group, 'jul', { word: 'JULETRE', x: -5.85, z: .65, h: 2.9, r: 2, star: tr.star }); ctx.collide(-5.85, .65, .85); }
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
     kit.box(2.8, .05, 2.4, '#d8eef5', 4.9, 0, -3.1, group);
     const basin = new T.Group(); group.add(basin);
@@ -7097,15 +7139,14 @@ const __m_game_places_js=(function(){
 
 
 // Common scenery: ground, the road along the front where the car parks, and trees round the edge (all of them can be tapped).
-const LAYER = { road: .02, strip: .03, yard: .04 };
+const LAYER = { yard: .015, road: .025 }; // (kit.streets draws both)
 const KEEP = {}; // characters who live at a place but are not friends: made once
-function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12, snowman = null, xmas = null } = {}) {
+function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12, snowman = null, xmas = null, street = {} } = {}) {
   const { kit, group } = ctx, D = decorate(ctx);
   kit.ground(group, { w: 160, d: 160, color, color2, seed });
-  // Flat things lie in layers a centimetre apart: the road, the parking strip on it, a place's own yard on that (layers at one height
+  // Flat things lie in layers a centimetre apart: the drive and the yard, the road on their edge, the tracks on that (layers at one height
   // fight over who is drawn and flicker as the camera moves).
-  kit.path(group, [[-70, 13], [70, 13]], { w: 6, color: '#70757a', y: LAYER.road });
-  kit.path(group, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+  kit.streets(group, street);
   edge(D.tree, D.lamp, { seed, trees, x0, x1, back }); festive(kit, { snowman, xmas }, D.snowman, D.xmas);
   return { D, car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, arrive: { x: -9.5, z: 5.6, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
 }
@@ -7123,12 +7164,11 @@ const exitAt = (p, dz = .3) => ({ x: p.x, z: p.z + dz, heading: Math.PI });
 
 // ---------- KIWI ----------
 function kiwiFacade(kit, T, g) {
-  kit.path(g, [[-12, 4], [12, 4]], { w: 9, color: '#7d8287', y: LAYER.yard });
   for (let x = -10; x <= 10; x += 2.6) kit.box(.12, .012, 3, '#f4f0e0', x, LAYER.yard + .002, 4, g);
   return kit.kiwiStore(g, { x: 1, z: -5.5, pylon: [9.6, 9.2] });
 }
 const KIWI = {
-  ground: { seed: 11, xmas: [-6.2, .9, .95], snowman: [5.4, 9.3, -.2, .95] },
+  ground: { seed: 11, street: { yard: { z0: -.6, z1: 7.6, x1: 13.6 } }, xmas: [-6.2, .9, .95], snowman: [5.4, 9.3, -.2, .95] },
   id: 'kiwi', name: 'KIWI', view: { x: 1, z: -5.5 },  emoji: '🛒', blurb: 'Handle mat etter lista', need: 0,
   landmark: (kit, T, g) => kiwiFacade(kit, T, g),
   build(ctx) {
@@ -7152,7 +7192,7 @@ const KIWI = {
 function kindergartenFacade(kit, T, g, D = sketch(kit, g)) {
   const H = kit.house(g, { x: 0, z: -6.5, w: 13, d: 6, h: 3.2, wall: '#f2c94c', roof: '#7a3f32', trim: '#fbf7ee', windows: 4, chimney: false, roofH: 2 });
   const sign = kit.sign('SKJERMVEGEN BARNEHAGE', -4.5, -2.4, { w: 4.6, h: .9, post: 1.1, bg: '#c98938', fg: '#ffffff', parent: g });
-  kit.fence(g, [[-13, 9.5], [-11, 9.5]]); const fence = kit.fence(g, [[-6.5, 9.5], [13, 9.5]]);
+  const fence = kit.fence(g, [[-6.5, 9.5], [13, 9.5]]);
   // The playground: a sandbox, a slide and a swing (drawn here, so the drive's end shows it too).
   const sand = kit.mesh(kit.G.box, '#f1dca0', 6, .08, 2.5, 3, .16, 3, g); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 1, g); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 4, g);
   const ball = kit.ball(.25, '#ff7aa8', 5.5, .25, 2.4, g), bucket = kit.box(.4, .3, .4, '#7fc7ff', 6.8, .1, 3, g);
@@ -7203,7 +7243,6 @@ const KINDERGARTEN = {
 // ---------- Ludvig ----------
 function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   // Bøckmans veg 102: a white house in vertical boards with a dark grey roof and dark timber steps, a gravel yard in front.
-  kit.path(g, [[-12, 4], [8, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
   kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, g);
   const sign = kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: g });
@@ -7232,7 +7271,7 @@ function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   return { H, sign, goal, football, birdbox, sprinkler, spArm, scooter };
 }
 const LUDVIG = {
-  ground: { seed: 31, snowman: [-6.4, 9.2, .3, 1, '#2f9e57'], xmas: [-9.9, -1.2, .85] },
+  ground: { seed: 31, street: { color: '#c9bfae', yard: { z0: .4, z1: 7.5, x1: 11.4 } }, snowman: [-6.4, 9.2, .3, 1, '#2f9e57'], xmas: [-9.9, -1.2, .85] },
   id: 'ludvig', name: 'LUDVIG', view: { x: 2.5, z: -5 },  emoji: '👦', blurb: 'Lek «Ludvig sier»', need: 0,
   landmark: (kit, T, g) => { ludvigFacade(kit, T, g); },
   build(ctx) {
@@ -7289,7 +7328,6 @@ const LUDVIG = {
 // William is five, with orange hair (kids.js). A white house with a black roof and a blue door, a gravel yard, and in the garden the big
 // trampoline with a safety net: HOPPE to jump on it, and his game, HOPP MED WILLIAM (games-read.js), where they jump together.
 function williamFacade(kit, T, g, D = sketch(kit, g)) {
-  kit.path(g, [[-12, 4], [2, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: -1, z: -6.2, w: 10, d: 6, h: 3.4, wall: '#fbfbf7', roof: '#2b2f33', trim: '#ffffff', door: '#2f7fd6', windows: 4, roofH: 2.3 });
   kit.box(2.2, .3, 1.2, '#9a9186', H.door.x, 0, -2.6, g);
   const sign = kit.sign('WILLIAM', -5.8, -2.4, { w: 2.4, h: .6, post: 1.1, bg: '#e8711f', fg: '#ffffff', parent: g });
@@ -7328,7 +7366,7 @@ function williamFacade(kit, T, g, D = sketch(kit, g)) {
   return { H, sign, tramp, bike, dino, sand, digger, boom, hoop, bubblePot };
 }
 const WILLIAM = {
-  ground: { seed: 81, snowman: [-6.2, 9.2, .3, 1.1, '#f08a24'], xmas: [-9.9, -1.2, .85] },
+  ground: { seed: 81, street: { color: '#c9bfae', yard: { z0: .4, z1: 7.5, x1: 5.4 } }, snowman: [-6.2, 9.2, .3, 1.1, '#f08a24'], xmas: [-9.9, -1.2, .85] },
   id: 'william', name: 'WILLIAM', view: { x: 2, z: -5 }, emoji: '🧑‍🦰', blurb: 'Hopp på trampolinen', need: 3,
   landmark: (kit, T, g) => { williamFacade(kit, T, g); },
   build(ctx) {
@@ -7391,7 +7429,6 @@ const WILLIAM = {
 // flowers stay (SAVE.vildeBed, up to 14; then the oldest make room).
 const BED = { x: 4.6, z: -1.2, cols: 7, rows: 2 };
 function vildeFacade(kit, T, g, D = sketch(kit, g)) {
-  kit.path(g, [[-12, 4], [1, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: -.5, z: -6.4, w: 9.5, d: 6, h: 3.4, wall: '#b8382e', roof: '#3b3f44', trim: '#ffffff', door: '#ffffff', windows: 4, roofH: 2.3 });
   for (const sx of [-1, 1]) kit.box(.22, 3.4, .22, '#ffffff', -.5 + sx * 4.75, 0, -3.4, g); // white corner boards
   kit.box(2, .3, 1.2, '#9a9186', H.door.x, 0, -2.8, g);
@@ -7432,7 +7469,7 @@ function bedFlower(kit, T, parent, i, colour) {
   return f;
 }
 const VILDE = {
-  ground: { seed: 91, color: '#8cc96a', snowman: [-6.2, 9.2, .3, .9, '#e86bb0'], xmas: [-9.9, -1.6, .8] },
+  ground: { seed: 91, street: { color: '#c9bfae', yard: { z0: .4, z1: 7.5, x1: 4.4 } }, color: '#8cc96a', snowman: [-6.2, 9.2, .3, .9, '#e86bb0'], xmas: [-9.9, -1.6, .8] },
   id: 'vilde', name: 'VILDE', view: { x: 1.5, z: -5 }, emoji: '👱‍♀️', blurb: 'Plant blomster med Vilde', need: 8,
   landmark: (kit, T, g) => { const { plants } = vildeFacade(kit, T, g); (SAVE.vildeBed || []).forEach((c, i) => bedFlower(kit, T, plants, i, c)); },
   build(ctx) {
@@ -7538,7 +7575,7 @@ function lakeFacade(kit, T, g) {
 }
 const LAKE_ROCKS = [[8, -1.6], [10, -2.6], [-10, -3]];
 const LAKE = {
-  ground: { seed: 41, trees: 'spruce', back: -16, snowman: [-6.4, 8.8, .3, 1, '#ffb52e'] },
+  ground: { seed: 41, street: { color: '#c9bfae' }, trees: 'spruce', back: -16, snowman: [-6.4, 8.8, .3, 1, '#ffb52e'] },
   id: 'lianvannet', view: { x: 3, z: -4 },  name: 'LIANVANNET', emoji: '🦆', blurb: 'Fisk ord ved vannet', need: 0,
   landmark: (kit, T, g) => {
     lakeFacade(kit, T, g); for (const [x, z] of LAKE_ROCKS) kit.rock(g, x, z, 1.2); kit.bench(g, 4, 2, 0);
@@ -7603,7 +7640,7 @@ function farmFacade(kit, T, g) {
   return { H, bd, tr: T0.group, tractor: T0, hay };
 }
 const FARMPLACE = {
-  ground: { seed: 51, color: '#93c96c', color2: '#b5d77e', snowman: [-6.2, 9.1, .3, 1.05, '#b0382b'], xmas: [-7.2, -4.6, .95] },
+  ground: { seed: 51, street: { color: '#c9bfae' }, color: '#93c96c', color2: '#b5d77e', snowman: [-6.2, 9.1, .3, 1.05, '#b0382b'], xmas: [-7.2, -4.6, .95] },
   id: 'gard', view: { x: 0, z: -5 },  name: 'BONDEGÅRDEN', emoji: '🚜', blurb: 'Gi dyra mat', need: 6,
   landmark: (kit, T, g) => farmFacade(kit, T, g),
   build(ctx) {
@@ -7656,7 +7693,6 @@ const FARMPLACE = {
 
 // ---------- the rocket base ----------
 function rocketFacade(kit, T, g) {
-  kit.path(g, [[-12, 3], [12, 3]], { w: 10, color: '#b9bfc4', y: LAYER.yard });
   kit.cyl(3.4, .35, '#7d8287', 3, 0, -4, g);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.3, .05, .3, '#ffd34d', 3 + Math.cos(a) * 3, .36, -4 + Math.sin(a) * 3, g); }
   // The rocket from the car game, standing on its tail on the pad, nose up (it faces −z, as the rides do).
@@ -7671,7 +7707,7 @@ function rocketFacade(kit, T, g) {
   return { rk, holder, tower, B, dish };
 }
 const ROCKET = {
-  ground: { seed: 61, color: '#a8c98a', color2: '#c3d6a0', snowman: [-6.4, 9.3, .3, 1, '#3f8ff0'], xmas: [-6.6, -5.4, .9] },
+  ground: { seed: 61, street: { color: '#b9bfc4', yard: { z0: -2, z1: 7.6, x1: 13.6 } }, color: '#a8c98a', color2: '#c3d6a0', snowman: [-6.4, 9.3, .3, 1, '#3f8ff0'], xmas: [-6.6, -5.4, .9] },
   id: 'rakettbasen', view: { x: -1, z: -4.5 },  name: 'RAKETTBASEN', emoji: '🚀', blurb: 'Fly til planetene', need: 25,
   landmark: (kit, T, g) => rocketFacade(kit, T, g),
   build(ctx) {
@@ -8016,10 +8052,12 @@ function measure(curve) {
 }
 // Something laid along the road in one piece: cross is its section, [metres to the right of the middle, height] from left to right. The road
 // itself, the wheel tracks, the dashes down the middle and the banks of snow are all made with it.
-function strip(T, parent, road, { from = 0, to = road.len, step = 1.5, cross, material, dash = 0, shadow = false }) {
-  const pos = [], idx = [], n = cross.length, p = {}; let row = 0;
-  for (let s = from; s <= to + .01; s += step, row++) {
-    road.at(s, p); for (const [x, y] of cross) pos.push(p.x - p.tz * x, y, p.z + p.tx * x);
+// taper: how many metres it takes to rise from the ground at each end.
+function strip(T, parent, road, { from = 0, to = road.len, step = 1.5, cross, material, dash = 0, shadow = false, taper = 0 }) {
+  const pos = [], idx = [], n = cross.length, p = {}, rows = Math.ceil((to - from) / step);
+  for (let row = 0; row <= rows; row++) { // the last row lies exactly at the end
+    const s = from + (to - from) * row / rows;
+    road.at(s, p); const h = taper ? smooth(clamp(Math.min(s - from, to - s) / taper)) : 1; for (const [x, y] of cross) pos.push(p.x - p.tz * x, y * h, p.z + p.tx * x);
     if (row && (!dash || Math.floor((s - from) / dash) % 2 === 0)) for (let i = 0; i + 1 < n; i++) { const a = (row - 1) * n + i, c = row * n + i; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -8056,14 +8094,17 @@ const ROAD_PLACE = {
     const def = ROAD_PLACE.destDef, org = ROAD_PLACE.fromDef, grass = d => ({ color: '#86c266', color2: '#a2d27b', w: 160, d: 160, ...d?.ground }), gr = grass(def);
     kit.ground(group, { w: 300, d: 460, color: gr.color, color2: gr.color2, seed: 7 }).position.z = 24;
     const pts = []; for (let i = -6; i <= 14; i++) pts.push(V(Math.sin(i * .7) * 9 + Math.sin(i * .23) * 6, 0, 60 - i * 9));
+    // Both ends are straight: there it goes over the places' own road and in to where the car stands.
+    for (const [a, b, c, d] of [[3, 2, 1, 0], [17, 18, 19, 20]]) { const dir = pts[b].clone().sub(pts[a]).normalize(); pts[c].copy(pts[b]).addScaledVector(dir, 10); pts[d].copy(pts[b]).addScaledVector(dir, 21); }
     const curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', .3), road = measure(curve), len = road.len, A = road.at(0, {}), B = road.at(len, {});
-    // The road is drawn between the places' own roads, under the layers of the places (the car drives on along the parking strip).
-    const lay = (cross, m, o = {}) => strip(T, group, road, { from: org ? 8.6 : 0, to: len - 8.6, cross, material: m, ...o }), flat = (x, w, y) => [[x - w / 2, y], [x + w / 2, y]];
-    lay(flat(0, 7, .008), kit.mat(winter ? '#b7bdc3' : '#6f7378', { rough: 1 }));
+    // The road is drawn between the places' own streets, which reach out to meet it (kit.streets, south: to z = 21 there).
+    const reach = d => 20.5 - (d?.carSpot?.z ?? 5.2), from0 = org ? reach(org) : 0, to0 = len - (def ? reach(def) : 0);
+    const lay = (cross, m, o = {}) => strip(T, group, road, { from: from0, to: to0, cross, material: m, ...o }), flat = (x, w, y) => [[x - w / 2, y], [x + w / 2, y]];
+    lay(flat(0, 7, .008), kit.mat(kit.asphalt(), { rough: 1 }));
     if (winter) {
-      for (const x of [-1.05, 1.05]) lay(flat(x, .5, .013), kit.mat('#a3b0be', { rough: 1 }));
-      for (const s of [-1, 1]) lay([[3.3, 0], [3.65, .24], [4.1, .38], [4.6, .27], [5.3, 0]].map(([x, y]) => [x * s, y]).sort((a, b) => a[0] - b[0]), kit.mat(kit.SNOW, { rough: 1 })); // the banks the plough has left
-    } else { lay(flat(0, .22, .013), kit.mat('#f4f0e0', { rough: 1 }), { step: 1.2, dash: 2.4 }); for (const s of [-1, 1]) lay(flat(s * 3.2, .14, .013), kit.mat('#f4f0e0', { rough: 1 })); }
+      for (const x of [-.95, .95]) lay(flat(x, .46, .013), kit.mat(kit.RUT, { rough: 1 }));
+      for (const s of [-1, 1]) lay([[3.3, 0], [3.65, .24], [4.1, .38], [4.6, .27], [5.3, 0]].map(([x, y]) => [x * s, y]).sort((a, b) => a[0] - b[0]), kit.mat(kit.SNOW, { rough: 1 }), { taper: 5 }); // the banks the plough has left
+    } else { lay(flat(0, .2, .013), kit.mat(kit.LINE, { rough: 1 }), { step: 1.2, dash: 2.4 }); for (const s of [-1, 1]) lay(flat(s * 3.2, .14, .013), kit.mat(kit.LINE, { rough: 1 })); }
     // A place at an end of the road, turned so that its parking spot is there. face: which way its front looks along the road (−1: she leaves
     // it, 1: she comes to it).
     const stand = (d, end, face) => {
@@ -8071,8 +8112,7 @@ const ROAD_PLACE = {
       const cs = d?.carSpot || { x: -11.5, z: 5.2 }, off = V(cs.x, 0, cs.z).applyAxisAngle(UP, h); lm.position.set(end.x - off.x, 0, end.z - off.z);
       if (d?.landmark) {
         kit.ground(lm, { ...grass(d), y: .004 }); // the place's own grass, laid exactly as at the place
-        kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: LAYER.road });
-        if (d.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+        kit.streets(lm, { ...d.ground?.street, half: 42, south: 21 });
         // The trees round the place and its lamps, as at the place (home's are in its garden, in its landmark).
         if (d.id !== 'hjem') placeEdge(kit, lm, d.ground);
         d.landmark(kit, T, lm);
@@ -8081,7 +8121,7 @@ const ROAD_PLACE = {
     };
     const to = stand(def, B, 1), from = org ? stand(org, A, -1) : null, lm = to.lm, eh = to.h;
     // Nothing else is built on the places, nor right by the first and last stretch of road (where the camera comes close).
-    const clear = (x, z) => Math.hypot(x - lm.position.x, z - lm.position.z) > 26 && Math.hypot(x - B.x, z - B.z) > 22 && (!from || Math.hypot(x - from.lm.position.x, z - from.lm.position.z) > 27) && Math.hypot(x - A.x, z - A.z) > 20;
+    const L = V(); const clear = (x, z) => Math.hypot(x - lm.position.x, z - lm.position.z) > 26 && Math.hypot(x - B.x, z - B.z) > 22 && (!from || Math.hypot(x - from.lm.position.x, z - from.lm.position.z) > 27) && Math.hypot(x - A.x, z - A.z) > 20 && ![lm, from?.lm].some(o => { if (!o) return false; o.worldToLocal(L.set(x, 0, z)); return Math.abs(L.x) < 46 && L.z > 6 && L.z < 20; }); // nor on the places' own roads
     const colours = ['#6b4a35', '#f2efe6', '#c9573f', '#e8d7a6', '#7a96b8', '#fbf7ee', '#9a6a4a'], rows = Math.floor(len / 11), p = {};
     for (let i = 1; i < rows; i++) {
       road.at(i / rows * len, p); const nx = p.tz, nz = -p.tx;

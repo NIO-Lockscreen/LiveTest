@@ -18,10 +18,12 @@ function measure(curve) {
 }
 // Something laid along the road in one piece: cross is its section, [metres to the right of the middle, height] from left to right. The road
 // itself, the wheel tracks, the dashes down the middle and the banks of snow are all made with it.
-function strip(T, parent, road, { from = 0, to = road.len, step = 1.5, cross, material, dash = 0, shadow = false }) {
-  const pos = [], idx = [], n = cross.length, p = {}; let row = 0;
-  for (let s = from; s <= to + .01; s += step, row++) {
-    road.at(s, p); for (const [x, y] of cross) pos.push(p.x - p.tz * x, y, p.z + p.tx * x);
+// taper: how many metres it takes to rise from the ground at each end.
+function strip(T, parent, road, { from = 0, to = road.len, step = 1.5, cross, material, dash = 0, shadow = false, taper = 0 }) {
+  const pos = [], idx = [], n = cross.length, p = {}, rows = Math.ceil((to - from) / step);
+  for (let row = 0; row <= rows; row++) { // the last row lies exactly at the end
+    const s = from + (to - from) * row / rows;
+    road.at(s, p); const h = taper ? smooth(clamp(Math.min(s - from, to - s) / taper)) : 1; for (const [x, y] of cross) pos.push(p.x - p.tz * x, y * h, p.z + p.tx * x);
     if (row && (!dash || Math.floor((s - from) / dash) % 2 === 0)) for (let i = 0; i + 1 < n; i++) { const a = (row - 1) * n + i, c = row * n + i; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -58,14 +60,17 @@ export const ROAD_PLACE = {
     const def = ROAD_PLACE.destDef, org = ROAD_PLACE.fromDef, grass = d => ({ color: '#86c266', color2: '#a2d27b', w: 160, d: 160, ...d?.ground }), gr = grass(def);
     kit.ground(group, { w: 300, d: 460, color: gr.color, color2: gr.color2, seed: 7 }).position.z = 24;
     const pts = []; for (let i = -6; i <= 14; i++) pts.push(V(Math.sin(i * .7) * 9 + Math.sin(i * .23) * 6, 0, 60 - i * 9));
+    // Both ends are straight: there it goes over the places' own road and in to where the car stands.
+    for (const [a, b, c, d] of [[3, 2, 1, 0], [17, 18, 19, 20]]) { const dir = pts[b].clone().sub(pts[a]).normalize(); pts[c].copy(pts[b]).addScaledVector(dir, 10); pts[d].copy(pts[b]).addScaledVector(dir, 21); }
     const curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', .3), road = measure(curve), len = road.len, A = road.at(0, {}), B = road.at(len, {});
-    // The road is drawn between the places' own roads, under the layers of the places (the car drives on along the parking strip).
-    const lay = (cross, m, o = {}) => strip(T, group, road, { from: org ? 8.6 : 0, to: len - 8.6, cross, material: m, ...o }), flat = (x, w, y) => [[x - w / 2, y], [x + w / 2, y]];
-    lay(flat(0, 7, .008), kit.mat(winter ? '#b7bdc3' : '#6f7378', { rough: 1 }));
+    // The road is drawn between the places' own streets, which reach out to meet it (kit.streets, south: to z = 21 there).
+    const reach = d => 20.5 - (d?.carSpot?.z ?? 5.2), from0 = org ? reach(org) : 0, to0 = len - (def ? reach(def) : 0);
+    const lay = (cross, m, o = {}) => strip(T, group, road, { from: from0, to: to0, cross, material: m, ...o }), flat = (x, w, y) => [[x - w / 2, y], [x + w / 2, y]];
+    lay(flat(0, 7, .008), kit.mat(kit.asphalt(), { rough: 1 }));
     if (winter) {
-      for (const x of [-1.05, 1.05]) lay(flat(x, .5, .013), kit.mat('#a3b0be', { rough: 1 }));
-      for (const s of [-1, 1]) lay([[3.3, 0], [3.65, .24], [4.1, .38], [4.6, .27], [5.3, 0]].map(([x, y]) => [x * s, y]).sort((a, b) => a[0] - b[0]), kit.mat(kit.SNOW, { rough: 1 })); // the banks the plough has left
-    } else { lay(flat(0, .22, .013), kit.mat('#f4f0e0', { rough: 1 }), { step: 1.2, dash: 2.4 }); for (const s of [-1, 1]) lay(flat(s * 3.2, .14, .013), kit.mat('#f4f0e0', { rough: 1 })); }
+      for (const x of [-.95, .95]) lay(flat(x, .46, .013), kit.mat(kit.RUT, { rough: 1 }));
+      for (const s of [-1, 1]) lay([[3.3, 0], [3.65, .24], [4.1, .38], [4.6, .27], [5.3, 0]].map(([x, y]) => [x * s, y]).sort((a, b) => a[0] - b[0]), kit.mat(kit.SNOW, { rough: 1 }), { taper: 5 }); // the banks the plough has left
+    } else { lay(flat(0, .2, .013), kit.mat(kit.LINE, { rough: 1 }), { step: 1.2, dash: 2.4 }); for (const s of [-1, 1]) lay(flat(s * 3.2, .14, .013), kit.mat(kit.LINE, { rough: 1 })); }
     // A place at an end of the road, turned so that its parking spot is there. face: which way its front looks along the road (−1: she leaves
     // it, 1: she comes to it).
     const stand = (d, end, face) => {
@@ -73,8 +78,7 @@ export const ROAD_PLACE = {
       const cs = d?.carSpot || { x: -11.5, z: 5.2 }, off = V(cs.x, 0, cs.z).applyAxisAngle(UP, h); lm.position.set(end.x - off.x, 0, end.z - off.z);
       if (d?.landmark) {
         kit.ground(lm, { ...grass(d), y: .004 }); // the place's own grass, laid exactly as at the place
-        kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: LAYER.road });
-        if (d.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+        kit.streets(lm, { ...d.ground?.street, half: 42, south: 21 });
         // The trees round the place and its lamps, as at the place (home's are in its garden, in its landmark).
         if (d.id !== 'hjem') placeEdge(kit, lm, d.ground);
         d.landmark(kit, T, lm);
@@ -83,7 +87,7 @@ export const ROAD_PLACE = {
     };
     const to = stand(def, B, 1), from = org ? stand(org, A, -1) : null, lm = to.lm, eh = to.h;
     // Nothing else is built on the places, nor right by the first and last stretch of road (where the camera comes close).
-    const clear = (x, z) => Math.hypot(x - lm.position.x, z - lm.position.z) > 26 && Math.hypot(x - B.x, z - B.z) > 22 && (!from || Math.hypot(x - from.lm.position.x, z - from.lm.position.z) > 27) && Math.hypot(x - A.x, z - A.z) > 20;
+    const L = V(); const clear = (x, z) => Math.hypot(x - lm.position.x, z - lm.position.z) > 26 && Math.hypot(x - B.x, z - B.z) > 22 && (!from || Math.hypot(x - from.lm.position.x, z - from.lm.position.z) > 27) && Math.hypot(x - A.x, z - A.z) > 20 && ![lm, from?.lm].some(o => { if (!o) return false; o.worldToLocal(L.set(x, 0, z)); return Math.abs(L.x) < 46 && L.z > 6 && L.z < 20; }); // nor on the places' own roads
     const colours = ['#6b4a35', '#f2efe6', '#c9573f', '#e8d7a6', '#7a96b8', '#fbf7ee', '#9a6a4a'], rows = Math.floor(len / 11), p = {};
     for (let i = 1; i < rows; i++) {
       road.at(i / rows * len, p); const nx = p.tz, nz = -p.tx;

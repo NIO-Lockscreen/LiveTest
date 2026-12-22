@@ -8,15 +8,14 @@
 import { clamp, pick, rnd, wait } from './util.js';
 
 // Common scenery: ground, the road along the front where the car parks, and trees round the edge (all of them can be tapped).
-export const LAYER = { road: .02, strip: .03, yard: .04 };
+export const LAYER = { yard: .015, road: .025 }; // (kit.streets draws both)
 const KEEP = {}; // characters who live at a place but are not friends: made once
-function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12, snowman = null, xmas = null } = {}) {
+function outdoor(ctx, { seed = 1, color = '#86c266', color2 = '#a2d27b', trees = 'mixed', x0 = -15, x1 = 15, back = -12, snowman = null, xmas = null, street = {} } = {}) {
   const { kit, group } = ctx, D = decorate(ctx);
   kit.ground(group, { w: 160, d: 160, color, color2, seed });
-  // Flat things lie in layers a centimetre apart: the road, the parking strip on it, a place's own yard on that (layers at one height
+  // Flat things lie in layers a centimetre apart: the drive and the yard, the road on their edge, the tracks on that (layers at one height
   // fight over who is drawn and flicker as the camera moves).
-  kit.path(group, [[-70, 13], [70, 13]], { w: 6, color: '#70757a', y: LAYER.road });
-  kit.path(group, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+  kit.streets(group, street);
   edge(D.tree, D.lamp, { seed, trees, x0, x1, back }); festive(kit, { snowman, xmas }, D.snowman, D.xmas);
   return { D, car: { x: -11.5, z: 5.2, heading: 0 }, spawn: { x: -7.5, z: 6.5, heading: Math.PI }, arrive: { x: -9.5, z: 5.6, heading: Math.PI }, bounds: { x0: x0 + 1, x1: x1 - 1, z0: back + 2, z1: 10.4 } };
 }
@@ -34,12 +33,11 @@ const exitAt = (p, dz = .3) => ({ x: p.x, z: p.z + dz, heading: Math.PI });
 
 // ---------- KIWI ----------
 function kiwiFacade(kit, T, g) {
-  kit.path(g, [[-12, 4], [12, 4]], { w: 9, color: '#7d8287', y: LAYER.yard });
   for (let x = -10; x <= 10; x += 2.6) kit.box(.12, .012, 3, '#f4f0e0', x, LAYER.yard + .002, 4, g);
   return kit.kiwiStore(g, { x: 1, z: -5.5, pylon: [9.6, 9.2] });
 }
 export const KIWI = {
-  ground: { seed: 11, xmas: [-6.2, .9, .95], snowman: [5.4, 9.3, -.2, .95] },
+  ground: { seed: 11, street: { yard: { z0: -.6, z1: 7.6, x1: 13.6 } }, xmas: [-6.2, .9, .95], snowman: [5.4, 9.3, -.2, .95] },
   id: 'kiwi', name: 'KIWI', view: { x: 1, z: -5.5 },  emoji: '🛒', blurb: 'Handle mat etter lista', need: 0,
   landmark: (kit, T, g) => kiwiFacade(kit, T, g),
   build(ctx) {
@@ -63,7 +61,7 @@ export const KIWI = {
 function kindergartenFacade(kit, T, g, D = sketch(kit, g)) {
   const H = kit.house(g, { x: 0, z: -6.5, w: 13, d: 6, h: 3.2, wall: '#f2c94c', roof: '#7a3f32', trim: '#fbf7ee', windows: 4, chimney: false, roofH: 2 });
   const sign = kit.sign('SKJERMVEGEN BARNEHAGE', -4.5, -2.4, { w: 4.6, h: .9, post: 1.1, bg: '#c98938', fg: '#ffffff', parent: g });
-  kit.fence(g, [[-13, 9.5], [-11, 9.5]]); const fence = kit.fence(g, [[-6.5, 9.5], [13, 9.5]]);
+  const fence = kit.fence(g, [[-6.5, 9.5], [13, 9.5]]);
   // The playground: a sandbox, a slide and a swing (drawn here, so the drive's end shows it too).
   const sand = kit.mesh(kit.G.box, '#f1dca0', 6, .08, 2.5, 3, .16, 3, g); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 1, g); kit.box(3.2, .3, .15, '#a0683f', 6, 0, 4, g);
   const ball = kit.ball(.25, '#ff7aa8', 5.5, .25, 2.4, g), bucket = kit.box(.4, .3, .4, '#7fc7ff', 6.8, .1, 3, g);
@@ -114,7 +112,6 @@ export const KINDERGARTEN = {
 // ---------- Ludvig ----------
 function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   // Bøckmans veg 102: a white house in vertical boards with a dark grey roof and dark timber steps, a gravel yard in front.
-  kit.path(g, [[-12, 4], [8, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: 1, z: -6, w: 9, d: 6, h: 4.6, wall: '#f4f2ec', roof: '#62676e', trim: '#ffffff', door: '#3b3530', windows: 4, roofH: 2.4 });
   kit.box(2.6, .5, 1.4, '#4a3a30', 1, 0, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', -.3, .5, -2.2, g); kit.box(.08, 1, 1.4, '#4a3a30', 2.3, .5, -2.2, g);
   const sign = kit.sign('102', -2.6, -2.6, { w: 1.2, h: .6, post: 1.2, bg: '#2f3336', fg: '#ffffff', parent: g });
@@ -143,7 +140,7 @@ function ludvigFacade(kit, T, g, D = sketch(kit, g)) {
   return { H, sign, goal, football, birdbox, sprinkler, spArm, scooter };
 }
 export const LUDVIG = {
-  ground: { seed: 31, snowman: [-6.4, 9.2, .3, 1, '#2f9e57'], xmas: [-9.9, -1.2, .85] },
+  ground: { seed: 31, street: { color: '#c9bfae', yard: { z0: .4, z1: 7.5, x1: 11.4 } }, snowman: [-6.4, 9.2, .3, 1, '#2f9e57'], xmas: [-9.9, -1.2, .85] },
   id: 'ludvig', name: 'LUDVIG', view: { x: 2.5, z: -5 },  emoji: '👦', blurb: 'Lek «Ludvig sier»', need: 0,
   landmark: (kit, T, g) => { ludvigFacade(kit, T, g); },
   build(ctx) {
@@ -200,7 +197,6 @@ export const LUDVIG = {
 // William is five, with orange hair (kids.js). A white house with a black roof and a blue door, a gravel yard, and in the garden the big
 // trampoline with a safety net: HOPPE to jump on it, and his game, HOPP MED WILLIAM (games-read.js), where they jump together.
 function williamFacade(kit, T, g, D = sketch(kit, g)) {
-  kit.path(g, [[-12, 4], [2, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: -1, z: -6.2, w: 10, d: 6, h: 3.4, wall: '#fbfbf7', roof: '#2b2f33', trim: '#ffffff', door: '#2f7fd6', windows: 4, roofH: 2.3 });
   kit.box(2.2, .3, 1.2, '#9a9186', H.door.x, 0, -2.6, g);
   const sign = kit.sign('WILLIAM', -5.8, -2.4, { w: 2.4, h: .6, post: 1.1, bg: '#e8711f', fg: '#ffffff', parent: g });
@@ -239,7 +235,7 @@ function williamFacade(kit, T, g, D = sketch(kit, g)) {
   return { H, sign, tramp, bike, dino, sand, digger, boom, hoop, bubblePot };
 }
 export const WILLIAM = {
-  ground: { seed: 81, snowman: [-6.2, 9.2, .3, 1.1, '#f08a24'], xmas: [-9.9, -1.2, .85] },
+  ground: { seed: 81, street: { color: '#c9bfae', yard: { z0: .4, z1: 7.5, x1: 5.4 } }, snowman: [-6.2, 9.2, .3, 1.1, '#f08a24'], xmas: [-9.9, -1.2, .85] },
   id: 'william', name: 'WILLIAM', view: { x: 2, z: -5 }, emoji: '🧑‍🦰', blurb: 'Hopp på trampolinen', need: 3,
   landmark: (kit, T, g) => { williamFacade(kit, T, g); },
   build(ctx) {
@@ -302,7 +298,6 @@ export const WILLIAM = {
 // flowers stay (SAVE.vildeBed, up to 14; then the oldest make room).
 const BED = { x: 4.6, z: -1.2, cols: 7, rows: 2 };
 function vildeFacade(kit, T, g, D = sketch(kit, g)) {
-  kit.path(g, [[-12, 4], [1, 4]], { w: 7, color: '#c9bfae', y: LAYER.yard });
   const H = kit.house(g, { x: -.5, z: -6.4, w: 9.5, d: 6, h: 3.4, wall: '#b8382e', roof: '#3b3f44', trim: '#ffffff', door: '#ffffff', windows: 4, roofH: 2.3 });
   for (const sx of [-1, 1]) kit.box(.22, 3.4, .22, '#ffffff', -.5 + sx * 4.75, 0, -3.4, g); // white corner boards
   kit.box(2, .3, 1.2, '#9a9186', H.door.x, 0, -2.8, g);
@@ -343,7 +338,7 @@ function bedFlower(kit, T, parent, i, colour) {
   return f;
 }
 export const VILDE = {
-  ground: { seed: 91, color: '#8cc96a', snowman: [-6.2, 9.2, .3, .9, '#e86bb0'], xmas: [-9.9, -1.6, .8] },
+  ground: { seed: 91, street: { color: '#c9bfae', yard: { z0: .4, z1: 7.5, x1: 4.4 } }, color: '#8cc96a', snowman: [-6.2, 9.2, .3, .9, '#e86bb0'], xmas: [-9.9, -1.6, .8] },
   id: 'vilde', name: 'VILDE', view: { x: 1.5, z: -5 }, emoji: '👱‍♀️', blurb: 'Plant blomster med Vilde', need: 8,
   landmark: (kit, T, g) => { const { plants } = vildeFacade(kit, T, g); (SAVE.vildeBed || []).forEach((c, i) => bedFlower(kit, T, plants, i, c)); },
   build(ctx) {
@@ -449,7 +444,7 @@ function lakeFacade(kit, T, g) {
 }
 const LAKE_ROCKS = [[8, -1.6], [10, -2.6], [-10, -3]];
 export const LAKE = {
-  ground: { seed: 41, trees: 'spruce', back: -16, snowman: [-6.4, 8.8, .3, 1, '#ffb52e'] },
+  ground: { seed: 41, street: { color: '#c9bfae' }, trees: 'spruce', back: -16, snowman: [-6.4, 8.8, .3, 1, '#ffb52e'] },
   id: 'lianvannet', view: { x: 3, z: -4 },  name: 'LIANVANNET', emoji: '🦆', blurb: 'Fisk ord ved vannet', need: 0,
   landmark: (kit, T, g) => {
     lakeFacade(kit, T, g); for (const [x, z] of LAKE_ROCKS) kit.rock(g, x, z, 1.2); kit.bench(g, 4, 2, 0);
@@ -514,7 +509,7 @@ function farmFacade(kit, T, g) {
   return { H, bd, tr: T0.group, tractor: T0, hay };
 }
 export const FARMPLACE = {
-  ground: { seed: 51, color: '#93c96c', color2: '#b5d77e', snowman: [-6.2, 9.1, .3, 1.05, '#b0382b'], xmas: [-7.2, -4.6, .95] },
+  ground: { seed: 51, street: { color: '#c9bfae' }, color: '#93c96c', color2: '#b5d77e', snowman: [-6.2, 9.1, .3, 1.05, '#b0382b'], xmas: [-7.2, -4.6, .95] },
   id: 'gard', view: { x: 0, z: -5 },  name: 'BONDEGÅRDEN', emoji: '🚜', blurb: 'Gi dyra mat', need: 6,
   landmark: (kit, T, g) => farmFacade(kit, T, g),
   build(ctx) {
@@ -567,7 +562,6 @@ export const FARMPLACE = {
 
 // ---------- the rocket base ----------
 function rocketFacade(kit, T, g) {
-  kit.path(g, [[-12, 3], [12, 3]], { w: 10, color: '#b9bfc4', y: LAYER.yard });
   kit.cyl(3.4, .35, '#7d8287', 3, 0, -4, g);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.box(.3, .05, .3, '#ffd34d', 3 + Math.cos(a) * 3, .36, -4 + Math.sin(a) * 3, g); }
   // The rocket from the car game, standing on its tail on the pad, nose up (it faces −z, as the rides do).
@@ -582,7 +576,7 @@ function rocketFacade(kit, T, g) {
   return { rk, holder, tower, B, dish };
 }
 export const ROCKET = {
-  ground: { seed: 61, color: '#a8c98a', color2: '#c3d6a0', snowman: [-6.4, 9.3, .3, 1, '#3f8ff0'], xmas: [-6.6, -5.4, .9] },
+  ground: { seed: 61, street: { color: '#b9bfc4', yard: { z0: -2, z1: 7.6, x1: 13.6 } }, color: '#a8c98a', color2: '#c3d6a0', snowman: [-6.4, 9.3, .3, 1, '#3f8ff0'], xmas: [-6.6, -5.4, .9] },
   id: 'rakettbasen', view: { x: -1, z: -4.5 },  name: 'RAKETTBASEN', emoji: '🚀', blurb: 'Fly til planetene', need: 25,
   landmark: (kit, T, g) => rocketFacade(kit, T, g),
   build(ctx) {

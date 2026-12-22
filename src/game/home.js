@@ -22,10 +22,10 @@ function homeFacade(kit, T, g) {
 function homeGarden(kit, T, g, D = null) {
   const tree = D ? D.tree : (x, z, o) => kit.tree(g, x, z, o), flowers = D ? D.flowers : (x, z, n, sp, seed) => kit.flowers(g, x, z, n, sp, seed);
   const bush = D ? D.bush : (x, z, sc, c) => kit.bush(g, x, z, sc, c), lamp = D ? D.lamp : (x, z) => kit.lampPost(g, x, z), bench = D ? D.bench : (x, z, r) => kit.bench(g, x, z, r);
-  kit.path(g, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3', y: .04 });
+  kit.path(g, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3', y: .009 });
   // The stone wall along the road, with the planted slope above it.
   const stones = new T.Group(); g.add(stones);
-  for (let x = -13; x <= 13; x += .9) if (x < 3.8 || x > 9.2) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 10.2, .55, .4, .4, stones); }
+  for (let x = -13; x <= 13; x += .9) if (x < 2.7 || x > 10.7) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 9.75, .55, .4, .4, stones); }
   for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) flowers(x, z, 7, 1.1, x);
   bush(-12, 7.5, 1.2); bush(12.5, 7.8, 1); bush(-5.8, -2.4, .9, '#4e9a46');
   // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
@@ -50,20 +50,19 @@ function homeGarden(kit, T, g, D = null) {
 export const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
   carSpot: { x: 6.5, z: 2.2 }, arriveSpot: { x: 4.5, z: 2.6 }, view: { x: 2, z: -6 },
-  ground: { w: 140, d: 140, seed: 3 },
-  landmark(kit, T, g) { homeFacade(kit, T, g); kit.path(g, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 }); kit.mailbox(g, -3.2, 9.3, 0); homeGarden(kit, T, g); },
+  // The drive goes from the road up to the garage door, through the gap in the stone wall.
+  ground: { w: 140, d: 140, seed: 3, street: { x: 6.5, z: 2.2, x0: 4.5, x1: 9.1, top: -3.4, round: 0, flare: 1.5, color: '#b5ab9c' } },
+  landmark(kit, T, g) { homeFacade(kit, T, g); kit.mailbox(g, -3.2, 9.3, 0); homeGarden(kit, T, g); },
   build(ctx) {
     const { T, kit, group } = ctx, D = decorate(ctx);
     kit.ground(group, { color: '#86c266', color2: '#a2d27b', ...this.ground });
-    // The road in front, the drive up to the garage on it, and a path to the door on that (a centimetre apart, so they do not flicker).
-    kit.path(group, [[-60, 13], [60, 13]], { w: 6, color: '#70757a', y: .02 });
-    kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 });
+    kit.streets(group, this.ground.street);
     const { H, garage, gd } = homeFacade(kit, T, group);
     ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
     const { stones, ball, gift } = homeGarden(kit, T, group, D);
     if (gift) { ctx.collide(-2.5, 3.3, 1); ctx.thing({ id: 'gave', x: -2.5, z: 3.3, r: 2.2, h: 1.9, sign: 'GAVE', emoji: '🎁', label: 'ÅPNE', cls: 'pink', obj: gift.group, anim: 'none', when: () => !has('sleigh'), action: () => GAME.openPresent(gift) }); }
     let hopT = 2;
-    ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6); ctx.collide(-9, 1, .6);
+    ctx.wall(-14, 9.5, 2.9, 10.6); ctx.wall(10.5, 9.5, 14, 10.6); ctx.collide(-9, 1, .6);
     ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // The mailbox by the road; its flag is up when there is a letter.
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
@@ -127,6 +126,8 @@ export const HOUSE = {
     ctx.prop(teddy, 'toy', { word: 'BAMSE', x: -5, z: -2.2, h: 1.6, r: 2, anim: 'hop', icon: '❤️' });
     ctx.wall(-5.8, -4.6, -3.4, -1.1);
     ctx.thing({ id: 'bed', x: -4.6, z: -.6, r: 2.2, h: 1.4, sign: 'SENG', emoji: '🛏️', label: () => GAME.isEvening() ? 'SOVE' : 'HOPPE', cls: 'sky', obj: bed, anim: false, gesture: false, action: () => GAME.bed() });
+    // At Christmas: a tree with lights and presents by the left wall, between the bed and the door.
+    if (isChristmas()) { const tr = kit.christmasTree(group, -5.85, .65, { s: .56, snow: false }); ctx.prop(tr.group, 'jul', { word: 'JULETRE', x: -5.85, z: .65, h: 2.9, r: 2, star: tr.star }); ctx.collide(-5.85, .65, .85); }
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
     kit.box(2.8, .05, 2.4, '#d8eef5', 4.9, 0, -3.1, group);
     const basin = new T.Group(); group.add(basin);

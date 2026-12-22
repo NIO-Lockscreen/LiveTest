@@ -16,29 +16,30 @@ Spillet er satt sammen av klosser fra de andre Sofia-spillene:
 | Stedene: hjemme i Herlofsons veg, KIWI, Skjermvegen barnehage, Ludvig i Bøckmans veg 102, Lianvannet, Dalgård ishall | Sofiatur |
 | William (5 år, oransje hår, hvitt hus med trampoline) og Vilde (5 år, blondt hår, rødt hus) | Nye, laget av Sofiaturs gutt og jente med egne farger og hår (`kids.js`) |
 
-Modellene er kopiert fra Sofiatur (`src/models/`); bare `import`/`export` pakkes om når spillet bygges. Én endring: tannpussleken (`teeth.js`)
+Modellene er kopiert fra Sofiatur (`src/models/`); bare `import`/`export` pakkes om når spillet bygges. Kjøretøyene er bygd om i desember 2026 (se Kjøretøyene). Én annen endring: tannpussleken (`teeth.js`)
 kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene er de gamle, så bilspillet og romspillet pusser som før.
 
 ## Slik spiller man
 
+- **Siden zoomer ikke**: dobbelttrykk, to fingre og knip gjør ingenting med skjermbildet (`touch.js`).
 - **Trykk på bakken** for å gå (eller hold og dra). **Trykk på en ting eller en venn** for å gå dit og bruke den. Når Sofia står nær noe, kommer en stor knapp med et ord (GÅ INN, KJØR, PUSS TENNER …), og en myk gul flekk under tingen. Ordene står også over tingene: lesing i forbifarten.
 - **Trykk er romslige**: et trykk treffer selve tingen (treet, benken, huset), ikke et punkt på skjermen, og bommer hun litt, teller den nærmeste tingen. Et trykk leses først når fingeren løftes, så et drag som starter på et tre blir en gåtur, ikke en risting. En ring på bakken viser hvor hun går.
 - **Hun finner veien**: trykk hvor som helst, så går hun rundt bordet, huset, gjerdet og stolene i stedet for å gå seg fast (veifinning på et rutenett over stedet). Trykker hun inni noe, går hun til nærmeste ledige sted. Langt unna, og hun løper. Hun setter fart mykt og bremser når hun er framme, og kameraet ser litt foran henne. En hvit ring viser hvor hun går, og en gul pil spretter over tingen hun skal til (eller over den nærmeste tingen hun kan bruke). Hold fingeren på bakken og dra, så følger hun fingeren rett fram.
 - **Et trykk får svar med en gang**: tingen spretter litt idet hun trykker, og en venn vinker tilbake før Sofia er framme.
-- **Dører**: hun går inn i døråpningen mens døra åpner seg, en sirkel lukker seg rundt henne, og på den andre siden åpner sirkelen seg igjen mens hun går ut av døra.
+- **Dører**: hun går inn i døråpningen mens døra åpner seg, kameraet følger henne inn, en sirkel lukker seg rundt henne, og på den andre siden åpner sirkelen seg tett på henne mens kameraet trekker seg tilbake og viser rommet. Sirkelen åpner seg først når det nye stedet er tegnet, så den ikke hakker.
 - **Alt har en animasjon**: dørene svinger opp (eller glir til side på KIWI og ishallen), garasjeporten ruller opp, bilen hopper når hun setter seg inn, ting spretter når de brukes, og Sofia rekker ut hånden.
 - **Sofia lever**: små støvskyer fra føttene når hun går ute, hopp med sats og landing, hun hopper opp på benken og ned igjen, og står hun stille en stund, vinker hun til en venn eller til oss, snurrer, hopper eller danser.
 - **Nesten alt kan trykkes på**, også det som ikke har en knapp: trær (bladene drysser, epletreet slipper et eple), busker (en sommerfugl flyr ut), blomster (hun lukter), benker, sofaer og stoler (hun setter seg; trykk på bakken for å reise seg), steiner, lykter, baller (de triller), vannet (det spruter), dyrene (BÆÆ, MØØ, KAKAKA), lekene, xylofonen og gitaren (toner), og mye mer. Ordet for tingen spretter opp over den (TRE, BENK, SAU …). Ingen stjerner for dette: stjernene er for lesing og skriving.
 - **Alle steder har et inne**: GÅ INN ved døra. Se tabellen under.
 - **Snakke**: trykk på en venn, så kommer en boble med valg (LEKE, BLI MED, GI, KOS, HADE). Et trykk utenfor boblen lukker den, og bare lukker den: hun går ikke av gårde på det samme trykket. Trykker hun på en knapp (sekken, klokka), lukkes boblen og knappen virker.
-- **Bilen**: sett deg i den, så kommer listen over steder. Så en kort kjøretur der vennene løper etter bilen, og et veiskilt som sier hvor dere skal.
+- **Bilen**: sett deg i den, så kommer listen over steder. Så kjører hun selv (se Kjøreturen).
   Sofia synes der det gir mening: i traktoren sitter hun i førerhuset med hendene på rattet, og på dyrene (katten, hunden, anda, grisen,
   enhjørningen, T-rexen og edderkoppen) sitter hun oppå ryggen og holder seg fast, med musefletter som blafrer i farta. I ballongen står hun i kurven.
   I bilen, drosjen, brannbilen og raketten er hun inni. Når bilen er parkert, er hun ute og går.
   Kjører hun som T-rex og Ludvig er med, bærer T-rexen ham i skjorta i venstre munnvik (der kameraet ser ham), med beina som spreller i lufta, og setter
   ham ned når de er framme.
   Bytter hun bil i garasjen, får den nye sine egne farger igjen (rød traktor, oransje katt, rosa gris, grønn T-rex …); malingen fra hylla kan tas på etterpå.
-- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på ansiktene nede til venstre for å kose eller sende en venn hjem. Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
+- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på en venn for å kose eller sende den hjem (de runde ansiktene nede til venstre er tatt bort: Sofia skjønte dem ikke. Hjertene vises i sekken under VENNER). Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
 - **Mobilen** 📱: en hvit mobil ligger på kommoden hjemme (RINGE). Kontaktene er vennene hun har møtt, med bilde og navn å lese. Hun ringer
   en: det ringer, vennen svarer på skjermen («Hei! Det er William!», «Jeg kommer!»), og litt etter kommer vennen inn døra og er med henne (er det
   fullt, blir den som ble med først igjen i rommet som gjest: den går rundt der, står som «Er her» i mobilen, og hun kan snakke med den og
@@ -78,7 +79,21 @@ plakater (FRUKT, BRØD, MELK), grønt tak over inngangen, vognskur og logostolpe
 fra bilspillet som små modeller på hver sin sokkel med navnet på: de hun har i farger, de hun ikke har ennå i grått, med prisen eller hva som skal
 til (🔒 60 ⭐, 🔒 10 TANNPUSS PÅ RAD …). Trykk på en modell, så blir bilen den, med en gang, på dreieskiva. Har hun nok stjerner, kan hun kjøpe den
 (⭐ KJØP eller NEI). Malingen står på hylla over modellene, en boks for hver farge og en for KIWI-lakken: trykk på en boks, så blir bilen malt.
-Arbeidsbenken (VERKTØY) har resten i garasjemenyen: regnbuesporet, såpeboblene, tuten og svevebilen. GÅ UT, og hun står ved garasjeporten.
+Arbeidsbenken (VERKTØY) har resten i garasjemenyen: regnbuesporet, såpeboblene, universet, tuten og svevebilen. GÅ UT, og hun står ved garasjeporten.
+
+## Kjøreturen
+
+Fra desember 2026 kjører Sofia selv. Hun hopper inn, bilen snur i lufta, og av sted går det:
+
+- **Svinge**: en finger på skjermen, så går bilen til den siden av veien (piltastene på PC). Slipper hun, kjører bilen videre av seg selv.
+- **HOPP!** (eller et trykk på bilen, eller mellomrom), og ramper som sender bilen i lufta.
+- **Pepperkaker** om vinteren og jordbær om sommeren. De fyller ringen rundt **SUPER!**. Når den er full, flyr bilen med regnbue bak seg.
+- **Snøhauger** (høyballer om sommeren) som bare er gøy å kjøre gjennom.
+- Ingenting kan gå galt, og ingenting må gjøres: uten en finger på skjermen kommer bilen fram likevel. Noen av godbitene havner i sekken.
+- Tredje gang hun flyr med SUPER, får hun **universet** bak bilen: Melkeveien over veien, stjerner, og tre planeter med ansikt som går i ring rundt bilen.
+
+**Veiene**: alle steder har samme slags kryss (`kit.streets`): veien forbi, veien hun kommer på, og innkjørselen, i ett stykke med runde hjørner. Om vinteren
+svinger hjulsporene rundt hjørnene, om sommeren er det hvite striper.
 
 **Kjøreturen ender på stedet**: veien går rett inn til stedets egne bygninger (tegnet av den samme koden som stedet), og bilen stopper akkurat
 der den står parkert når hun kommer fram. Navnet spretter opp stort, kameraet glir mykt til akkurat der stedets eget kamera vil stå, og Sofia
@@ -91,6 +106,20 @@ kjempet om hvem som skulle vises, så asfalten flimret når kameraet beveget seg
 seg i små trinn, så skyggekantene står stille i stedet for å krype og flimre.
 
 Alt som har en pris, kan også kjøpes for stjerner i garasjen, så stjernene alltid er verdt noe.
+
+## Kjøretøyene
+
+Femten stykker: bil, taxi, brannbil, traktor, barnevogn, rakett, ballong, nissens slede, katt, hund, and, gris, enhjørning, T-rex og edderkopp. De krenger i
+svingene, dupper når de bremser, svinger på forhjulene, klemmes når de lander, virvler opp snø eller støv og lyser på veien når det er mørkt. Hver har sin egen godbit
+i SUPER (fisk, bein, gaver, flammer …). Alt på dem henger sammen: røyktesten måler at ingen del svever løst.
+
+**Såpeboblene** er klare i midten med regnbuefarger som flyter i kanten, blir blåst opp, duver oppover og sprekker i små dråper. De samme boblene kommer fra boblekrukka hos William.
+
+## Vinter og jul
+
+Fra desember til februar ligger det snø ute: på tak, trær, gjerder og veier, med istapper, røyk fra pipene, snømenn og snø som daler. I desember er det også juletrær
+(ett inne hos Sofia), lys på husene og over veien, og en stor gave i hagen hjemme. Den åpner hun ett sted: ut kommer nissens slede, som hun kan fly med.
+Årstiden kan velges for hånd i innstillingene for voksne (auto, sommer, vinter).
 
 ## Sekken og gaver
 
@@ -114,8 +143,14 @@ Ludvig liker blomster, kake og is, William is, banan og eple, Vilde blomster, ki
 
 ## Male
 
-Staffeliet hjemme (i hjørnet foran til høyre) og i barnehagen: et ark, tolv fargekrukker (med regnbuepensel), tre penselstørrelser, stempler (⭐ ❤️ 🌸 ☀️ 🐥 🚗),
-malingsbøtte 🪣 som fyller et område med fargen (et trykk inni en ring fyller ringen, et trykk på arket fyller resten), viskelær, NY og FERDIG.
+Staffeliet står hjemme (i hjørnet foran til høyre) og i barnehagen. Først velger hun et ark: et blankt, eller en tegning å fargelegge (KATT, BIL, HUS,
+JULETRE, SNØMANN, ENHJØRNING, BLOMSTER, FISK). Så er det tolv store farger (den siste er regnbue) på den ene siden og fire verktøy på den andre, hvert med ordet sitt:
+
+- **PENSEL** (tre størrelser), **FYLL** 🪣 (ett trykk farger et helt felt), **STEMPEL** (⭐ ❤️ 🌸 ☀️ 🐥 🚗 🦄 🎄, kan dras på plass før hun slipper) og **VISK**.
+- Strekene i tegningen ligger øverst, så hun kan ikke male dem bort.
+- **ANGRE** tar bort det siste, om igjen og om igjen, også et nytt ark. Krysset lagrer bildet, akkurat som FERDIG; bare et tomt ark blir kastet.
+- Hver finger tegner sin egen strek, og en hånd som hviler på skjermen, tegner ingenting.
+
 De fem siste bildene lagres og henger i rammer på veggen over senga hjemme, tre over to, det nyeste først (en tom ramme sier MAL!, og et trykk på
 den minner om staffeliet). Trykk på et bilde for å se det stort: ✓ BEHOLD eller 🗑️ FJERN (da tas det ned, og de andre rykker opp). Det nyeste står også på staffeliene.
 Mens hun maler, går klokka i spillet bare en firedel så fort, så et bilde ikke spiser opp ettermiddagen (og verden bak arket tegnes ikke imens,
@@ -236,16 +271,16 @@ Fremgangen lagres på enheten (`localStorage`, nøkkel `sofiaby.v1`).
 
 ## Bygging og testing
 
-`index.html` er hele spillet i én fil (ca. 1,3 MB, med Three.js og lydene innebygd). Den kan åpnes direkte i en nettleser og trenger ingen server, installasjon eller CDN. Vercel serverer den som den er, uten byggesteg (`vercel.json`).
+`index.html` er hele spillet i én fil (ca. 1,8 MB, med Three.js og lydene innebygd). Den kan åpnes direkte i en nettleser og trenger ingen server, installasjon eller CDN. Vercel serverer den som den er, uten byggesteg (`vercel.json`).
 
 Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) setter dem sammen til `index.html`:
 
 - `src/shell.html`: siden og stilene.
 - `src/vendor/three.min.js`: Three.js 0.170 (MIT, `THREE-LICENSE.txt`).
 - `src/models/`: modellene fra Sofiatur.
-- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (bilen og kjøreturen), `main.js` (døgnet, streaken, venner, garasjen).
+- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (kjøreturen), `vehicle.js` (bilen og alt den kan være), `fx.js` (alt smått som flyr rundt), `season.js` (vinter og jul), `batch.js` (slår sammen former så iPaden får færre å tegne), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), og en kjøretur til KIWI der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, boblene og universet, julegaven, alle stedene om sommeren, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.
