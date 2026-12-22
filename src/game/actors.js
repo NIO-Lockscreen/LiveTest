@@ -13,7 +13,7 @@ const DEFS = {
   kylling: { make: T => createDucklingModel(T), scale: 1.75, h: 1, kind: 'bird' },
   anda: { make: T => createDuckRunnerModel(T), scale: 1.25, h: 1.25, kind: 'bird' },
   gris: { make: T => createPig(T), scale: .29, h: .85, kind: 'ride', colour: PIG_SKIN },
-  pusen: { make: T => createCat(T), scale: .24, h: 1, kind: 'ride', colour: '#e07b39' },
+  pusen: { make: T => createCat(T, { locks: .45 }), scale: .24, h: 1, kind: 'ride', colour: CAT_TABBY },
   fido: { make: T => createDog(T), scale: .29, h: .95, kind: 'ride', colour: '#b9824a' },
   stjerne: { make: T => createUnicorn(T), scale: .48, h: 2.1, kind: 'ride', colour: '#f4efff' },
 };

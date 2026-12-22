@@ -48,7 +48,7 @@ export function shineLevel(k){if(Math.abs(k-shone)<.02)return;shone=k;for(const 
 export const BLANKETS={cat:'#5b7fe0',dog:'#d8352d',duck:'#ffd34d',pig:'#7b4cc2',unicorn:'#ec6aa8',trex:'#f07b22'};
 export function saddleUp(T,group,name){
  const V=(x,y,z)=>new T.Vector3(x,y,z),ray=new T.Raycaster();group.updateMatrixWorld(true);
- const box=new T.Box3(),solid=[];group.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent){box.expandByObject(o);solid.push(o);}});
+ const box=new T.Box3(),solid=[];group.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent&&!o.userData.fuzz){box.expandByObject(o);solid.push(o);}});const fluff=group.userData.fluff||0; // on a furry one it lies on the skin, this much further out, over the locks
  const inv=new T.Matrix4().copy(group.matrixWorld).invert(),toLocal=p=>p.applyMatrix4(inv),lb=box.clone().applyMatrix4(inv),zc=(lb.min.z+lb.max.z)/2+(lb.max.z-lb.min.z)*(name==='trex'?-.1:.06);
  const cast=(from,dir,list)=>{const o=from.clone().applyMatrix4(group.matrixWorld),d=dir.clone().transformDirection(group.matrixWorld);ray.set(o,d);const h=ray.intersectObjects(list,false)[0];return h?{p:toLocal(h.point.clone()),o:h.object}:null;};
  const topHit=cast(V(0,lb.max.y+3,zc),V(0,-1,0),solid.filter(o=>o.geometry.type!=='ConeGeometry'&&o.geometry.type!=='TorusGeometry'));if(!topHit)return null;
@@ -56,7 +56,7 @@ export function saddleUp(T,group,name){
  const side=cast(V(4,topHit.p.y-.5,zc),V(-1,0,0),skin),r=side?Math.min(1.1,Math.max(.45,side.p.x)):.6,cy=topHit.p.y-r*.95;
  const root=new T.Group();root.name='sal';root.applyMatrix4(new T.Matrix4().copy(body.matrixWorld).invert().multiply(group.matrixWorld));body.add(root);
  // the skin at an angle a round the body (0: the top) at z, lift metres off it
- const at=(a,z,lift)=>{const d=V(Math.sin(a),Math.cos(a),0),h=cast(V(0,cy,z).addScaledVector(d,4),d.clone().negate(),skin),p=h?h.p:V(0,cy,z).addScaledVector(d,r);return p.addScaledVector(d,lift);};
+ const at=(a,z,lift)=>{const d=V(Math.sin(a),Math.cos(a),0),h=cast(V(0,cy,z).addScaledVector(d,4),d.clone().negate(),skin),p=h?h.p:V(0,cy,z).addScaledVector(d,r);return p.addScaledVector(d,lift+fluff);};
  const sheet=(a0,a1,na,z0,z1,nz,lift,colour)=>{const pos=[],col=[],idx=[],c=new T.Color();for(let i=0;i<=na;i++)for(let j=0;j<=nz;j++){const p=at(a0+(a1-a0)*i/na,z0+(z1-z0)*j/nz,lift);pos.push(p.x,p.y,p.z);c.set(colour(i/na,j/nz));col.push(c.r,c.g,c.b);}
   for(let i=0;i<na;i++)for(let j=0;j<nz;j++){const p=i*(nz+1)+j;idx.push(p,p+1,p+nz+1,p+1,p+nz+2,p+nz+1);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
