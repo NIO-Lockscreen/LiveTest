@@ -626,7 +626,7 @@ export const CONTROL_INSIDE = {
 // little model, with its name: the ones she has in colour, the ones she has not yet in grey, with what they cost or how to get them. Tap one
 // and the car becomes it (or, if she has the stars, buy it). The paint is on the shelf over the models: tap a tin and the car is painted.
 // The workbench has the rest (the rainbow trail, the bubbles, the horn, the hover car) in the garage menu.
-const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider', 'pram'];
+const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider', 'pram', 'sleigh'];
 export const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
@@ -638,14 +638,14 @@ export const GARAGE_INSIDE = {
     for (let i = 0; i < 8; i++) { const b = kit.box(.12, .055, 2.4, '#ffd34d', 0, -.02, 0, table); b.rotation.y = i * Math.PI / 8; }
     ctx.collide(TT.x, TT.z, 2.6);
     ctx.prop(table, 'custom', { word: 'BIL', h: 1.8, r: 3.2, use: (p, fx) => { s.act('reach', .5); GAME.honk?.(); fx.emote(p, '✨'); } });
-    // The pedestals: eight along the back, six down the right.
-    const spots = [...Array.from({ length: 8 }, (_, i) => [-5.3 + i * 11.4 / 7, -3.55, 0]), ...[-2.3, -1.1, .1, 1.3, 2.5, 3.7].map(z => [5.9, z, -.8])];
+    // The pedestals: nine along the back, six down the right.
+    const spots = [...Array.from({ length: 9 }, (_, i) => [-5.5 + i * 11.4 / 8, -3.55, 0]), ...[-2.3, -1.1, .1, 1.3, 2.5, 3.7].map(z => [5.9, z, -.8])];
     const peds = GARAGE_RIDES.map((id, i) => {
       const [x, z, rot] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
       kit.cyl(.56, .5, '#f4f1ea', 0, 0, 0, ped); kit.cyl(.6, .06, '#5a3d2b', 0, .5, 0, ped);
       const ring = kit.mesh(kit.G.torus, kit.mat('#ffd34d', { emissive: '#ffd34d' }), 0, .6, 0, .62, .62, .62, ped, false); ring.rotation.x = Math.PI / 2;
       const c = document.createElement('canvas'); c.width = 512; c.height = 200; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      const lab = kit.mesh(new T.PlaneGeometry(1.4, .55), new T.MeshBasicMaterial({ map: tex, transparent: true }), 0, .42, .72, 1, 1, 1, ped, false); lab.rotation.x = -.75;
+      const lab = kit.mesh(new T.PlaneGeometry(1.34, .53), new T.MeshBasicMaterial({ map: tex, transparent: true }), 0, .42, .72, 1, 1, 1, ped, false); lab.rotation.x = -.75;
       kit.box(1.3, .3, .12, '#5a3d2b', 0, 0, .66, ped);
       const stand = new T.Group(); stand.position.y = .56; ped.add(stand);
       ctx.collide(x, z, .62);

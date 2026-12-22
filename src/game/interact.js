@@ -62,8 +62,9 @@ export function createInteract({ engine, ui }) {
     // Trees: the leaves rustle and a few fall; an apple tree drops an apple, and she picks it up.
     tree(p) {
       s.act('reach', .5); engine.poke(p.obj, 'shake'); sfx.whoosh();
-      const h = (p.h || 3) * .8, col = p.leaf || pick(['#5aa34a', '#6db552', '#8fc75a']);
-      for (let i = 0; i < 7; i++) bit('leaf', i % 3 ? col : '#c9d96a', p.x + rnd(-1, 1), h + rnd(0, 1), p.z + rnd(-1, 1), { vy: rnd(-.5, .5), life: 2.4, g: -2 });
+      const h = (p.h || 3) * .8, cold = engine.kit.winter, col = cold ? '#ffffff' : p.leaf || pick(['#5aa34a', '#6db552', '#8fc75a']);
+      if (cold) { sfx.crunch(); engine.fx.emit('puff', p.x, h * .8, p.z, { n: 16, at: .9, spread: 1, v: [0, -.6, 0], g: 2.5, life: 1.3, size: 1, grow: 1, alpha: .9 }); } // the snow falls off it
+      for (let i = 0; i < 7; i++) bit('leaf', i % 3 ? col : cold ? '#dfe9f5' : '#c9d96a', p.x + rnd(-1, 1), h + rnd(0, 1), p.z + rnd(-1, 1), { vy: rnd(-.5, .5), life: 2.4, g: -2 });
       if (p.apple) {
         const ax = p.x + rnd(-.7, .7), az = p.z + rnd(.4, .9);
         bit('apple', '#e03b3b', ax, h + .6, az, { vx: 0, vz: 0, vy: 0, size: .13, life: 2.2, g: -9.8, spin: 0, bounce: .45, geom: 'ball' });
@@ -77,6 +78,8 @@ export function createInteract({ engine, ui }) {
     flowers(p) { s.act('sniff', 1.1); engine.poke(p.obj, 'wobble'); setTimeout(() => { sfx.sparkle(); GAME.bag?.add('BLOMST', 1, { x: p.x, y: .4, z: p.z }); }, 700); for (let i = 0; i < 6; i++) bit('leaf', pick(['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0']), p.x + rnd(-.4, .4), .4, p.z + rnd(-.4, .4), { vy: rnd(1, 2), life: 1.6, g: -1.5 }); },
     // Benches, sofas and chairs: she sits down (a tap on the ground and she is up again).
     bench(p) { sfx.pop(); sitOn(p, p.sit || {}); },
+    snowman(p) { s.act('reach', .5); engine.poke(p.top, 'hop', { dur: 1.1 }); sfx.crunch(); engine.fx.emit('ball', p.x, 1.5, p.z, { n: 12, spread: 3, v: [0, 3, 0], g: 9, life: 1, size: .22 }); setTimeout(() => { ui.talk(at(p), { text: pick(['Hei hei!', 'Brrr!', 'Kaldt og godt!', 'God jul!']), pitch: .8, ms: 1700, read: false }); }, 350); },
+    jul(p) { s.act('hop', .8); engine.poke(p.star, 'spin'); sfx.jingle(); engine.fx.emit('✨', p.x, (p.h || 5) * .75, p.z, { n: 14, spread: 2.4, v: [0, .5, 0], g: 2, life: 1.8, size: .6 }); setTimeout(() => emote(s, pick(['🎄', '🎶', '⭐', '🎅'])), 500); },
     rock(p) { s.act('reach', .5); engine.poke(p.obj, 'wobble'); sfx.tap(); setTimeout(() => emote(p, pick(['🐞', '🐌', '🐜', '🪲'])), 300); },
     lamp(p) { s.act('reach', .5); engine.poke(p.obj, 'wobble', { amp: .5 }); sfx.tap(); emote({ x: p.x, z: p.z, h: 3.3 }, '💡'); },
     sign(p) { engine.poke(p.obj, 'wobble', { amp: .6 }); sfx.tap(); },
@@ -129,6 +132,9 @@ export function decorate(ctx) {
     flowers(x, z, n, spread, seed) { const g = kit.flowers(group, x, z, n, spread, seed); ctx.prop(g, 'flowers', { word: 'BLOMSTER', h: .5, r: 1.2 + (spread || 1) * .5 }); return g; },
     bench(x, z, rot = 0) { const g = kit.bench(group, x, z, rot); ctx.collide(x, z, 1); ctx.prop(g, 'bench', { word: 'BENK', h: 1, r: 1.6, sit: { y: .5, heading: Math.PI + rot, dx: Math.sin(rot) * .05, dz: Math.cos(rot) * .05 } }); return g; },
     rock(x, z, s = 1) { const m = kit.rock(group, x, z, s); ctx.prop(m, 'rock', { word: 'STEIN', h: .6 * s, r: 1.2 + s * .4 }); return m; },
+    // A snowman: its head hops and the snow flies. The Christmas tree: it sparkles and sings (interact.js: snowman, jul).
+    snowman(x, z, o = {}) { const m = kit.snowman(group, x, z, o); ctx.collide(x, z, .7 * (o.s || 1)); ctx.prop(m.group, 'snowman', { word: 'SNØMANN', h: 2.3 * (o.s || 1), r: 1.6, top: m.top }); return m; },
+    xmas(x, z, o = {}) { const m = kit.christmasTree(group, x, z, o), s = o.s || 1; ctx.collide(x, z, 1.35 * s); ctx.prop(m.group, 'jul', { word: 'JULETRE', h: 5 * s, r: 1.9 + s, star: m.star }); return m; },
     lamp(x, z) { const g = kit.lampPost(group, x, z); ctx.prop(g, 'lamp', { word: 'LYKT', h: 3, r: 1.3 }); return g; },
   };
 }

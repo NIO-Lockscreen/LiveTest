@@ -50,6 +50,22 @@ const PARTS = {
     }
     check(errors.length === 0, 'every inside loads without errors');
   } },
+  // Winter and Christmas: snow everywhere, and the big present in the garden that has Santa's sleigh in it
+  christmas: { query: '?jul=1&vinter=1', async run({ page, S, shot, check, errors, begin }) {
+    await S(() => { const s = window.sofiaby; s.SAVE.visits.hjem = 1; s.enterPlace(s.HOME); }); await page.waitForTimeout(1200); await shot('11-christmas');
+    check(await S(() => { const e = window.sofiaby.engine, w = e.props.map(p => p.word); return e.kit.winter && e.kit.christmas && e.scene.getObjectByName('snø').visible && w.includes('SNØMANN') && w.includes('JULETRE'); }), 'in December home has snow in the air, a snowman and a Christmas tree');
+    check(await S(() => { const e = window.sofiaby.engine, t = e.things.find(x => x.id === 'gave'); if (!t) return false; e.sofia.pos.set(t.x + 1.4, 0, t.z + 1); e.use(t); return true; }), 'a big present stands in the garden');
+    await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 25000 }); await shot('11-sleigh'); await page.click('#bannerOk'); await page.waitForTimeout(500);
+    check(await S(() => { const s = window.sofiaby; return s.SAVE.ride === 'sleigh' && s.SAVE.unlocked.sleigh && s.vehicle.model === 'sleigh' && s.SAVE.stars === 0 && s.engine.input && !s.engine.things.some(t => t.id === 'gave') && s.engine.things.find(t => t.id === 'car').sign === 'SLEDE'; }), 'opening it gives her Santa\'s sleigh, for no stars, and she can walk on');
+    check(await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME); return !s.engine.things.some(t => t.id === 'gave'); }), 'the present is not there again');
+    // A grown-up can choose the season in the settings (the address wins over it, so here only that it is kept).
+    await S(() => window.sofiaby.enterPlace(window.sofiaby.HOUSE)); await page.waitForTimeout(400);
+    check(await S(() => !window.sofiaby.engine.scene.getObjectByName('snø').visible), 'it does not snow indoors');
+  } },
+  // Summer: the same town with grass and flowers, no snow and no present
+  summer: { query: '?jul=0&vinter=0', async run({ page, S, shot, check, errors, begin }) {
+    for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'william', 'vilde', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) { await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(350); if (id === 'hjem') await shot('12-summer'); check(await S(() => { const e = window.sofiaby.engine; return !e.kit.winter && !e.scene.getObjectByName('snø').visible && !e.things.some(t => t.id === 'gave') && !e.props.some(p => p.word === 'SNØMANN' || p.word === 'JULETRE'); }), id + ' in summer has no snow'); }
+  } },
   // Everything that can be tapped, tapped
   props: { async run({ page, S, shot, check, errors, begin }) {
     // Nearly everything can be tapped: use every prop in every place and every inside, and nothing may go wrong.
@@ -270,7 +286,7 @@ const PARTS = {
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'garage')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 8000 }).catch(() => { });
-    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 14; }), 'the garage: the car on its turntable and a model for each of the 14 rides (the tractor and the pram too)');
+    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 15; }), 'the garage: the car on its turntable and a model for each of the 15 rides (the tractor, the pram and the sleigh too)');
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');

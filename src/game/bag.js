@@ -11,6 +11,7 @@ export const ITEMS = {
   IS: { emoji: '🍦', where: 'Kiosken ved Lianvannet' }, BOK: { emoji: '📖', where: 'Bokhylla i barnehagen' }, OST: { emoji: '🧀', where: 'Kjøleskapet på KIWI' },
   KAKE: { emoji: '🍰', where: 'Brødhylla på KIWI' }, EGG: { emoji: '🥚', where: 'Reiret i låven' }, GULROT: { emoji: '🥕', where: 'KIWI' }, BANAN: { emoji: '🍌', where: 'KIWI' },
   KIWI: { emoji: '🥝', where: 'KIWI' }, BRØD: { emoji: '🍞', where: 'Brødhylla på KIWI' }, MELK: { emoji: '🥛', where: 'Kjøleskapet på KIWI' },
+  PEPPERKAKE: { emoji: '🍪', where: 'På veien om vinteren: kjør en tur' }, JORDBÆR: { emoji: '🍓', where: 'På veien om sommeren: kjør en tur' },
 };
 // What a friend may wish for in a letter: only things that can be found in the town (and that the letter's pictures have).
 export const WISHES = ['BLOMST', 'EPLE', 'FISK', 'IS', 'BOK', 'OST', 'KAKE'];

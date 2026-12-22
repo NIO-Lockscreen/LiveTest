@@ -1,6 +1,6 @@
 // What Sofia has found and done, kept on the device (localStorage 'sofiaby.v1').
 // The catalogue of unlocks is everything from her car game (Sofiatur): the rides, the colours, the KIWI paint,
-// the rainbow trail, the bubbles, the horn, the hover car, and the friends who run after the car.
+// the rainbow trail, the bubbles, the universe, the horn, the hover car, and the friends who run after the car.
 
 export const CAR_COLOURS = [['SVART', '#14171c'], ['RØD', '#c62828'], ['ROSA', '#ec6aa8'], ['LILLA', '#7b4cc2'], ['BLÅ', '#1f63c6'], ['TURKIS', '#17a2a0'],
   ['GRØNN', '#3b9a43'], ['GUL', '#f3c531'], ['ORANSJE', '#f07b22'], ['HVIT', '#eef0ef'], ['GRÅ', '#9a9186'], ['REGNBUE', 'rainbow']];
@@ -21,9 +21,11 @@ export const UNLOCKS = {
   spider: { kind: 'ride', name: 'EDDERKOPP', emoji: '🕷️', how: 'Bli bestevenn med Ludvig', price: 0 },
   tractor: { kind: 'ride', name: 'TRAKTOR', emoji: '🚜', how: 'Bondegården', price: 70 },
   pram: { kind: 'ride', name: 'BARNEVOGN', emoji: '👶', how: 'Trill dukkevogna hos Vilde', price: 0 },
+  sleigh: { kind: 'ride', name: 'SLEDE', emoji: '🛷', how: 'Åpne den store gaven hjemme', price: 80 },
   kiwi: { kind: 'skin', name: 'KIWI-LAKK', emoji: '🥝', how: 'Besøk KIWI', price: 0 },
   trail: { kind: 'behind', name: 'REGNBUESPOR', emoji: '🌈', how: 'Barnehagen', price: 40 },
   bubbles: { kind: 'behind', name: 'SÅPEBOBLER', emoji: '🫧', how: 'Bli venn med Ludvig', price: 40 },
+  universe: { kind: 'behind', name: 'UNIVERS', emoji: '🌌', how: 'Fly med SUPER 3 ganger', price: 40 },
   horn: { kind: 'extra', name: 'TUT', emoji: '📯', how: 'Barnehagen', price: 15 },
   hover: { kind: 'extra', name: 'SVEVEBIL', emoji: '⚡', how: '30 tannpuss på rad', price: 0 },
   boombox: { kind: 'extra', name: 'BOOMBOX', emoji: '📻', how: 'Samle 12 ⭐', price: 0 },
@@ -62,7 +64,7 @@ export function freshSave() {
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
-    settings: { dayMinutes: 15, music: true, voice: true, sfx: true, readAloud: true }, // readAloud: the reading help (she cannot read yet)
+    settings: { dayMinutes: 15, music: true, voice: true, sfx: true, readAloud: true, season: 'auto' }, // readAloud: the reading help (she cannot read yet)
     place: 'hjem', inside: true, asleep: true,
   };
 }

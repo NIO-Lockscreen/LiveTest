@@ -16,13 +16,13 @@ const src = p => join(ROOT, 'src', p);
 
 const MODULES = [
   // Models from Sofiatur (dist/*.js there), unchanged apart from import/export.
-  'models/santa-hat.js', 'models/car-model.js', 'models/girl.js', 'models/boy.js', 'models/cat-model.js', 'models/rides.js',
-  'models/spider.js', 'models/duck-runner.js', 'models/duck.js', 'models/bubbles.js', 'models/rainbow-trail.js',
+  'models/santa-hat.js', 'models/ride-kit.js', 'models/car-model.js', 'models/girl.js', 'models/boy.js', 'models/cat-model.js', 'models/rides.js', 'models/machines.js',
+  'models/spider.js', 'models/duck-runner.js', 'models/duck.js', 'models/bubbles.js', 'models/rainbow-trail.js', 'models/universe.js',
   'models/teeth.js', 'models/music.js', 'models/food.js', 'models/peg.js', 'models/dream.js',
   // The game.
-  'game/util.js', 'game/touch.js', 'game/save.js', 'game/words.js', 'game/audio.js', 'game/look.js', 'game/batch.js', 'game/props.js', 'game/tractor.js', 'game/pram.js', 'game/kids.js', 'game/actors.js',
+  'game/util.js', 'game/touch.js', 'game/save.js', 'game/season.js', 'game/words.js', 'game/audio.js', 'game/look.js', 'game/batch.js', 'game/props.js', 'game/tractor.js', 'game/pram.js', 'game/kids.js', 'game/actors.js',
   'game/engine.js', 'game/ui.js', 'game/bag.js', 'game/paint-sheets.js', 'game/paint.js', 'game/boombox.js', 'game/score.js', 'game/interact.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/home.js', 'game/meal.js',
-  'game/interiors.js', 'game/places.js', 'game/drive.js', 'game/play.js', 'game/main.js',
+  'game/interiors.js', 'game/places.js', 'game/fx.js', 'game/vehicle.js', 'game/drive.js', 'game/play.js', 'game/main.js',
 ];
 
 function wrapThree(code) {
@@ -51,7 +51,7 @@ function wrapModule(file) {
   if (/^import\s/m.test(code)) throw new Error(file + ': an import this build cannot read');
   code = code.replace(/^export\s+(async\s+function\*?|function\*?|const|let|class)\s+([\w$]+)/gm, (_, kind, id) => { names.push(id); return `${kind} ${id}`; });
   code = code.replace(/^export\s*\{([^}]*)\};?/gm, (_, list) => { for (const s of list.split(',').map(s => s.trim()).filter(Boolean)) names.push(s); return ''; });
-  if (/^export\s/m.test(code)) throw new Error(file + ': an export this build cannot read');
+  if (/(^|[;}])\s*export\s/m.test(code)) throw new Error(file + ': an export this build cannot read');
   for (const n of names) {
     if (exported.has(n)) throw new Error(`${file}: "${n}" is already exported by ${exported.get(n)}`);
     exported.set(n, file);

@@ -1,189 +1,142 @@
-// The car: Sofia's car from the car game (the NIO ET5, car-model.js), with everything it could become there: the taxi, the cat,
-// dog, duck, pig, rocket, unicorn, fire engine, hot-air balloon, T. rex and spider (rides.js), in any of the colours or the KIWI paint,
-// with the rainbow trail or soap bubbles behind it, the horn, and the hover car that floats on folded wheels.
-// It is put together as in Sofiatur's world.js, so it looks and moves the same.
-//
-// The drive: sitting in the car opens the list of places; then a short drive along a winding road through the town,
-// the friends running after the car as they do in the car game, and a sign that says where she is going. The road ends at the place
-// itself: its buildings stand at the end of the road (each place's landmark, drawn by the same code as the place), placed so that the car
-// stops exactly where it will then stand parked. The camera swings round to show the place, its name pops up, and in we go.
+// The drive: sitting in the car opens the list of places, and then she drives there herself (since 22 December 2026; before, it was a film of
+// ten seconds). The road begins at the place she leaves: its own buildings stand there, drawn by the same code (each place's landmark), and
+// the camera starts exactly where it stood, so nothing jumps. She hops in, the car spins round in the air, and off they go, the friends
+// running after. A finger on the screen steers (the car goes to that side of the road and stays there), HOPP jumps, there are ramps, heaps
+// of snow or hay to burst, and gingerbread men (strawberries in summer) to pick up; they fill the SUPER button, and then the car flies.
+// Nothing can go wrong and nothing has to be done: with no finger on the screen the car still gets there. The road ends at the place she is
+// going to, placed so that the car stops exactly where it will then stand parked, and in we go. Treats that are left over go in the bag.
 import { clamp, lerp, smooth, wait, el, pick } from './util.js';
 
-export function createVehicle(T, scene) {
-  const { car, wheels, paint, skins, taxi, glow, hover: carHover } = createET5(T); scene.add(car);
-  const bodywork = [...car.children], skinParts = new Set([...Object.values(skins).flat(), taxi, glow]);
-  const logos = Object.fromEntries(Object.entries(skins).map(([k, list]) => [k, list[0].material]));
-  const spiderRider = createGirlModel(T);
-  const rides = { cat: createCat(T, { logos }), dog: createDog(T, { logos }), duck: createRideDuck(T, { logos }), rocket: createRocket(T, { logos }), unicorn: createUnicorn(T, { logos }),
-    firetruck: createFireTruck(T, { logos }), balloon: createBalloon(T, { logos }), trex: createTRex(T, { logos }), pig: createPig(T, { logos }), spider: createSpider(T, { logos, rider: spiderRider }),
-    tractor: createTractor(T, { logos }), pram: createPram(T, { logos }) };
-  for (const r of Object.values(rides)) { r.group.visible = false; car.add(r.group); }
-  const balloonGirl = createGirlModel(T); balloonGirl.group.scale.setScalar(1.75); balloonGirl.group.position.x = .5; balloonGirl.group.visible = false; rides.balloon.seat.add(balloonGirl.group);
-  spiderRider.group.visible = false;
-  // Sofia rides along where she can be seen: in the tractor's seat with her hands on the wheel, and astride the animals (cat, dog, duck,
-  // pig, unicorn, T. rex), on the top of the back a little behind the middle, found by looking straight down at the animal; in the balloon's
-  // basket and on the spider's saddle as before. In the car, the taxi, the fire engine and the rocket she is inside, out of sight.
-  // Only while driving (setRider): parked at a place she is out of the car, walking about.
-  const SOFIA = 1.6, riders = [], ray = new T.Raycaster(), wp = new T.Vector3(), ws = new T.Vector3();
-  car.updateMatrixWorld(true);
-  for (const name of ['cat', 'dog', 'duck', 'pig', 'unicorn', 'trex', 'tractor', 'pram']) {
-    const r = rides[name], girl = createGirlModel(T); girl.group.visible = false;
-    if (name === 'tractor' || name === 'pram') { girl.group.scale.setScalar(SOFIA); girl.group.position.y = -.42 * SOFIA + .06; r.seat.add(girl.group); riders.push({ girl, pose: 'seat' }); continue; }
-    r.group.visible = true; r.group.updateMatrixWorld(true);
-    const box = new T.Box3(); r.group.traverseVisible(o => { if (o.isMesh) box.expandByObject(o); });
-    const zc = (box.min.z + box.max.z) / 2 + (box.max.z - box.min.z) * .08, solid = [];
-    r.group.traverseVisible(o => { if (o.isMesh && !o.material.transparent) solid.push(o); });
-    ray.set(new T.Vector3(0, box.max.y + 5, zc), new T.Vector3(0, -1, 0));
-    const hit = ray.intersectObjects(solid, false)[0]; r.group.visible = false;
-    if (!hit) continue;
-    const parent = hit.object.parent; parent.getWorldScale(ws);
-    girl.group.scale.setScalar(SOFIA / ws.x); parent.add(girl.group);
-    girl.group.position.copy(parent.worldToLocal(wp.copy(hit.point).add(new T.Vector3(0, -.36 * SOFIA, 0))));
-    riders.push({ girl, pose: 'astride' });
+const CRUISE = 15, FAST = 23, HALF = 2.35; // m/s on the road and flying, and how far to each side of the middle she can go
+export const treatOf = () => isWinter() ? 'PEPPERKAKE' : 'JORDBÆR';
+
+// Points along a curve worked out once, evenly spaced, so the frames only look them up: at(s) gives { x, z, tx, tz } s metres along it.
+function measure(curve) {
+  const len = curve.getLength(), n = Math.ceil(len), P = [];
+  for (let i = 0; i <= n; i++) { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n); P.push([p.x, p.z, t.x, t.z]); }
+  return { len, at(s, out = {}) { const f = clamp(s / len, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i, a = P[i], b = P[i + 1]; out.x = lerp(a[0], b[0], k); out.z = lerp(a[1], b[1], k); const tx = lerp(a[2], b[2], k), tz = lerp(a[3], b[3], k), l = Math.hypot(tx, tz) || 1; out.tx = tx / l; out.tz = tz / l; return out; } };
+}
+// Something laid along the road in one piece: cross is its section, [metres to the right of the middle, height] from left to right. The road
+// itself, the wheel tracks, the dashes down the middle and the banks of snow are all made with it.
+function strip(T, parent, road, { from = 0, to = road.len, step = 1.5, cross, material, dash = 0, shadow = false }) {
+  const pos = [], idx = [], n = cross.length, p = {}; let row = 0;
+  for (let s = from; s <= to + .01; s += step, row++) {
+    road.at(s, p); for (const [x, y] of cross) pos.push(p.x - p.tz * x, y, p.z + p.tx * x);
+    if (row && (!dash || Math.floor((s - from) / dash) % 2 === 0)) for (let i = 0; i + 1 < n; i++) { const a = (row - 1) * n + i, c = row * n + i; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   }
-  let riding = false;
-  // Ludvig in the T. rex's mouth (the car game's easter egg): driving as the T. rex with Ludvig along, it carries him by the back of his
-  // shirt in the corner of its mouth, his legs running in the air (boy.js: createBoy's hold, a little ragdoll on a string). He is drawn at
-  // the size he has in the town, so the follower lives in a scaled group and is given the mouth's place in that group's units.
-  const CARRY_S = 1.6, carryRoot = new T.Group(); carryRoot.scale.setScalar(CARRY_S); scene.add(carryRoot);
-  const carried = createBoy({ T, scene: carryRoot }); carried.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  let carrying = false; const gripAt = new T.Vector3(), gripQ = new T.Quaternion();
-  // In the LEFT corner of its mouth (the model has him in the right): the drive's camera follows from behind on the left, so on the right
-  // its head hid him. The grip, the head's turn and the side he swings out to are mirrored.
-  rides.trex.grip.position.x = -Math.abs(rides.trex.grip.position.x);
-  function setCarry(on) { carrying = !!on; carried.setOn(carrying); rides.trex.carrying = carrying; }
-  function poseRiders(dt, time, v) {
-    const wind = clamp(v / 14, 0, 1);
-    for (const { girl, pose } of riders) {
-      if (!girl.group.visible) continue;
-      girl.update(dt, 0, time, 0);
-      for (let i = 0; i < 2; i++) {
-        const s = i ? 1 : -1;
-        if (pose === 'seat') { girl.legs[i].rotation.set(1.35, 0, s * .08); girl.arms[i].rotation.set(1.1, 0, -s * .18); } // sitting, hands on the wheel
-        else { girl.legs[i].rotation.set(.25, 0, s * .95); girl.arms[i].rotation.set(.95, 0, -s * .32); } // astride, holding on
-        girl.pigtails[i].rotation.x += -.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2);
-      }
-      girl.head.rotation.y *= 1 - wind; girl.head.rotation.z *= 1 - wind;
-    }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new T.Mesh(g, material); m.receiveShadow = true; m.castShadow = shadow; m.frustumCulled = false; parent.add(m); return m;
+}
+// Many small shapes baked into one geometry with their colours in it: [geometry, colour, position, scale, rotation].
+function bake(T, parts) {
+  const pos = [], nor = [], col = [], c = new T.Color(), o = new T.Object3D(), v = new T.Vector3(), nm = new T.Matrix3();
+  for (const [g0, colour, at, sc = [1, 1, 1], rot = [0, 0, 0]] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0; o.position.set(...at); o.scale.set(...sc); o.rotation.set(...rot); o.updateMatrix(); nm.getNormalMatrix(o.matrix); c.set(colour);
+    for (let i = 0; i < g.attributes.position.count; i++) { v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(o.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
   }
-  car.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  let model = 'car', skin = null, rainbow = false, hoverOn = false, hv = 0, hopT = 0;
-  function showModel() {
-    const drive = model === 'car' || model === 'taxi';
-    for (const o of bodywork) if (!skinParts.has(o)) o.visible = drive;
-    taxi.visible = model === 'taxi';
-    for (const [k, list] of Object.entries(skins)) for (const m of list) m.visible = drive && k === skin;
-    for (const [name, r] of Object.entries(rides)) { for (const [k, list] of Object.entries(r.skins)) for (const m of list) m.visible = k === skin; r.group.visible = model === name; }
-  }
-  function paintBeacons() { rides.firetruck.beacons?.(skin === 'kiwi' ? 'kiwi' : rainbow ? 'rainbow' : car.userData.colour); }
-  const trail = createRainbowTrail({ T, scene }), bubbles = createBubbles({ T, scene });
-  const forward = new T.Vector3(0, 0, -1), q = new T.Quaternion(), e = new T.Euler();
-  let heading = 0, velocity = 0;
-  const api = {
-    car, rides, get model() { return model; },
-    setModel(name) { model = rides[name] || name === 'taxi' ? name : 'car'; showModel(); },
-    setSkin(name) { skin = name || null; car.userData.skin = skin; taxi.userData.dress?.(skin); showModel(); paintBeacons(); },
-    setColour(hex) {
-      rainbow = hex === 'rainbow'; car.userData.colour = hex; paintBeacons(); if (rainbow) { paint.metalness = .3; paint.roughness = .28; return; }
-      paint.color.set(hex); const c = paint.color, dark = Math.max(c.r, c.g, c.b) < .06; paint.metalness = dark ? .72 : .38; paint.roughness = dark ? .24 : .3;
-    },
-    setHover(on) { hoverOn = !!on; },
-    setBehind(kind) { trail.setOn(kind === 'trail'); bubbles.setOn(kind === 'bubbles'); },
-    honk() { hopT = .55; rides[model]?.honk?.(); },
-    hop() { hopT = .55; },
-    turn(h) { heading = h; }, // on the turntable in the garage
-    place(x, z, h) { car.position.set(x, 0, z); heading = h; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.clear(); bubbles.clear(); },
-    setVisible(v) { car.visible = v; if (!v) { trail.clear(); bubbles.clear(); } },
-    // Sofia on (or in) the ride while it drives; off when it is parked and she is out.
-    setRider(on) { riding = !!on; for (const r of riders) r.girl.group.visible = riding; balloonGirl.group.visible = riding; spiderRider.group.visible = riding; },
-    get riding() { return riding; },
-    setCarry, get carrying() { return carrying; },
-    // Where Ludvig is in the mouth (to set him down there when the drive is over).
-    gripPoint(out) { rides.trex.grip.getWorldPosition(out); return out; },
-    get heading() { return heading; }, get position() { return car.position; },
-    // Move along: pos (Vector3 on the ground), facing (unit Vector3), v (m/s).
-    update(dt, time, pos = null, facing = null, v = 0) {
-      velocity = v;
-      if (pos) { heading = Math.atan2(-facing.x, -facing.z); forward.copy(facing); }
-      else forward.set(-Math.sin(heading), 0, -Math.cos(heading));
-      const at = pos || car.position.clone().setY(0);
-      trail.update(dt, at, forward); bubbles.update(dt, at, forward);
-      if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
-      if (rides[model]) rides[model].update(dt, Math.abs(v), time, paint.color);
-      if (model === 'balloon') balloonGirl.update(dt, 0, time, clamp(Math.sin(time * .5) * 1.7 - .9));
-      if (riding) poseRiders(dt, time, Math.abs(v));
-      if (carrying) {
-        if (model !== 'trex') setCarry(false);
-        else { rides.trex.head.rotation.y *= -1; car.updateMatrixWorld(true); rides.trex.grip.getWorldPosition(gripAt); rides.trex.grip.getWorldQuaternion(gripQ); carried.hold(gripAt.divideScalar(CARRY_S), gripQ, dt, time, -1); }
-      }
-      const wheeled = model === 'car' || model === 'taxi' || model === 'firetruck';
-      hv = wheeled ? hv + ((hoverOn ? 1 : 0) - hv) * (1 - Math.exp(-dt * 3)) : 0;
-      carHover(model === 'firetruck' ? 0 : hv, time); rides.firetruck.hover?.(model === 'firetruck' ? hv : 0, time);
-      car.position.copy(at); car.position.y = hv * (.85 + Math.sin(time * 2.3) * .07);
-      if (hopT > 0) { hopT = Math.max(0, hopT - dt); car.position.y += Math.sin(Math.PI * hopT / .55) * .45; }
-      // The boombox's squish bounce (actors.js): squashed on the beat, a hop and a jelly wobble between, parked or driving.
-      if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); car.scale.set(g.w, g.y, g.w); car.position.y += g.hop * .32; } else if (car.scale.y !== 1) car.scale.set(1, 1, 1);
-      q.setFromEuler(e.set(0, heading, 0)); car.quaternion.slerp(q, 1 - Math.exp(-dt * 9));
-      wheels.forEach(w => w.rotation.x -= v * dt / .39);
-    },
-  };
-  showModel();
-  return api;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return g;
+}
+function gingerbread(T) {
+  const S = new T.SphereGeometry(1, 12, 8), C = new T.CapsuleGeometry(1, 2.2, 4, 8), dough = '#b5682c', ice = '#fffaf0', out = [[S, dough, [0, 0, 0], [.25, .3, .1]], [S, dough, [0, .45, 0], [.23, .22, .1]]];
+  for (const e of [-1, 1]) { out.push([C, dough, [e * .3, .12, 0], [.1, .09, .09], [0, 0, e * -1.15]], [C, dough, [e * .15, -.34, 0], [.115, .1, .09], [0, 0, e * .28]]); for (const f of [-1, 1]) { out.push([S, ice, [e * .085, .49, f * .09], [.034, .042, .03]], [S, ice, [e * .4, .18, f * .075], [.035, .09, .03], [0, 0, e * .45]], [S, ice, [e * .22, -.5, f * .075], [.09, .03, .03], [0, 0, e * .28]]); } }
+  for (const f of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = -.7 + i * .35; out.push([S, ice, [Math.sin(a) * .11, .43 - Math.cos(a) * .075, f * .092], [.022, .02, .02]]); } out.push([S, '#e2353f', [0, .13, f * .1], [.042, .042, .03]], [S, '#4fb84f', [0, .01, f * .102], [.042, .042, .03]], [S, '#e2353f', [0, -.11, f * .1], [.042, .042, .03]]); }
+  return bake(T, out);
+}
+function strawberry(T) {
+  const S = new T.SphereGeometry(1, 14, 10), body = new T.LatheGeometry([[0, -.5], [.12, -.44], [.27, -.2], [.37, .08], [.35, .28], [.2, .4], [0, .42]].map(p => new T.Vector2(...p)), 16), out = [[body, '#e8283c', [0, 0, 0]], [new T.CylinderGeometry(.03, .03, .22, 6), '#4c9a3a', [0, .5, 0]]];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; out.push([S, '#58ad43', [Math.cos(a) * .19, .4, Math.sin(a) * .19], [.17, .035, .08], [0, -a, -.35]]); }
+  for (let i = 0; i < 15; i++) { const a = i * 2.4, y = .24 - (i % 5) * .13, r = .36 - Math.max(0, .1 - y) * .42; out.push([S, '#ffe08a', [Math.cos(a) * r, y, Math.sin(a) * r], [.022, .034, .022]]); }
+  return bake(T, out);
 }
 
-// The road for the drive: a winding street with houses, trees and lamp posts on both sides (Byåsen in miniature).
+// The road for the drive: a winding street with houses, trees and lamp posts on both sides (Byåsen in miniature), from one place to another.
 export const ROAD_PLACE = {
   id: 'veien', name: 'PÅ VEIEN',
   build(ctx) {
-    const { T, kit, group } = ctx;
+    const { T, kit, group } = ctx, winter = kit.winter, V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
     // The grass is the place's own colours all the way (and at the end exactly the place's grass, below), so nothing changes colour on arrival.
-    const def = ROAD_PLACE.destDef, gr = { color: '#86c266', color2: '#a2d27b', w: 160, d: 160, ...def?.ground };
-    kit.ground(group, { w: 260, d: 260, color: gr.color, color2: gr.color2, seed: 7 });
-    const pts = []; for (let i = 0; i <= 14; i++) { const z = 60 - i * 9; pts.push(new T.Vector3(Math.sin(i * .7) * 9 + Math.sin(i * .23) * 6, 0, z)); }
-    const curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', .3);
-    const len = curve.getLength(), rows = Math.floor(len / 11);
-    // The road is drawn as far as the place's own road, under the layers of the place (the car drives on along the parking strip).
-    const samples = curve.getSpacedPoints(120).filter((p, i, all) => p.distanceTo(all[all.length - 1]) > 8.6).map(p => [p.x, p.z]);
-    kit.path(group, samples, { w: 7, color: '#6f7378', y: .008 });
-    kit.path(group, samples, { w: .25, color: '#f4f0e0', y: .012 });
-    // The place at the end of the road, turned so that its parking spot is where the road ends, facing along it.
-    const end = curve.getPointAt(1), et = curve.getTangentAt(1), eh = Math.atan2(-et.x, -et.z);
-    const lm = new T.Group(); lm.rotation.y = eh; group.add(lm);
-    const cs = def?.carSpot || { x: -11.5, z: 5.2 }, off = new T.Vector3(cs.x, 0, cs.z).applyAxisAngle(new T.Vector3(0, 1, 0), eh);
-    lm.position.set(end.x - off.x, 0, end.z - off.z);
-    if (def?.landmark) {
-      kit.ground(lm, { ...gr, y: .004 }); // the place's own grass, laid exactly as at the place
-      kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: LAYER.road });
-      if (def.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
-      // The trees round the place and its lamps, as at the place (home's are in its garden, in its landmark).
-      if (def.id !== 'hjem') placeEdge(kit, lm, def.ground);
-      def.landmark(kit, T, lm);
-    }
-    // Nothing else is built on the place, nor right by the last stretch of road (where the camera comes close).
-    const lmc = lm.position, clear = (x, z) => Math.hypot(x - lmc.x, z - lmc.z) > 26 && Math.hypot(x - end.x, z - end.z) > 22;
-    const colours = ['#6b4a35', '#f2efe6', '#c9573f', '#e8d7a6', '#7a96b8', '#fbf7ee', '#9a6a4a'];
-    for (let i = 1; i < rows; i++) {
-      const u = i / rows, p = curve.getPointAt(u), t = curve.getTangentAt(u), n = new T.Vector3(t.z, 0, -t.x);
-      for (const s of [-1, 1]) {
-        const off = s * (9 + (i % 3) * 1.5), x = p.x + n.x * off, z = p.z + n.z * off;
-        if (!clear(x, z)) continue;
-        if (i % 2 === 0) kit.house(group, { x, z, rot: Math.atan2(-n.x * s, -n.z * s), w: 6 + (i % 2), d: 5, wall: colours[(i * 3 + (s > 0 ? 1 : 0)) % colours.length], roof: i % 3 ? '#3b3f44' : '#7a3f32', windows: 2 });
-        else kit.tree(group, x, z, { kind: i % 4 === 1 ? 'spruce' : i % 4 === 3 ? 'birch' : 'round', s: 1.2 });
-        if (i % 3 === 0) kit.lampPost(group, p.x + n.x * s * 4.4, p.z + n.z * s * 4.4);
+    const def = ROAD_PLACE.destDef, org = ROAD_PLACE.fromDef, grass = d => ({ color: '#86c266', color2: '#a2d27b', w: 160, d: 160, ...d?.ground }), gr = grass(def);
+    kit.ground(group, { w: 300, d: 460, color: gr.color, color2: gr.color2, seed: 7 }).position.z = 24;
+    const pts = []; for (let i = -6; i <= 14; i++) pts.push(V(Math.sin(i * .7) * 9 + Math.sin(i * .23) * 6, 0, 60 - i * 9));
+    const curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', .3), road = measure(curve), len = road.len, A = road.at(0, {}), B = road.at(len, {});
+    // The road is drawn between the places' own roads, under the layers of the places (the car drives on along the parking strip).
+    const lay = (cross, m, o = {}) => strip(T, group, road, { from: org ? 8.6 : 0, to: len - 8.6, cross, material: m, ...o }), flat = (x, w, y) => [[x - w / 2, y], [x + w / 2, y]];
+    lay(flat(0, 7, .008), kit.mat(winter ? '#b7bdc3' : '#6f7378', { rough: 1 }));
+    if (winter) {
+      for (const x of [-1.05, 1.05]) lay(flat(x, .5, .013), kit.mat('#a3b0be', { rough: 1 }));
+      for (const s of [-1, 1]) lay([[3.3, 0], [3.65, .24], [4.1, .38], [4.6, .27], [5.3, 0]].map(([x, y]) => [x * s, y]).sort((a, b) => a[0] - b[0]), kit.mat(kit.SNOW, { rough: 1 })); // the banks the plough has left
+    } else { lay(flat(0, .22, .013), kit.mat('#f4f0e0', { rough: 1 }), { step: 1.2, dash: 2.4 }); for (const s of [-1, 1]) lay(flat(s * 3.2, .14, .013), kit.mat('#f4f0e0', { rough: 1 })); }
+    // A place at an end of the road, turned so that its parking spot is there. face: which way its front looks along the road (−1: she leaves
+    // it, 1: she comes to it).
+    const stand = (d, end, face) => {
+      const h = Math.atan2(-end.tx * face, -end.tz * face), lm = new T.Group(); lm.rotation.y = h; group.add(lm);
+      const cs = d?.carSpot || { x: -11.5, z: 5.2 }, off = V(cs.x, 0, cs.z).applyAxisAngle(UP, h); lm.position.set(end.x - off.x, 0, end.z - off.z);
+      if (d?.landmark) {
+        kit.ground(lm, { ...grass(d), y: .004 }); // the place's own grass, laid exactly as at the place
+        kit.path(lm, [[-40, 13], [40, 13]], { w: 6, color: '#70757a', y: LAYER.road });
+        if (d.id !== 'hjem') kit.path(lm, [[-11.5, 12.5], [-11.5, 2.5]], { w: 5, color: '#8b9096', y: LAYER.strip });
+        // The trees round the place and its lamps, as at the place (home's are in its garden, in its landmark).
+        if (d.id !== 'hjem') placeEdge(kit, lm, d.ground);
+        d.landmark(kit, T, lm);
       }
-      if (i % 2 && clear(p.x + n.x * 20, p.z + n.z * 20)) kit.tree(group, p.x + n.x * 20, p.z + n.z * 20, { kind: 'spruce', s: 1.6 });
+      lm.updateMatrixWorld(true); return { lm, h };
+    };
+    const to = stand(def, B, 1), from = org ? stand(org, A, -1) : null, lm = to.lm, eh = to.h;
+    // Nothing else is built on the places, nor right by the first and last stretch of road (where the camera comes close).
+    const clear = (x, z) => Math.hypot(x - lm.position.x, z - lm.position.z) > 26 && Math.hypot(x - B.x, z - B.z) > 22 && (!from || Math.hypot(x - from.lm.position.x, z - from.lm.position.z) > 27) && Math.hypot(x - A.x, z - A.z) > 20;
+    const colours = ['#6b4a35', '#f2efe6', '#c9573f', '#e8d7a6', '#7a96b8', '#fbf7ee', '#9a6a4a'], rows = Math.floor(len / 11), p = {};
+    for (let i = 1; i < rows; i++) {
+      road.at(i / rows * len, p); const nx = p.tz, nz = -p.tx;
+      for (const s of [-1, 1]) {
+        const off = s * (10.2 + (i % 3) * 1.5), x = p.x + nx * off, z = p.z + nz * off;
+        if (!clear(x, z)) continue;
+        if (i % 2 === 0) kit.house(group, { x, z, rot: Math.atan2(-nx * s, -nz * s), w: 6 + (i % 2), d: 5, wall: colours[(i * 3 + (s > 0 ? 1 : 0)) % colours.length], roof: i % 3 ? '#3b3f44' : '#7a3f32', windows: 2 });
+        else { kit.tree(group, x, z, { kind: i % 4 === 1 ? 'spruce' : i % 4 === 3 ? 'birch' : 'round', s: 1.2 }); const q = s * 6.4, x2 = p.x + nx * q, z2 = p.z + nz * q; if (winter && (i + (s > 0 ? 2 : 0)) % 4 === 1 && clear(x2, z2)) kit.snowman(group, x2, z2, { rot: Math.atan2(-nx * s, -nz * s), s: .95, scarf: pick(['#e2353f', '#3f8ff0', '#2f9e57', '#ffb52e']) }); }
+        if (i % 3 === 0) kit.lampPost(group, p.x + nx * s * 5.7, p.z + nz * s * 5.7);
+      }
+      if (i % 2 && clear(p.x + nx * 21, p.z + nz * 21)) kit.tree(group, p.x + nx * 21, p.z + nz * 21, { kind: 'spruce', s: 1.6 });
+      // Lights across the road at Christmas.
+      if (kit.christmas && i % 4 === 2 && clear(p.x, p.z)) {
+        const at = (o, y) => [p.x + nx * o, y, p.z + nz * o]; for (const s of [-1, 1]) { const [x, , z] = at(s * 5.4, 0); kit.cyl(.07, 5.1, '#4a5257', x, 0, z, group); kit.cap(.3, .2, .3, x, 5.15, z, group); }
+        kit.lights(group, Array.from({ length: 13 }, (_, k) => { const f = k / 6 - 1; return at(f * 5.4, 5 - (1 - f * f) * .85); }), { gap: .5, r: .11, sag: 0 });
+      }
     }
+    // Hills far off, pale in the haze.
+    for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, z = 130 - i * 17, r = 15 + (i * 7) % 11; kit.mesh(kit.G.ico, kit.mat(winter ? '#dbe6f2' : i % 3 ? '#7fb573' : '#6da468', { flat: true }), s * (72 + (i * 13) % 20), -2, z, r * 1.7, r, r * 1.5, group, false); }
     // A sign by the road with the place's name and an arrow: reading on the way.
-    const sp = curve.getPointAt(.62), st = curve.getTangentAt(.62), sn = new T.Vector3(st.z, 0, -st.x);
-    if (ROAD_PLACE.dest) kit.sign(`${ROAD_PLACE.dest} →`, sp.x - sn.x * 5.5, sp.z - sn.z * 5.5, { rot: Math.atan2(-st.x, -st.z) + Math.PI, w: 4.6, h: 1.2, post: 1.7, bg: '#2f6f56', fg: '#ffffff', parent: group });
+    if (ROAD_PLACE.dest) { road.at(len * .55, p); kit.sign(`${ROAD_PLACE.dest} →`, p.x - p.tz * 6.3, p.z + p.tx * 6.3, { rot: Math.atan2(-p.tx, -p.tz) + Math.PI, w: 4.6, h: 1.2, post: 1.9, bg: '#2f6f56', fg: '#ffffff', parent: group }); }
+
+    // ---- What there is to do on the way ---- (s: metres along the road, x: metres to the right of its middle, y: height)
+    const treats = [], ramps = [], heaps = [], spot = (s, x) => { road.at(s, p); return { x: p.x - p.tz * x, z: p.z + p.tx * x, h: Math.atan2(-p.tx, -p.tz) }; };
+    const row = (s, x, n = 5, bend = 0) => { for (let i = 0; i < n; i++) treats.push({ s: s + i * 2.6, x: x + bend * i, y: .95 }); };
+    const G = 17, LEAP = 8.8;
+    const ramp = (s, x) => { ramps.push({ s, x }); for (let i = 1; i <= 5; i++) { const t = i * .17; treats.push({ s: s + t * CRUISE, x, y: .95 + LEAP * t - G / 2 * t * t }); } };
+    const heap = (s, x) => heaps.push({ s, x });
+    const first = 24, last = len - 42, gap = (last - first) / 7;
+    [s => row(s, 0), s => { row(s, 1.7); heap(s + 7, -1.6); }, s => ramp(s + 4, 0), s => { row(s, -1.7); heap(s + 5, 1.6); }, s => { row(s, -1.8, 7, .6); }, s => ramp(s + 3, 0), s => { heap(s + 1, 0); row(s + 4, 1.6, 4); }].forEach((f, i) => f(first + i * gap));
+    for (const r of ramps) {
+      const at = spot(r.s, r.x), g = new T.Group(); g.position.set(at.x, 0, at.z); g.rotation.y = at.h; group.add(g);
+      const sh = new T.Shape(); sh.moveTo(1.5, 0); sh.lineTo(-1.5, 0); sh.lineTo(-1.5, .8); sh.closePath(); const wedge = new T.ExtrudeGeometry(sh, { depth: 3.4, bevelEnabled: false }); wedge.translate(0, 0, -1.7); wedge.rotateY(-Math.PI / 2);
+      kit.mesh(wedge, kit.mat(winter ? '#eef5fc' : '#c98f55', { rough: .85 }), 0, 0, -.2, 1, 1, 1, g);
+      for (const k of [0, 1]) for (const e of [-1, 1]) { const a = kit.box(1.25, .05, .3, e * .5 && '#e2353f', e * .5, 0, 0, g); a.position.set(e * .5, .34 + k * .3 + .06, .06 - k * 1.1); a.rotation.set(Math.atan(.8 / 3), e * .55, 0, 'YXZ'); }
+      for (const e of [-1, 1]) { for (let k = 0; k < 6; k++) kit.cyl(.1, .27, k % 2 ? '#ffffff' : '#e2353f', e * 1.95, k * .27, -1.2, g); kit.ball(.17, winter ? '#ffd34d' : '#4fb84f', e * 1.95, 1.72, -1.2, g); }
+    }
+    for (const h of heaps) {
+      const at = spot(h.s, h.x), g = h.group = new T.Group(); g.position.set(at.x, 0, at.z); g.rotation.y = at.h; group.add(g); h.at = at;
+      if (winter) for (const [x, y, z, r] of [[0, .3, 0, .8], [-.6, .2, .2, .5], [.6, .22, .1, .55], [.1, .85, 0, .48], [-.1, .2, .5, .45]]) kit.mesh(kit.G.ico, kit.mat(kit.SNOW, { flat: true }), x, y, z, r, r * .85, r, g);
+      else for (const [x, y, r] of [[-.5, .42, 0], [.5, .42, .2], [0, 1.2, -.1]]) { const b = kit.cyl(.44, .95, '#e8c66a', 0, 0, 0, g); b.position.set(x, y, 0); b.rotation.set(Math.PI / 2, 0, r); }
+    }
+    // The treats: one shape drawn many times.
+    const cake = new T.InstancedMesh(winter ? gingerbread(T) : strawberry(T), new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, emissive: winter ? '#5a2c10' : '#5a0a12', emissiveIntensity: .55 }), treats.length); cake.castShadow = true; cake.frustumCulled = false; group.add(cake);
+    for (const t of treats) { const a = spot(t.s, t.x); t.px = a.x; t.pz = a.z; }
+
     // Where the camera ends up: exactly where the place's own camera will stand when Sofia is out of the car beside it (as engine.js
     // places it: up and back from her, looking a little ahead), so that the change from the road to the place does not jump.
-    const w = (x, y, z) => lm.localToWorld(new T.Vector3(x, y, z)), as = def?.arriveSpot || { x: -9.5, z: 5.6 }, asp = ctx.engine.camera.aspect;
+    const w = (x, y, z) => lm.localToWorld(V(x, y, z)), as = def?.arriveSpot || { x: -9.5, z: 5.6 }, asp = ctx.engine.camera.aspect;
     const zoom = asp < 1 ? 1 + (1 / asp - 1) * .6 : 1;
-    lm.updateMatrixWorld(true);
     const arrive = { at: w(as.x, 1 + 11.5 * zoom, as.z + 14.5 * zoom), look: w(as.x, 1.2, as.z - 1.5), spot: w(as.x, 0, as.z), heading: eh + Math.PI };
     // yaw: the place is turned to face along the road, so the sun is turned with it (the shadows fall as they will at the place).
-    return { spawn: { x: pts[0].x, z: pts[0].z }, bounds: { x0: -200, x1: 200, z0: -200, z1: 200 }, curve, len, arrive, yaw: eh };
+    return { spawn: { x: A.x, z: A.z }, bounds: { x0: -400, x1: 400, z0: -400, z1: 400 }, curve, road, len, arrive, yaw: eh, from, treats, ramps, heaps, cake, LEAP };
   },
 };
 
@@ -210,64 +163,148 @@ export function travelMenu({ ui, places, here, night, onPick, onCancel }) {
   }, () => onCancel?.());
 }
 
-// Drive along the road for a few seconds, then call arrive(). The friends run behind the car; a sign shows where we are going.
-export async function driveTo({ engine, ui, vehicle, place, party, onHorn }) {
-  const T = engine.T;
-  ROAD_PLACE.dest = place.name; ROAD_PLACE.destDef = place;
+// The buttons for the drive, by her thumbs: HOPP to the right (with TUT over it once she has the horn), and SUPER to the left, a ring that fills
+// up as she picks up treats. Made once.
+let hud = null;
+function driveHud() {
+  if (hud) return hud;
+  const root = el('div', 'hidden', '<button class="drv super"><span class="ring"></span><span class="e"></span><span class="t">SUPER!</span></button><div class="side"><button class="drv horn"><span class="e">📯</span><span class="t">TUT</span></button><button class="drv jump"><span class="t">HOPP!</span></button></div>');
+  root.id = 'drivehud'; document.body.appendChild(root); const q = c => root.querySelector(c);
+  return hud = { root, sup: q('.super'), gift: q('.super .e'), horn: q('.horn'), jump: q('.jump') };
+}
+let charge = 0; const FULL = 9; // how full the ring is, kept from one drive to the next; it takes nine treats
+
+// Drive to a place. from: the place she leaves (its buildings stand at the start of the road). Resolves with how many treats she picked up.
+export async function driveTo({ engine, ui, vehicle, place, from = null, party, onHorn }) {
+  const T = engine.T, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), girl = engine.sofia, cam = engine.camera;
+  // Everything as it stands at the place now, to be put up again in the same way at the start of the road.
+  const stood = { cam: cam.position.clone(), look: V(0, 0, -20).applyQuaternion(cam.quaternion).add(cam.position), girl: girl.pos.clone(), heading: girl.heading, friends: party.members.map(m => [m, m.pos.clone(), m.heading]) };
+  ROAD_PLACE.dest = place.name; ROAD_PLACE.destDef = place; ROAD_PLACE.fromDef = from?.landmark ? from : null;
   document.getElementById('placeName').textContent = '🚗 ' + place.name;
-  const info = engine.load(ROAD_PLACE); engine.setSunYaw(info.yaw);
-  const { curve, len, arrive } = info;
-  engine.sofia.group.visible = false;
-  vehicle.setVisible(true); vehicle.setRider(true); // she is in the car (or on the ride) now
+  const info = engine.load(ROAD_PLACE), { road, len, arrive, treats, ramps, heaps, cake } = info, out0 = info.from, winter = engine.kit.winter;
+  const yaw0 = out0 ? out0.h : info.yaw, turnYaw = Math.atan2(Math.sin(info.yaw - yaw0), Math.cos(info.yaw - yaw0)); engine.setSunYaw(yaw0);
   // Driving as the T. rex with Ludvig along: he is carried in its mouth instead of running behind.
   const ludvig = vehicle.model === 'trex' && SAVE.party.includes('ludvig') ? engine.actor('ludvig') : null;
-  if (ludvig) { ludvig.group.visible = false; party.set(party.members.filter(m => m !== ludvig)); vehicle.setCarry(true); }
-  const start = curve.getPointAt(0), dir = curve.getTangentAt(0);
-  vehicle.place(start.x, start.z, Math.atan2(-dir.x, -dir.z));
-  const ghost = { pos: start.clone() };
-  party.reset(ghost.pos, Math.atan2(-dir.x, -dir.z));
-  engine.setLeader(ghost, { lead: 3.2, maxSpeed: 40 }, () => v < .3);
-  let s = 0, v = 0; const DUR = 7.5, cam = engine.camera, camPos = new T.Vector3(), look = new T.Vector3();
-  camPos.copy(start).add(new T.Vector3(-dir.x * 12, 7, -dir.z * 12));
-  engine.setInput(false);
-  if (has('horn')) ui.setActions([{ emoji: '📯', label: 'TUT', cls: 'pink', fn: () => onHorn?.() }]); else ui.setActions([]);
+  const P = road.at(0, {}), pos = V(P.x, 0, P.z), face = V(P.tx, 0, P.tz), H0 = Math.atan2(-P.tx, -P.tz);
+  vehicle.setVisible(true); vehicle.place(P.x, P.z, out0 ? out0.h : H0);
+  const ghost = { pos: pos.clone() }; party.reset(ghost.pos, H0);
+  const girlFrom = V(), world = v => out0.lm.localToWorld(v);
+  if (out0) { world(stood.cam); world(stood.look); girlFrom.copy(world(stood.girl)); girl.group.visible = true; girl.pos.copy(girlFrom); girl.heading = stood.heading + out0.h; for (const [m, at, h] of stood.friends) { m.pos.copy(world(at)); m.heading = h + out0.h; } }
+  else girl.group.visible = false;
+  let s = 0, v = 0, off = 0, want = 0, slide = 0, got = 0, inRow = 0, rowT = 0, fov = 0, prev = 0, tl = -1, inside = !out0, spun = !out0;
+  engine.setLeader(ghost, { lead: 3.2, maxSpeed: 40 }, () => v < .3); engine.setInput(false); ui.setActions([]);
+  function getIn() { // she (and Ludvig, for the T. rex) is on board
+    inside = true; girl.group.visible = false; vehicle.setRider(true); sfx.door(); vehicle.hop();
+    if (ludvig) { ludvig.group.visible = false; party.set(party.members.filter(m => m !== ludvig)); vehicle.setCarry(true); }
+  }
+  if (inside) getIn();
+
+  // ---- Her controls ----
+  const H = driveHud(), listen = [], on = (o, n, f) => { o.addEventListener(n, f); listen.push([o, n, f]); }, canvas = engine.renderer.domElement;
+  let driving = false, down = null; const keys = new Set();
+  const left = () => len - s, ready = () => charge >= FULL && !vehicle.powered && left() > 62;
+  const jump = v0 => { if (!driving || left() < 30 || vehicle.powered) return false; if (!vehicle.leap(v0)) return false; sfx.jump(); return true; };
+  const boost = () => { if (!driving || !ready()) return; charge = 0; H.sup.classList.remove('full'); vehicle.power(clamp((left() - 38) / FAST, 1.2, 4)); sfx.power(); ui.hideHint(); SAVE.flights = (SAVE.flights || 0) + 1; persist(); if (SAVE.flights <= 3 && !has('universe')) ui.toast('🌌 ' + '🪐'.repeat(SAVE.flights) + '▫️'.repeat(3 - SAVE.flights)); };
+  const steer = e => { want = clamp((e.clientX / innerWidth - .5) * 2.7, -1, 1) * HALF; };
+  on(canvas, 'pointerdown', e => { e.preventDefault(); if (!driving) return; const c = engine.screen(vehicle.position.x, 1 + vehicle.air, vehicle.position.z); down = { x: e.clientX, y: e.clientY, t: performance.now(), car: Math.hypot(c.x - e.clientX, c.y - e.clientY) < Math.min(innerWidth, innerHeight) * .15 }; if (!down.car) steer(e); });
+  on(canvas, 'pointermove', e => { if (!driving || !down) return; if (!down.car || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 16) { down.car = false; steer(e); } });
+  for (const n of ['pointerup', 'pointercancel']) on(canvas, n, () => { if (down?.car && performance.now() - down.t < 450) jump(7.4); down = null; }); // a tap on the car itself: hop
+  on(window, 'keydown', e => { if (!driving || e.repeat && e.key !== 'ArrowLeft') return; keys.add(e.key); if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); jump(7.4); } if (e.key === 'Enter') boost(); }); on(window, 'keyup', e => keys.delete(e.key));
+  on(H.jump, 'pointerdown', e => { e.preventDefault(); jump(7.4); }); on(H.sup, 'pointerdown', e => { e.preventDefault(); boost(); }); on(H.horn, 'pointerdown', e => { e.preventDefault(); if (driving) onHorn?.(); });
+  H.horn.style.display = has('horn') ? '' : 'none'; H.gift.textContent = vehicle.gift; H.sup.style.setProperty('--k', charge / FULL); H.sup.classList.toggle('full', charge >= FULL);
+  const showHud = yes => { driving = yes; H.root.classList.toggle('hidden', !yes); };
+  function begin() {
+    showHud(true); SAVE.drives = (SAVE.drives || 0) + 1; persist();
+    if (SAVE.drives <= 3) ui.hint('Dra med fingeren for å svinge! 👆', 4500);
+  }
+
+  // ---- What she meets ----
+  const M = new T.Object3D(), fx = vehicle.fx, treat = ITEMS[treatOf()].emoji; for (const t of treats) t.k = -1; for (const h of heaps) h.done = false; for (const r of ramps) r.done = false;
+  function meet(dt, time) {
+    const lift = vehicle.air, fly = vehicle.powered; rowT -= dt; if (rowT < 0) inRow = 0;
+    treats.forEach((t, i) => {
+      if (t.k < 0 && Math.abs(t.s - s) < 60) {
+        const ds = t.s - s, near = fly ? ds < 11 && ds > -3 : ds < 1.9 && t.s > prev - 1.2 && Math.abs(t.x - off) < 1.35 && Math.abs(t.y - .95 - lift) < 1.5;
+        if (near) { t.k = 0; got++; rowT = 1.6; sfx.treat(inRow++); if (charge < FULL && ++charge >= FULL) { sfx.sparkle(); H.sup.classList.add('full'); if ((SAVE.supers || 0) < 3) { SAVE.supers = (SAVE.supers || 0) + 1; ui.hint('Trykk på SUPER! ' + vehicle.gift, 4000); } } H.sup.style.setProperty('--k', charge / FULL); H.sup.classList.remove('bump'); void H.sup.offsetWidth; H.sup.classList.add('bump'); }
+      }
+      let size = 1.25, x = t.px, y = t.y + Math.sin(time * 3 + t.s) * .09, z = t.pz;
+      if (t.k >= 0) { // it jumps into the car
+        if (t.k < 1) { t.k = Math.min(1, t.k + dt * 5.5); const c = vehicle.position; x = lerp(x, c.x, t.k); y = lerp(y, 1.2 + lift, t.k) + Math.sin(t.k * Math.PI) * .9; z = lerp(z, c.z, t.k); if (t.k >= 1) fx.emit('star', c.x, 1.5 + lift, c.z, { n: 5, spread: 2.6, v: [face.x * v * .7, 2.4, face.z * v * .7], g: 6, life: .7, size: .34, colour: '#ffe27a' }); }
+        size *= 1 - t.k;
+      }
+      M.position.set(x, y, z); M.rotation.y = time * 2.2 + t.s; M.scale.setScalar(Math.max(.0001, size)); M.updateMatrix(); cake.setMatrixAt(i, M.matrix);
+    });
+    cake.instanceMatrix.needsUpdate = true;
+    for (const r of ramps) if (!r.done && s > r.s - 1.4) { r.done = true; if (Math.abs(off - r.x) < 2.1 && lift < .5 && vehicle.leap(info.LEAP)) sfx.jump(); }
+    for (const h of heaps) if (!h.done && s > h.s - 1.6) {
+      if (s > h.s + 1) { h.done = true; continue; } if (Math.abs(off - h.x) > 1.75 || lift > 1.3) continue;
+      h.done = true; h.group.visible = false; sfx.crunch(); vehicle.squash?.(.2); const a = h.at, go = [face.x * v * .8, 4.4, face.z * v * .8];
+      if (winter) { fx.emit('ball', a.x, .8, a.z, { n: 20, at: .5, spread: 4, v: go, g: 11, life: 1.2, size: .36, bounce: true }); fx.emit('puff', a.x, .7, a.z, { n: 16, at: .8, spread: 2.5, v: [face.x * v * .5, 1.2, face.z * v * .5], life: .9, size: 1.2, grow: 1.4, drag: 2 }); }
+      else { fx.emit('🌾', a.x, .8, a.z, { n: 14, at: .5, spread: 4, v: go, g: 10, life: 1.2, size: .5, bounce: true }); fx.emit('puff', a.x, .7, a.z, { n: 12, at: .8, spread: 2.5, v: [face.x * v * .5, 1.2, face.z * v * .5], life: .8, size: 1, grow: 1.4, drag: 2, colour: '#ecd48a' }); }
+      fx.emit(treat, a.x, 1, a.z, { n: 3, spread: 2.4, v: [face.x * v, 5, face.z * v], g: 10, life: 1, size: .7 }); got++; if (charge < FULL && ++charge >= FULL) { sfx.sparkle(); H.sup.classList.add('full'); } H.sup.style.setProperty('--k', charge / FULL);
+    }
+  }
+
   return new Promise(resolve => {
-    const t0 = performance.now(); // real time, so the drive takes as long on a slow machine as on a fast one
-    let parked = -1, parkedAt = 0, out = false; const camFrom = new T.Vector3(), lookFrom = new T.Vector3(), lookNow = new T.Vector3();
+    let then = 0, clock = 0; // real time, so the drive takes as long on a slow machine as on a fast one
+    let parked = -1, out = false; const camPos = V(), camFrom = V(), look = V(), lookFrom = V(), lookNow = V(), door = V(), chase = V(), ahead = V(), Q = {};
     // The shadows are centred on the car as it drives, and move over to where Sofia will stand as the camera glides to the place: so at the
     // change to the place itself (centred on her there) they are the same.
-    const sunAt = new T.Vector3(), sunFrom = new T.Vector3(), door = new T.Vector3();
+    const sunAt = V().copy(out0 ? girlFrom : pos), sunFrom = V();
+    const tall = cam.aspect < 1 ? 1.3 : 1, baseFov = () => innerWidth < innerHeight ? 50 : 40;
+    // Where the camera wants to be behind the car: a little to the left, and higher as the car flies.
+    const behind = (o, dist = 10.5) => { const h = vehicle.air; road.at(s, Q); const mid = off * .45; o.set(pos.x + (off - mid) * P.tz - P.tx * dist * tall + P.tz * 1.2, 5.6 * tall + h * .55, pos.z - (off - mid) * P.tx - P.tz * dist * tall - P.tx * 1.2); return o; };
+    const see = o => { road.at(Math.min(len, s + 8), Q); return o.set(Q.x, 1.1 + vehicle.air * .5, Q.z); };
     engine.setCamera((camera, dt, time) => {
-      const t = (performance.now() - t0) / 1000, k = clamp(t / DUR), e2 = k < .15 ? (k / .15) ** 2 * .075 : k > .85 ? 1 - ((1 - k) / .15) ** 2 * .075 : .075 + (k - .15) / .7 * .85;
-      const ns = clamp(e2) * len; v = (ns - s) / Math.max(dt, 1e-3); s = ns;
-      const u = clamp(s / len, 0, .999), p = curve.getPointAt(u), tg = curve.getTangentAt(u);
-      vehicle.update(dt, time, p, tg, parked >= 0 ? 0 : v);
-      ghost.pos.copy(p);
-      if (parked < 0) sunAt.copy(p);
+      const now = performance.now(), real = then ? Math.min(.25, (now - then) / 1000) : 0; then = now; clock += real;
       if (parked < 0) {
-        const want = new T.Vector3(p.x - tg.x * 11 + tg.z * 3, 6.5, p.z - tg.z * 11 - tg.x * 3);
-        camPos.lerp(want, Math.min(1, dt * 3)); camera.position.copy(camPos);
-        look.set(p.x + tg.x * 6, 1.2, p.z + tg.z * 6); camera.lookAt(look);
-        if (k >= 1) { // there: the car is parked and its name pops up; the camera glides to the place's own view
-          parked = 0; parkedAt = performance.now(); camFrom.copy(camera.position); lookFrom.copy(look); sunFrom.copy(sunAt);
+        // Off we go: she runs to the car and hops in, it leaps and spins round to face the road, and the camera swings in behind it.
+        tl = clock; const t0 = out0 ? 1.45 : .2;
+        if (!inside) { const k = smooth(clamp(tl / .5)); door.set(pos.x, 0, pos.z).lerp(girlFrom, .45); girl.pos.lerpVectors(girlFrom, door, k); girl.speed = 2.4; girl.heading = turnToward(girl.heading, Math.atan2(-(pos.x - girl.pos.x), -(pos.z - girl.pos.z)), Math.min(1, dt * 12)); if (tl > .55) getIn(); }
+        if (inside && !spun && tl > .8) { spun = true; vehicle.leap(6.6); sfx.jump(); }
+        if (tl > t0) {
+          if (!driving && left() > 34) begin();
+          const fly = vehicle.powered, top = fly ? FAST : CRUISE, brake = Math.sqrt(2 * 5.2 * Math.max(0, left())) + .25;
+          v = Math.min(brake, v + (top - v) * (1 - Math.exp(-real * (v < top ? 1.9 : 2.6))) + real * 3); prev = s; s = Math.min(len, s + v * real);
+          if (keys.has('ArrowLeft') || keys.has('a')) want = Math.max(-HALF, want - real * 7); if (keys.has('ArrowRight') || keys.has('d')) want = Math.min(HALF, want + real * 7);
+          if (left() < 30) want = 0; if (left() < 26 && driving) showHud(false);
+        }
+        const o0 = off, ease = 1 - Math.exp(-real * 5.5); slide += ((want - off) * 5 - slide) * ease; off += clamp(slide, -7, 7) * real; if (left() < 6) off *= Math.exp(-real * 9);
+        road.at(s, P); pos.set(P.x - P.tz * off, 0, P.z + P.tx * off);
+        // It faces the way it goes, so it points a little to the side as it changes lanes.
+        const sideways = v > 1 && real ? clamp((off - o0) / real / Math.max(6, v), -.5, .5) : 0; face.set(P.tx - P.tz * sideways, 0, P.tz + P.tx * sideways).normalize();
+        if (out0 && tl < 1.7) { const a = (1 - smooth(clamp((tl - .82) / .72))) * Math.PI, c = Math.cos(a), n = Math.sin(a), x = face.x, z = face.z; face.set(x * c + z * n, 0, z * c - x * n); }
+        vehicle.update(dt, time, pos, face, v); ghost.pos.copy(pos); meet(real, time);
+        engine.setSunYaw(yaw0 + Math.round(turnYaw * smooth(clamp((s - 12) / (len - 40))) * 95) / 95);
+        behind(chase); see(ahead); const swing = out0 ? smooth(clamp((tl - .75) / 1.75)) : 1;
+        if (swing < 1) { // round the car from where the place's camera stood, on a circle
+          const a0 = Math.atan2(stood.cam.x - pos.x, stood.cam.z - pos.z), a1 = Math.atan2(chase.x - pos.x, chase.z - pos.z), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), a = a0 + da * swing, r = lerp(Math.hypot(stood.cam.x - pos.x, stood.cam.z - pos.z), Math.hypot(chase.x - pos.x, chase.z - pos.z), swing);
+          camPos.set(pos.x + Math.sin(a) * r, lerp(stood.cam.y, chase.y, swing), pos.z + Math.cos(a) * r); look.lerpVectors(stood.look, ahead, swing); sunAt.lerpVectors(girlFrom, pos, swing);
+          if (!swing) { camPos.copy(stood.cam); look.copy(stood.look); }
+        } else { if (!camPos.lengthSq()) { camPos.copy(chase); look.copy(ahead); } camPos.lerp(chase, 1 - Math.exp(-real * 5)); look.lerp(ahead, 1 - Math.exp(-real * 8)); sunAt.copy(pos); }
+        camera.position.copy(camPos); camera.lookAt(look);
+        fov += ((vehicle.powered ? 9 : 0) - fov) * (1 - Math.exp(-real * 3)); const f = baseFov() + (left() < 12 ? fov * left() / 12 : fov); if (Math.abs(camera.fov - f) > .02) { camera.fov = f; camera.updateProjectionMatrix(); }
+        if (left() < .06 && vehicle.air < .05) { // there: the car is parked and its name pops up; the camera glides to the place's own view
+          s = len; v = 0; parked = 0; clock = 0; camera.fov = baseFov(); camera.updateProjectionMatrix(); camFrom.copy(camera.position); lookFrom.copy(look); sunFrom.copy(sunAt); engine.setSunYaw(info.yaw);
+          for (const [o, n, f] of listen) o.removeEventListener(n, f); showHud(false);
           ui.arrive?.(`${place.emoji} ${place.name}`); sfx.arrive();
         }
       } else {
-        parked = (performance.now() - parkedAt) / 1000; const e = smooth(smooth(clamp(parked / 1.9)));
+        parked = clock; road.at(len, P); pos.set(P.x, 0, P.z); face.set(P.tx, 0, P.tz); vehicle.update(dt, time, pos, face, 0); ghost.pos.copy(out ? arrive.spot : pos);
+        const e = smooth(smooth(clamp(parked / 1.9)));
         camera.position.lerpVectors(camFrom, arrive.at, e); lookNow.lerpVectors(lookFrom, arrive.look, e); camera.lookAt(lookNow);
         sunAt.lerpVectors(sunFrom, arrive.spot, e);
         // Sofia gets out by the car's door and steps over to where she will stand at the place, turning to face the camera.
-        const girl = engine.sofia;
         if (parked >= 1 && !out) {
-          out = true; vehicle.setRider(false); door.copy(p).lerp(arrive.spot, .45);
-          if (ludvig) { const g = vehicle.gripPoint(new T.Vector3()); vehicle.setCarry(false); ludvig.pos.set(g.x, 0, g.z); ludvig.group.visible = true; ludvig.act('hop', .6); party.set([...party.members, ludvig]); } girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
-          girl.group.visible = true; girl.act('hop', .5); sfx.door(); ghost.pos.copy(arrive.spot);
+          out = true; vehicle.setRider(false); door.copy(pos).lerp(arrive.spot, .45);
+          if (ludvig) { const g = vehicle.gripPoint(V()); vehicle.setCarry(false); ludvig.pos.set(g.x, 0, g.z); ludvig.group.visible = true; ludvig.act('hop', .6); party.set([...party.members, ludvig]); } girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
+          girl.group.visible = true; girl.act('hop', .5); sfx.door();
         }
         if (out) {
           const k = smooth(clamp((parked - 1.15) / .6)); girl.pos.lerpVectors(door, arrive.spot, k); girl.speed = k > 0 && k < 1 ? 2.2 : 0;
           if (k >= 1) girl.heading = turnToward(girl.heading, arrive.heading, Math.min(1, dt * 7));
         }
-        if (parked >= 2.35) { girl.action = null; girl.speed = 0; girl.pos.copy(arrive.spot); girl.heading = arrive.heading; engine.setCamera(null); engine.setLeader(null); resolve(); }
+        if (parked >= 2.35) { girl.action = null; girl.speed = 0; girl.pos.copy(arrive.spot); girl.heading = arrive.heading; engine.setCamera(null); engine.setLeader(null); resolve(got); }
       }
     }, sunAt);
   });

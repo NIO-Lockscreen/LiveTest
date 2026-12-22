@@ -22,10 +22,23 @@ export function createPram(T, { logos = {} } = {}) {
   const shell = add(new T.SphereGeometry(1, 24, 14, 0, Math.PI, 0, Math.PI / 2), paint, 0, 0, 0, hood); shell.scale.set(HX, HY, HZ);
   const lining = add(new T.SphereGeometry(.97, 24, 14, 0, Math.PI, 0, Math.PI / 2), hoodIn, 0, 0, 0, hood); lining.scale.set(HX, HY, HZ); lining.material.side = T.BackSide;
   for (const c of [0, .5, .8]) { const r = Math.sqrt(1 - c * c), rib = add(new T.TorusGeometry(1, .03 / r, 6, 24, Math.PI), white, 0, 0, c * HZ, hood); rib.scale.set(HX * r + .01, HY * r + .01, 1); }
-  // The handle behind: two white bars up and back, a grip across.
-  for (const s of [-1, 1]) { const bar = add(new T.CylinderGeometry(.05, .05, 1.6, 8), white, s * .72, 1.0, 2.1, group); bar.rotation.x = -.7; }
-  const grip = add(new T.CylinderGeometry(.08, .08, 1.6, 10), mat('#2b2b2b', .8), 0, 1.62, 2.62, group); grip.rotation.z = Math.PI / 2;
-  // The chassis: two chrome rails and C-springs down to the axles.
+  // The handle behind: two white bars from the back of the basket up and back to a soft grip.
+  for (const s of [-1, 1]) { const bar = add(new T.TubeGeometry(new T.CatmullRomCurve3([[s * .78, 1.15, 1.35], [s * .76, 1.45, 1.95], [s * .74, 1.95, 2.4], [s * .72, 2.12, 2.62]].map(p => new T.Vector3(...p))), 18, .045, 8), chrome, 0, 0, 0, group); void bar; }
+  const grip = add(new T.CapsuleGeometry(.08, 1.4, 6, 14), white, 0, 2.12, 2.62, group); grip.rotation.z = Math.PI / 2;
+  // Lace round the rim, hearts of quilting on the blanket, a teddy bear along for the ride, and a mobile of stars and moons that swings
+  // from the hood (22 December 2026).
+  const lace = new T.SphereGeometry(.075, 8, 6); for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; add(lace, white, Math.cos(a) * 1.09, .46, Math.sin(a) * 1.9, body); }
+  const pinkD = mat('#ff9fc6', .9); for (const [x, z] of [[-.4, -1.15], [.4, -1.15], [0, -.8], [-.45, -.45], [.45, -.45]]) { const q = add(new T.SphereGeometry(.11, 10, 8), pinkD, x, .42 + .2 * Math.sqrt(Math.max(0, 1 - (x / .92) ** 2 - ((z + .75) / .95) ** 2)), z, body); q.scale.y = .35; }
+  const bear = mat('#b9803f', .9), bearL = mat('#e8c48e', .9), ink = mat('#2a1c14', .4), ball = new T.SphereGeometry(1, 14, 10), bp = (m, x, y, z, a, b, c, p) => { const o = add(ball, m, x, y, z, p); o.scale.set(a, b, c); return o; };
+  const teddy = new T.Group(); teddy.position.set(.5, .62, -.35); teddy.rotation.y = .35; body.add(teddy);
+  bp(bear, 0, .16, 0, .19, .22, .16, teddy); bp(bearL, 0, .15, -.1, .12, .14, .08, teddy); bp(bear, 0, .5, 0, .19, .18, .17, teddy); bp(bearL, 0, .45, -.14, .085, .07, .06, teddy); bp(ink, 0, .475, -.2, .03, .022, .02, teddy);
+  for (const s of [-1, 1]) { bp(bear, s * .15, .65, 0, .07, .07, .04, teddy); bp(ink, s * .07, .54, -.15, .022, .026, .015, teddy); bp(bear, s * .2, .24, -.06, .07, .13, .07, teddy).rotation.z = s * .7; bp(bear, s * .12, .0, -.14, .08, .08, .13, teddy); }
+  const mobile = new T.Group(); mobile.position.set(0, 1.62, .1); body.add(mobile); const bob = [];
+  const ringM = add(new T.TorusGeometry(.3, .02, 6, 24), chrome, 0, 0, 0, mobile); ringM.rotation.x = Math.PI / 2; add(new T.TubeGeometry(new T.CatmullRomCurve3([[0, 0, .35], [0, .14, .2], [0, .02, 0]].map(p => new T.Vector3(...p))), 10, .018, 6), chrome, 0, 0, 0, mobile);
+  const starS = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .045 : .1; starS[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const starG = new T.ExtrudeGeometry(starS, { depth: .03, bevelEnabled: false });
+  ['#ffd34d', '#7fc8ff', '#ffd34d', '#c79bff'].forEach((c, i) => { const a = i / 4 * Math.PI * 2, h = new T.Group(); h.position.set(Math.cos(a) * .3, 0, Math.sin(a) * .3); mobile.add(h); add(new T.CylinderGeometry(.006, .006, .2, 4), white, 0, -.1, 0, h); add(starG, mat(c, .35, .2), 0, -.28, -.015, h); bob.push(h); });
+  // The chassis: two chrome rails, C-springs, and forks from the rails down to the axles.
+  for (const s of [-1, 1]) for (const [z, y] of [[-1.3, .66], [1.35, .78]]) for (const d of [-.28, .28]) { const a = new T.Vector3(s * .8, y, z), b = new T.Vector3(s * .8, .95, z + d), v = b.clone().sub(a), o = add(new T.CylinderGeometry(.035, .035, v.length() + .04, 8), chrome, 0, 0, 0, group); o.position.copy(a).addScaledVector(v, .5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()); }
   for (const s of [-1, 1]) {
     add(new T.CylinderGeometry(.045, .045, 3.4, 8), chrome, s * .8, .95, .1, group).rotation.x = Math.PI / 2;
     for (const z of [-1.25, 1.35]) { const sp = add(new T.TorusGeometry(.32, .04, 6, 16, Math.PI * 1.4), chrome, s * .8, 1.2, z, group); sp.rotation.y = Math.PI / 2; sp.rotation.z = -.5; }
@@ -34,9 +47,9 @@ export function createPram(T, { logos = {} } = {}) {
   const wheels = [];
   function wheel(r, x, z) {
     const g = new T.Group(); g.position.set(x, r, z); group.add(g);
-    const t = add(new T.TorusGeometry(r, .09, 10, 32), tyre, 0, 0, 0, g); t.rotation.y = Math.PI / 2;
+    const t = add(new T.TorusGeometry(r, .09, 10, 32), tyre, 0, 0, 0, g); t.rotation.y = Math.PI / 2; const wall = add(new T.TorusGeometry(r - .055, .055, 8, 32), white, 0, 0, 0, g); wall.rotation.y = Math.PI / 2;
     for (let i = 0; i < 12; i++) { const sp = add(new T.CylinderGeometry(.018, .018, r * 2, 5), chrome, 0, 0, 0, g); sp.rotation.x = i / 12 * Math.PI; }
-    const hub = add(new T.CylinderGeometry(.11, .11, .14, 12), chrome, 0, 0, 0, g); hub.rotation.z = Math.PI / 2;
+    const hub = add(new T.CylinderGeometry(.13, .13, .16, 18), paint, 0, 0, 0, g); hub.rotation.z = Math.PI / 2;
     wheels.push({ g, r }); return g;
   }
   for (const s of [-1, 1]) { wheel(.78, s * 1.05, 1.35); wheel(.66, s * 1.05, -1.3); }
@@ -46,8 +59,10 @@ export function createPram(T, { logos = {} } = {}) {
   // The KIWI logo on both sides of the basket.
   const kiwi = [];
   if (logos.kiwi) for (const s of [-1, 1]) { const o = add(new T.PlaneGeometry(1.4, .44), logos.kiwi, s * 1.07, .25, -.2, body); o.rotation.y = s * Math.PI / 2; o.visible = false; kiwi.push(o); }
+  let coo = 0;
   function update(dt, speed = 0, time = 0, colour = null) {
     if (colour) paint.color.copy(colour);
+    coo = Math.max(0, coo - dt * .7); mobile.rotation.y = time * (.5 + coo * 6); bob.forEach((h, i) => { h.rotation.z = Math.sin(time * 2.2 + i) * (.12 + coo * .5); h.children[1].rotation.y = time * 1.5 + i; }); teddy.rotation.z = Math.sin(time * 3 + 1) * .06 + Math.sin(time * 12) * .18 * coo; teddy.position.y = .62 + Math.abs(Math.sin(time * 9)) * .2 * coo;
     for (const w of wheels) w.g.rotation.x -= speed * dt / w.r;
     // The basket rocks a little on its springs (more when it rolls), and the hood nods with it.
     const run = Math.min(1, speed / 6);
@@ -55,5 +70,5 @@ export function createPram(T, { logos = {} } = {}) {
     body.rotation.x = Math.sin(time * 3.1) * .02 * (.3 + run); body.rotation.z = Math.sin(time * 2.3) * .015 * (.3 + run);
   }
   update(0, 0, 0);
-  return { group, update, paint, wheels, seat, skins: { kiwi } };
+  return { group, update, paint, wheels, seat, skins: { kiwi }, honk() { coo = 1; } };
 }

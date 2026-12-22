@@ -3,12 +3,16 @@
 // so the trail shrinks away when the car stops. Two things changed on 11 October 2026: the band always starts at the bumper itself (a live end; it used to
 // start at the last point laid down, which lagged the bumper by 0 to 0.6 m and jumped forward at every new point, so the front edge flickered), and its height
 // is the road's under the bumper, not under the car's middle (on a 19 % downhill that road is 45 cm higher and the band lay buried in it).
-export function createRainbowTrail({T,scene,max=180,life=2.8,length=55,width=1.5,spacing=.6,hover=.3}){
- const colours=['#ff4b4b','#ff9b3d','#ffd94a','#5ccf66','#41a7f4','#5b6cf0','#a65fe6'].map(c=>new T.Color(c));
- const positions=new Float32Array(max*14*3),colourData=new Float32Array(max*14*4),index=[];
- for(let i=0;i<max-1;i++)for(let s=0;s<7;s++){const a=i*14+s*2,b=a+14;index.push(a,b,a+1,a+1,b,b+1);}
- const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));geometry.setAttribute('color',new T.BufferAttribute(colourData,4).setUsage(T.DynamicDrawUsage));geometry.setIndex(index);geometry.setDrawRange(0,0);
- const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}));mesh.name='Rainbow trail';mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=2;scene.add(mesh);
+export function createRainbowTrail({T,scene,max=180,life=2.8,length=55,width=1.5,spacing=.6,hover=.3,name='Rainbow trail',material=null,
+ colours=['#ff4b4b','#ff9b3d','#ffd94a','#5ccf66','#41a7f4','#5b6cf0','#a65fe6']}){
+ // colours: one per stripe. With a material of its own (the Milky Way, universe.js) the band is painted by that: it gets the colours' alpha, and `side`, from -1 to 1 across.
+ const B=colours.length,E=B*2;
+ colours=colours.map(c=>new T.Color(c));
+ const positions=new Float32Array(max*E*3),colourData=new Float32Array(max*E*4),across=new Float32Array(max*E),index=[];
+ for(let i=0;i<max-1;i++)for(let s=0;s<B;s++){const a=i*E+s*2,b=a+E;index.push(a,b,a+1,a+1,b,b+1);}
+ for(let i=0;i<max;i++)for(let s=0;s<B;s++)for(let e=0;e<2;e++)across[i*E+s*2+e]=(s+e)/B*2-1;
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));geometry.setAttribute('color',new T.BufferAttribute(colourData,4).setUsage(T.DynamicDrawUsage));geometry.setAttribute('side',new T.BufferAttribute(across,1));geometry.setIndex(index);geometry.setDrawRange(0,0);
+ const mesh=new T.Mesh(geometry,material||new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}));mesh.name=name;mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=2;scene.add(mesh);
  let on=false;const points=[],pool=[],head={x:0,y:0,z:0,age:0};
  // 11 November 2026: update() allocates nothing any more. It used to build two literal arrays per vertex (several thousand a frame with the full trail), spread the points into a list and
  // make a fresh rear array, and the garbage collector hitched on the iPad while this favourite reward was on screen. Now it writes into the typed arrays by index and recycles the point objects.
@@ -26,9 +30,9 @@ export function createRainbowTrail({T,scene,max=180,life=2.8,length=55,width=1.5
    let dx=q.x-o.x,dz=q.z-o.z;const l=Math.hypot(dx,dz);if(i===n-1||l<1e-4){dx=fx;dz=fz;}else{dx/=l;dz/=l;}
    // Fades out towards the tail, and in over the first metre and a half behind the bumper (by distance, not by how many points there are).
    const fade=Math.max(0,Math.min(1-p.age/life,1-along/length)),alpha=.85*fade*Math.min(1,(along+spacing)/(3*spacing));
-   for(let s=0;s<7;s++)for(let e=0;e<2;e++){const k=i*14+s*2+e,offset=-width/2+(s+e)*width/7,c=colours[s],a=k*3,b=k*4;
+   for(let s=0;s<B;s++)for(let e=0;e<2;e++){const k=i*E+s*2+e,offset=-width/2+(s+e)*width/B,c=colours[s],a=k*3,b=k*4;
     positions[a]=p.x-dz*offset;positions[a+1]=p.y+hover;positions[a+2]=p.z+dx*offset;colourData[b]=c.r;colourData[b+1]=c.g;colourData[b+2]=c.b;colourData[b+3]=alpha;}}
-  geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;geometry.setDrawRange(0,along>.05?(n-1)*42:0); // nothing to see while the car stands and only the point laid just now is left
+  geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;geometry.setDrawRange(0,along>.05?(n-1)*B*6:0); // nothing to see while the car stands and only the point laid just now is left
  }
  return {setOn,update,clear,mesh,points,isOn:()=>on};
 }

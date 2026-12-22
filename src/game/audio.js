@@ -106,6 +106,14 @@ export const sfx = {
   lost: () => { [7, 4, 0, -5].forEach((st, i) => tone(392 * 2 ** (st / 12), i * .18, .38, .07, 'triangle', 0, { cut: 1600, rev: .25 })); noise(.6, .4, .04, 300); },
   germ: () => { tone(880, 0, .08, .045, 'square', 1200, { cut: 3000 }); tone(700, .1, .1, .045, 'square', 500, { cut: 3000 }); },
   launch: () => { noise(0, 2.4, .15, 300, { type: 'lowpass', sweep: 1200, rev: .2 }); tone(80, 0, 2.4, .07, 'sawtooth', 300, { cut: 700 }); },
+  // Sleigh bells: the first bars of Jingle Bells, with a shake of little bells under each note (22 December 2026).
+  jingle: () => { [[659, 0], [659, .2], [659, .4], [659, .75], [659, .95], [659, 1.15], [659, 1.5], [784, 1.7], [523, 1.9], [587, 2.15], [659, 2.3]].forEach(([f, d]) => { bell(f * 2, d, .5, .04); for (let i = 0; i < 2; i++) noise(d + i * .09, .06, .02, 7000, { type: 'highpass', rev: .1 }); }); },
+  // A jump and its landing, the wind of a power, a snowman that bursts, a treat picked up (n: how many in a row, a rising note).
+  jump: () => { tone(260 * J(), 0, .28, .09, 'sine', 780, { rev: .1 }); noise(0, .2, .03, 700, { sweep: 2200, rev: .05 }); },
+  land: () => { tone(120 * J(), 0, .16, .11, 'sine', 55, { rev: .05 }); noise(0, .22, .06, 420, { type: 'lowpass' }); },
+  power: () => { [0, 4, 7, 12, 16, 19, 24].forEach((st, i) => tone(330 * 2 ** (st / 12), i * .055, .3, .05, 'sawtooth', 0, { cut: 2600, rev: .25 })); noise(0, 1.1, .08, 300, { sweep: 3200, q: .8, rev: .2, attack: .2 }); },
+  crunch: () => { noise(0, .16, .13, 900, { type: 'lowpass', q: .8 }); noise(.05, .2, .07, 2600, { q: .6 }); tone(190 * J(), 0, .12, .08, 'triangle', 80); },
+  treat: (n = 0) => { const st = PENTA[Math.min(n, PENTA.length - 1)]; mallet(659 * 2 ** (st / 12), 0, .085); bell(1318 * 2 ** (st / 12), .04, .3, .025); },
   // An engine: a few low putts (the tractor, the ice machine, the car's horn on the tractor).
   engine: () => { for (let i = 0; i < 5; i++) tone(68 * J(.08), i * .085, .08, .07, 'square', 55, { cut: 380, rev: .03 }); },
   // New (28 November 2026): something flying into the bag; a gift given; a stroke of the paintbrush; a panel opening; arriving at a place.

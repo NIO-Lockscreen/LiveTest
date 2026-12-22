@@ -27,6 +27,58 @@ export function createKit(T) {
   const cyl = (r, h, m, x, y, z, p, geo = G.cyl) => mesh(geo, m, x, y + h / 2, z, r, h, r, p);
   const ball = (r, m, x, y, z, p) => mesh(G.sph, m, x, y, z, r, r, r, p);
 
+  // ---- Winter (season.js, 22 December 2026) ----
+  // W: snow lies on everything that is built now; X: and the Christmas lights are up. engine.js sets it before a place is built; indoors both are off.
+  let W = false, X = false; const SNOW = '#f6faff', cA0 = new T.Color(), cB0 = new T.Color();
+  const season = (winter, christmas) => { W = !!winter; X = W && !!christmas; };
+  const snowed = (color, k) => W ? '#' + cA0.set(color).lerp(cB0.set('#e4ebf3'), k).getHexString() : color;
+  const cap = (w, h, d, x, y, z, p) => W && mesh(roundCap(), SNOW, x, y, z, w, h, d, p, false); // a rounded pillow of snow on top of something
+  let capG = null; const roundCap = () => capG ||= roundBox(T, 1, 1, 1, .32, 2);
+  const mound = (x, z, r, p, h = .22) => W && mesh(G.sphLo, SNOW, x, 0, z, r, h, r, p, false);
+  // Fairy lights: a string of coloured bulbs through points [x, y, z], every other one dimming as its neighbour shines (blink), with a soft halo
+  // round each at night. Three draw calls, however long the string.
+  const BULB = ['#ff4b4b', '#ffd23a', '#4fd06a', '#4aa8ff', '#ff7ad1'].map(c => new T.Color(c)), bulbMats = [0, 1].map(() => new T.MeshBasicMaterial({ vertexColors: true })), haloMats = [0, 1].map(() => new T.PointsMaterial({ size: .75, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  function lights(parent, pts, { gap = .42, r = .075, sag = .12 } = {}) {
+    if (!X) return; const at = []; let n = 0;
+    for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = Math.max(1, Math.round(len / gap)); for (let k = 0; k < m; k++) { const f = (k + .5) / m; at.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f - Math.sin(f * Math.PI * Math.max(1, Math.round(len / 2.2)) % Math.PI) * sag, a[2] + (b[2] - a[2]) * f, BULB[n++ % BULB.length]]); } }
+    const S = G.sphLo.attributes.position, I = G.sphLo.index;
+    for (const odd of [0, 1]) {
+      const list = at.filter((_, i) => i % 2 === odd), pos = [], col = [], idx = [], hp = [], hc = []; if (!list.length) continue;
+      list.forEach(([x, y, z, c], j) => { for (let i = 0; i < S.count; i++) { pos.push(x + S.getX(i) * r, y + S.getY(i) * r * 1.25, z + S.getZ(i) * r); col.push(c.r, c.g, c.b); } for (let i = 0; i < I.count; i++) idx.push(I.getX(i) + j * S.count); hp.push(x, y, z); hc.push(c.r, c.g, c.b); });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, bulbMats[odd]); parent.add(m);
+      const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(hp, 3)); h.setAttribute('color', new T.Float32BufferAttribute(hc, 3)); const mm = haloMats[odd]; mm.map ||= glowTex(); const q = new T.Points(h, mm); q.raycast = () => { }; q.renderOrder = 3; parent.add(q);
+    }
+  }
+  let nightNow = 0;
+  function blink(time) { for (const o of [0, 1]) { const k = .5 + .5 * Math.sin(time * 2.4 + o * Math.PI), b = .55 + .6 * k; bulbMats[o].color.setScalar(b); haloMats[o].opacity = (.12 + .75 * nightNow) * (.45 + .55 * k); } }
+  // A Christmas tree: a full spruce with garlands of lights, coloured balls and a star on top, and presents round its foot.
+  // (gifts: the presents round its foot)
+  function christmasTree(parent, x, z, { s = 1, gifts = true, snow = W, seed = 5 } = {}) {
+    const g = new T.Group(), r = seeded(seed), was = X; g.position.set(x, 0, z); parent.add(g); cyl(.2 * s, .9 * s, '#6b4a33', 0, 0, 0, g, G.cyl6);
+    const tier = [[1.75, 1.5, .55], [1.45, 1.45, 1.35], [1.12, 1.35, 2.1], [.8, 1.2, 2.85], [.48, 1.0, 3.5]];
+    tier.forEach(([rad, h, y], i) => { mesh(G.cone, mat(i % 2 ? '#2f7a45' : '#286b3c', { flat: true }), 0, (y + h / 2) * s, 0, rad * s, h * s, rad * s, g).rotation.y = i; if (snow) mesh(G.cone, SNOW, 0, (y + h * .74 + .03) * s, 0, rad * .5 * s, h * .52 * s, rad * .5 * s, g).rotation.y = i; });
+    const balls = ['#e2353f', '#f5c542', '#3f8ff0', '#e86bb0', '#f7f7f2']; for (const [rad, h, y] of tier) { const n = Math.round(rad * 6); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + y, k = .12 + r() * .3; mesh(G.sph, mat(balls[Math.floor(r() * 5)], { rough: .25, metal: .2 }), Math.cos(a) * rad * (1 - k) * 1.03 * s, (y + h * k) * s, Math.sin(a) * rad * (1 - k) * 1.03 * s, .115 * s, .115 * s, .115 * s, g, false); } }
+    X = true; const helix = []; for (let i = 0; i <= 60; i++) { const f = i / 60, a = f * Math.PI * 2 * 5.5, rad = 1.7 * (1 - f) + .08; helix.push([Math.cos(a) * rad * s, (.78 + f * 3.45) * s, Math.sin(a) * rad * s]); } lights(g, helix, { gap: .3 * s, r: .06 * s, sag: 0 }); X = was;
+    const starM = mat('#ffe27a', { rough: .3, emissive: '#ffc83a' }), shape = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, q = i % 2 ? .17 : .4; shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q * s, Math.sin(a) * q * s); } const st = mesh(new T.ExtrudeGeometry(shape, { depth: .08 * s, bevelEnabled: true, bevelSize: .03 * s, bevelThickness: .03 * s, bevelSegments: 1 }), starM, 0, 4.75 * s, -.04 * s, 1, 1, 1, g);
+    if (gifts) [['#e2353f', '#ffffff', .5, 1.5, .9], ['#3f8ff0', '#ffd34d', .42, -1.35, 1.15], ['#4fc36a', '#e2353f', .36, .55, 1.65], ['#b06be0', '#ffffff', .34, -.6, 1.7]].forEach(([c, b, w, gx, gz]) => gift(g, gx * s, gz * s, w * s, c, b, r() * 2));
+    return { group: g, star: st };
+  }
+  function gift(parent, x, z, w, colour = '#e2353f', ribbon = '#ffd34d', rot = 0, h = w) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g); const lid = new T.Group(); lid.position.y = h * .8; g.add(lid); const a = mat(colour, { rough: .45 }), b = mat(ribbon, { rough: .4 });
+    mesh(G.box, a, 0, h * .4, 0, w, h * .8, w, g); mesh(G.box, b, 0, h * .4, 0, w * 1.02, h * .8, w * .18, g); mesh(G.box, b, 0, h * .4, 0, w * .18, h * .8, w * 1.02, g);
+    mesh(G.box, a, 0, h * .09, 0, w * 1.08, h * .18, w * 1.08, lid); mesh(G.box, b, 0, h * .09, 0, w * 1.1, h * .19, w * .19, lid); mesh(G.box, b, 0, h * .09, 0, w * .19, h * .19, w * 1.1, lid);
+    for (const s of [-1, 1]) { const l = mesh(G.torus, b, s * w * .17, h * .32, 0, w * .17, w * .13, w * .3, lid); l.rotation.set(0, s * .5, s * .5); } return { group: g, lid };
+  }
+  function snowman(parent, x, z, { s = 1, rot = 0, scarf = '#e2353f' } = {}) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g); const top = new T.Group(); g.add(top); const coal = '#23272b';
+    mesh(G.sph, SNOW, 0, .52 * s, 0, .66 * s, .58 * s, .64 * s, g); mesh(G.sph, SNOW, 0, 1.28 * s, 0, .47 * s, .44 * s, .46 * s, top); mesh(G.sph, SNOW, 0, 1.88 * s, 0, .34 * s, .33 * s, .33 * s, top);
+    for (const e of [-1, 1]) { mesh(G.sph, coal, e * .12 * s, 1.95 * s, .3 * s, .045 * s, .05 * s, .03 * s, top, false); const a = cyl(.03 * s, .75 * s, '#6b4a33', 0, 0, 0, top, G.cyl6); a.position.set(e * .7 * s, 1.5 * s, 0); a.rotation.z = -e * 1.05; for (const k of [-.5, .4]) { const t = cyl(.02 * s, .2 * s, '#6b4a33', 0, 0, 0, top, G.cyl6); t.position.set(e * .98 * s, (1.68 + k * .1) * s, 0); t.rotation.z = -e * (1.05 + k); } }
+    const nose = mesh(G.cone, '#f08a24', 0, 1.86 * s, .45 * s, .06 * s, .32 * s, .06 * s, top); nose.rotation.x = Math.PI / 2; for (let i = 0; i < 5; i++) { const a = -.6 + i * .3; mesh(G.sphLo, coal, Math.sin(a) * .17 * s, (1.77 + Math.abs(a) * .05) * s, .3 * s, .024 * s, .024 * s, .02 * s, top, false); }
+    for (let i = 0; i < 3; i++) mesh(G.sphLo, coal, 0, (1.12 + i * .15) * s, (.44 - Math.abs(i - 1) * .015) * s, .035 * s, .035 * s, .02 * s, top, false);
+    const sc = mesh(G.torus, scarf, 0, 1.6 * s, 0, .3 * s, .3 * s, 1.1 * s, top); sc.rotation.x = Math.PI / 2; const tail = box(.15 * s, .45 * s, .06 * s, scarf, .2 * s, 1.12 * s, .4 * s, top); tail.rotation.z = -.15;
+    cyl(.34 * s, .05 * s, coal, 0, 2.13 * s, 0, top); cyl(.22 * s, .34 * s, coal, 0, 2.17 * s, 0, top); cyl(.225 * s, .07 * s, scarf, 0, 2.2 * s, 0, top); return { group: g, top };
+  }
+
   // Text on a canvas, for signs and labels. Capital letters, big and clear: they are reading practice too.
   function textTexture(text, { w = 512, h = 160, bg = '#fff8e8', fg = '#5b4332', font = 900, size = 96, border = null, radius = 30 } = {}) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d');
@@ -45,11 +97,13 @@ export function createKit(T) {
     const face = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: textTexture(text, { bg, fg, w: 512, h: Math.round(512 * h / w) }), roughness: .8 }));
     face.position.set(0, post + h / 2 + .05, .03); g.add(face);
     const back = face.clone(); back.rotation.y = Math.PI; back.position.z = -.07; g.add(back);
+    cap(w + .16, .16, .24, 0, post + h + .15, -.02, g);
     return g;
   }
 
   // Ground: a big soft-coloured plane with gentle colour patches (vertex colours), so it never looks flat.
   function ground(parent, { w = 120, d = 120, color = '#8cc66b', color2 = '#a3d47a', seed = 1, y = 0 } = {}) {
+    if (W) { color = '#dfe9f5'; color2 = '#ffffff'; }
     const geo = new T.PlaneGeometry(w, d, 60, 60); geo.rotateX(-Math.PI / 2);
     const r = seeded(seed), cA = new T.Color(color), cB = new T.Color(color2), c = new T.Color(), cols = [];
     const p = geo.attributes.position;
@@ -63,8 +117,11 @@ export function createKit(T) {
     const m = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.position.y = y; m.receiveShadow = true; parent.add(m); return m;
   }
   // A flat path or road, through points [[x,z],...], width w.
-  function path(parent, points, { w = 2, color = '#e6cf9f', y = .02, edge = null } = {}) {
+  function path(parent, points, { w = 2, color = '#e6cf9f', y = .02, plain = false } = {}) {
     const g = new T.Group(); parent.add(g);
+    // In winter the roads are white with dark wheel tracks, and the paths are trodden snow.
+    if (W && !plain && (w === 5 || w === 6 || w === 7.01) && points.length === 2) { const [[x0, z0], [x1, z1]] = points, l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l, nz = (x1 - x0) / l; for (const o of w > 5.5 ? [-1.95, -.75, .75, 1.95] : [-.8, .8]) path(parent, [[x0 + nx * o, z0 + nz * o], [x1 + nx * o, z1 + nz * o]], { w: .42, color: '#a9b6c3', y: y + .004, plain: true }); }
+    if (!plain) color = snowed(color, w >= 5 ? .62 : .72);
     const m = mat(color, { rough: 1 });
     for (let i = 0; i < points.length; i++) {
       const [x, z] = points[i];
@@ -80,13 +137,19 @@ export function createKit(T) {
   function water(parent, x, z, rx, rz, { color = '#4fb0e0' } = {}) {
     const m = new T.MeshStandardMaterial({ color, roughness: .12, metalness: .15, transparent: true, opacity: .9 });
     const w = mesh(G.disc, m, x, .05, z, rx, rz, 1, parent, false); w.rotation.x = -Math.PI / 2; w.receiveShadow = true;
-    const shore = mesh(G.disc, mat('#e9d6a8', { rough: 1 }), x, .03, z, rx + 1.2, rz + 1.2, 1, parent, false); shore.rotation.x = -Math.PI / 2;
+    if (W) { const ice = new T.Mesh(new T.RingGeometry(.8, 1, 48, 1), mat('#d3ecf8', { rough: .15 })); ice.rotation.x = -Math.PI / 2; ice.position.set(x, .062, z); ice.scale.set(rx, rz, 1); ice.receiveShadow = true; parent.add(ice); }
+    const shore = mesh(G.disc, mat(W ? SNOW : '#e9d6a8', { rough: 1 }), x, .03, z, rx + 1.2, rz + 1.2, 1, parent, false); shore.rotation.x = -Math.PI / 2;
     return w;
   }
 
   // A house: walls, a gable roof, white trims, a door and windows that light up at night. Returns its group and where its door is (local).
-  function house(parent, { x = 0, z = 0, rot = 0, w = 7, d = 5.5, h = 3.2, wall = '#6b4a35', roof = '#3b3f44', trim = '#fbf7ee', door = '#2f3a3f', roofH = 2.2, windows = 2, chimney = true, boards = true } = {}) {
+  function house(parent, { x = 0, z = 0, rot = 0, w = 7, d = 5.5, h = 3.2, wall = '#6b4a35', roof = '#3b3f44', trim = '#fbf7ee', door = '#2f3a3f', roofH = 2.2, windows = 2, chimney = true, boards = true, string = true } = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+    if (W) { // a thick quilt of snow on the roof, icicles along the front, and at Christmas a string of lights under them
+      const q = mesh(prism, SNOW, 0, h + .2, 0, 1, 1, 1, g); q.rotation.y = Math.PI / 2; q.scale.set(d + .74, roofH + .02, w + .5); const e = d / 2 + .4, ic = seeded(Math.floor(w * 10 + x * 7) + 3);
+      for (let i = -w / 2; i <= w / 2; i += .34 + ic() * .3) { const l = .14 + ic() * .3; mesh(G.cone6, mat('#dff1ff', { rough: .1 }), i, h - l / 2 + .02, e - .06, .045, l, .045, g, false).rotation.x = Math.PI; }
+      for (const s of [-1, 1]) mound(s * w * .32, d / 2 + .1, 1.1, g, .26); if (string) lights(g, [[-w / 2 - .2, h - .06, e + .04], [w / 2 + .2, h - .06, e + .04]]);
+    }
     box(w, h, d, wall, 0, 0, 0, g);
     if (boards) for (let i = -w / 2 + .35; i < w / 2; i += .45) box(.05, h - .1, .04, mat(wall, { rough: .85 }), i, .05, d / 2 + .01, g);
     const r = mesh(prism, roof, 0, h, 0, w + .7, roofH, d + .7, g); r.rotation.y = Math.PI / 2; r.scale.set(d + .8, roofH, w + .6);
@@ -102,13 +165,14 @@ export function createKit(T) {
     const xs = windows === 1 ? [w * .3] : windows === 2 ? [-w * .3, w * .3] : [-w * .34, -w * .15, w * .15, w * .34];
     for (const wx of xs) { box(1.15, 1.05, .1, trim, wx, 1.05, d / 2 + .02, g); box(.95, .85, .12, glass, wx, 1.15, d / 2 + .03, g); box(.06, .85, .14, trim, wx, 1.15, d / 2 + .04, g); }
     for (const s of [-1, 1]) { box(.1, 1.05, 1.15, trim, s * (w / 2 + .02), 1.05, 0, g); box(.12, .85, .95, glass, s * (w / 2 + .03), 1.15, 0, g); }
-    if (chimney) box(.6, 1.6, .6, '#8a5f4a', w * .25, h + roofH * .35, -d * .15, g);
+    if (chimney) { box(.6, 1.6, .6, '#8a5f4a', w * .25, h + roofH * .35, -d * .15, g); cap(.72, .2, .72, w * .25, h + roofH * .35 + 1.66, -d * .15, g); const c = new T.Object3D(); c.name = 'skorstein'; c.position.set(w * .25, h + roofH * .35 + 1.8, -d * .15); g.add(c); }
     return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light, hinge };
   }
   // A shop or public building: a flat roof, big glass front and a sign with its name.
   function building(parent, { x = 0, z = 0, rot = 0, w = 12, d = 8, h = 4.2, wall = '#f3efe6', roof = '#5a6066', accent = '#63a83a', name = '', fg = '#ffffff', glassW = .6, doorX = 0 } = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
-    box(w, h, d, wall, 0, 0, 0, g); box(w + .5, .35, d + .5, roof, 0, h, 0, g);
+    box(w, h, d, wall, 0, 0, 0, g); box(w + .5, .35, d + .5, roof, 0, h, 0, g); cap(w + .4, .34, d + .4, 0, h + .46, 0, g);
+    { const sw = name ? Math.min(w * .8, name.length * .75 + 1.6) / 2 + .15 : 0; for (const s of sw ? [-1, 1] : [1]) lights(g, [[s * (w / 2 + .2), h + .02, d / 2 + .34], [sw ? s * sw : -w / 2 - .2, h + .02, d / 2 + .34]]); }
     box(w + .3, .5, .3, accent, 0, h - .5, d / 2 + .05, g);
     const glass = mat('#a9d6ea', { rough: .3, emissive: '#ffe3a8' });
     box(w * glassW, h * .5, .1, glass, 0, .1, d / 2 + .03, g);
@@ -162,7 +226,7 @@ export function createKit(T) {
     const green = '#5fae36';
     box(w, h, d, '#26303c', 0, 0, 0, g);
     cellPanel(g, w, h - 1.1, 0, (h - 1.1) / 2, d / 2 + .02); cellPanel(g, d, h - 1.1, -w / 2 - .02, (h - 1.1) / 2, 0, -Math.PI / 2); cellPanel(g, d, h - 1.1, w / 2 + .02, (h - 1.1) / 2, 0, Math.PI / 2);
-    box(w + .2, 1.1, d + .2, green, 0, h - 1.1, 0, g); box(w + .5, .2, d + .5, '#3a4048', 0, h, 0, g);
+    box(w + .2, 1.1, d + .2, green, 0, h - 1.1, 0, g); box(w + .5, .2, d + .5, '#3a4048', 0, h, 0, g); cap(w + .35, .3, d + .35, 0, h + .3, 0, g); lights(g, [[-w / 2 - .2, h + .56, d / 2 + .3], [w / 2 + .2, h + .56, d / 2 + .3]]);
     kiwiSign(g, 6.2, -2.5, h - .55, d / 2 + .14);
     // the glass front, with white mullions, two posters and the sliding doors under a green canopy
     const glass = mat('#a9d6ea', { rough: .2, emissive: '#ffe3a8' });
@@ -193,20 +257,22 @@ export function createKit(T) {
   const leafCols = ['#5aa34a', '#6db552', '#4e9a46', '#7cc35a'];
   function tree(parent, x, z, { kind = 'round', s = 1, seed = x * 13.1 + z * 7.7 } = {}) {
     const r = seeded(Math.abs(Math.floor(seed * 1000)) + 1), g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = r() * 6; parent.add(g);
+    mound(0, 0, .95 * s, g, .2);
     if (kind === 'spruce') {
       cyl(.18 * s, 1 * s, '#6b4a33', 0, 0, 0, g, G.cyl6);
+      if (W) for (let i = 0; i < 3; i++) { const h = 1.8 * .6 * s, q = (1.7 - i * .45) * .66 * s; mesh(G.cone6, mat(SNOW, { flat: true }), 0, (1.4 + i * 1.05 + .96) * s - h / 2, 0, q, h, q, g); }
       for (let i = 0; i < 3; i++) mesh(G.cone6, mat('#3f7d4a', { flat: true }), 0, (1.4 + i * 1.05) * s, 0, (1.7 - i * .45) * s, 1.8 * s, (1.7 - i * .45) * s, g);
     } else {
       cyl(.2 * s, 1.6 * s, kind === 'birch' ? '#f2efe8' : '#7a5236', 0, 0, 0, g, G.cyl6);
       if (kind === 'birch') for (let i = 0; i < 3; i++) box(.22 * s, .05 * s, .22 * s, '#333', 0, (.4 + i * .45) * s, 0, g);
       const n = 3 + Math.floor(r() * 2);
-      for (let i = 0; i < n; i++) mesh(G.ico, mat(kind === 'birch' ? '#8fc75a' : leafCols[Math.floor(r() * leafCols.length)], { flat: true }),
+      for (let i = 0; i < n; i++) mesh(G.ico, mat(W ? ['#eef4fa', '#dfe9f3', '#f8fbff', '#d3e0ec'][Math.floor(r() * 4)] : kind === 'birch' ? '#8fc75a' : leafCols[Math.floor(r() * leafCols.length)], { flat: true }),
         (r() - .5) * 1.1 * s, (2.1 + r() * .9) * s, (r() - .5) * 1.1 * s, (1 + r() * .5) * s, (.95 + r() * .4) * s, (1 + r() * .5) * s, g);
       if (kind === 'apple') for (let i = 0; i < 6; i++) ball(.12 * s, '#e03b3b', (r() - .5) * 2 * s, (1.9 + r() * 1.2) * s, (r() - .5) * 2 * s, g);
     }
     return g;
   }
-  function bush(parent, x, z, s = 1, color = '#5fae4c') { const g = new T.Group(); g.position.set(x, 0, z); parent.add(g); for (let i = 0; i < 3; i++) mesh(G.ico, mat(color, { flat: true }), (i - 1) * .45 * s, .45 * s, (i % 2) * .2 * s, .6 * s, .55 * s, .6 * s, g); return g; }
+  function bush(parent, x, z, s = 1, color = '#5fae4c') { const g = new T.Group(); g.position.set(x, 0, z); parent.add(g); for (let i = 0; i < 3; i++) { mesh(G.ico, mat(color, { flat: true }), (i - 1) * .45 * s, .45 * s, (i % 2) * .2 * s, .6 * s, .55 * s, .6 * s, g); if (W) mesh(G.ico, mat(SNOW, { flat: true }), (i - 1) * .45 * s, .68 * s, (i % 2) * .2 * s, .5 * s, .38 * s, .5 * s, g); } return g; }
   const flowerCols = ['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0', '#ff8a5c', '#7fc7ff'];
   function flowers(parent, x, z, n = 8, spread = 1.4, seed = 1) {
     const r = seeded(seed + Math.floor(x * 31 + z * 17)), g = new T.Group(); g.position.set(x, 0, z); parent.add(g);
@@ -223,13 +289,13 @@ export function createKit(T) {
     for (let i = 0; i + 1 < points.length; i++) {
       const [x1, z1] = points[i], [x2, z2] = points[i + 1], len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / .9));
       for (let k = 0; k <= n; k++) { const f = k / n; box(.1, h, .1, color, x1 + (x2 - x1) * f, 0, z1 + (z2 - z1) * f, g); }
-      for (const y of [h * .45, h * .85]) { const r = box(len, .07, .05, color, (x1 + x2) / 2, y, (z1 + z2) / 2, g); r.rotation.y = -Math.atan2(z2 - z1, x2 - x1); }
+      for (const y of [h * .45, h * .85]) { const r = box(len, .07, .05, color, (x1 + x2) / 2, y, (z1 + z2) / 2, g); r.rotation.y = -Math.atan2(z2 - z1, x2 - x1); if (W && y > h * .6) { const q = cap(len, .13, .17, (x1 + x2) / 2, y + .13, (z1 + z2) / 2, g); q.rotation.y = r.rotation.y; } }
     }
     return g;
   }
   function lampPost(parent, x, z) {
     const g = new T.Group(); g.position.set(x, 0, z); parent.add(g);
-    cyl(.07, 3.2, '#4a5257', 0, 0, 0, g); box(.5, .1, .5, '#4a5257', 0, 3.2, 0, g);
+    cyl(.07, 3.2, '#4a5257', 0, 0, 0, g); box(.5, .1, .5, '#4a5257', 0, 3.2, 0, g); cap(.58, .2, .58, 0, 3.37, 0, g);
     ball(.2, mat('#fff6d6', { emissive: '#ffd27a' }), 0, 3.05, 0, g);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: '#ffcf7a', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
     sp.position.set(0, 3.05, 0); sp.scale.set(2.6, 2.6, 1); g.add(sp); lampSprites.push(sp);
@@ -237,20 +303,21 @@ export function createKit(T) {
   }
   let glow = null;
   function glowTex() { if (glow) return glow; const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); glow = new T.CanvasTexture(c); return glow; }
-  function rock(parent, x, z, s = 1) { const m = mesh(G.ico, mat('#a3a09a', { flat: true }), x, .25 * s, z, .7 * s, .45 * s, .55 * s, parent); m.rotation.y = x; return m; }
+  function rock(parent, x, z, s = 1) { const m = mesh(G.ico, mat('#a3a09a', { flat: true }), x, .25 * s, z, .7 * s, .45 * s, .55 * s, parent); m.rotation.y = x; if (W) mesh(G.ico, mat(SNOW, { flat: true }), x, .42 * s, z, .55 * s, .32 * s, .44 * s, parent).rotation.y = x; return m; }
   function bench(parent, x, z, rot = 0) { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g); box(1.8, .08, .5, '#a0683f', 0, .45, 0, g); box(1.8, .5, .08, '#a0683f', 0, .55, -.25, g); for (const s of [-.8, .8]) box(.08, .45, .45, '#4a5257', s, 0, 0, g); return g; }
   function mailbox(parent, x, z, rot = 0) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     cyl(.06, 1, '#5a4636', 0, 0, 0, g); box(.5, .42, .7, '#d9432f', 0, 1, 0, g); cyl(.25, .7, '#d9432f', 0, 1.42, 0, g).rotation.x = Math.PI / 2;
-    const flag = new T.Group(); flag.position.set(.27, 1.15, .1); g.add(flag); box(.04, .5, .06, '#ffd34d', 0, 0, 0, flag); box(.04, .18, .26, '#ffd34d', 0, .35, .12, flag);
+    const flag = new T.Group(); flag.position.set(.27, 1.15, .1); g.add(flag); cap(.56, .2, .78, 0, 1.72, 0, g); box(.04, .5, .06, '#ffd34d', 0, 0, 0, flag); box(.04, .18, .26, '#ffd34d', 0, .35, .12, flag);
     return { group: g, flag };
   }
   // Forget the lamps of a place that has been taken away (every drive builds a road with lamps).
   function forget(group) { const inside = o => { for (; o; o = o.parent) if (o === group) return true; return false; }; for (let i = lampSprites.length - 1; i >= 0; i--) if (inside(lampSprites[i])) lampSprites.splice(i, 1); }
   function setNight(n) {
+    nightNow = n;
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+  return { T, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
     kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }

@@ -37,7 +37,14 @@ function homeGarden(kit, T, g, D = null) {
   for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; tree(x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
   for (const z of [-8, -3, 2, 6]) { tree(-15.5, z, { kind: 'spruce', s: 1.4 }); tree(15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
   lamp(-13, 4); lamp(12.6, 0);
-  return { stones, ball };
+  // At Christmas: the tree with its lights in the middle of the garden, a snowman, and the big present that has Santa's sleigh in it.
+  let gift = null;
+  if (kit.winter) (D ? D.snowman : (x, z, o) => kit.snowman(g, x, z, o))(2.7, 6.9, { rot: -.35, s: 1.05 });
+  if (kit.christmas) {
+    (D ? D.xmas : (x, z, o) => kit.christmasTree(g, x, z, o))(-4.9, 1.2, { s: 1.12 });
+    if (!has('sleigh')) gift = kit.gift(g, -2.5, 3.3, 1.7, '#e2353f', '#ffd34d', .35);
+  }
+  return { stones, ball, gift };
 }
 
 export const HOME = {
@@ -53,7 +60,9 @@ export const HOME = {
     kit.path(group, [[6.5, 12], [6.5, -1]], { w: 4.2, color: '#b5ab9c', y: .03 });
     const { H, garage, gd } = homeFacade(kit, T, group);
     ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
-    const { stones, ball } = homeGarden(kit, T, group, D);
+    const { stones, ball, gift } = homeGarden(kit, T, group, D);
+    if (gift) { ctx.collide(-2.5, 3.3, 1); ctx.thing({ id: 'gave', x: -2.5, z: 3.3, r: 2.2, h: 1.9, sign: 'GAVE', emoji: '🎁', label: 'ÅPNE', cls: 'pink', obj: gift.group, anim: 'none', when: () => !has('sleigh'), action: () => GAME.openPresent(gift) }); }
+    let hopT = 2;
     ctx.wall(-14, 9.9, 3.8, 10.6); ctx.wall(9.2, 9.9, 14, 10.6); ctx.collide(-9, 1, .6);
     ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // The mailbox by the road; its flag is up when there is a letter.
@@ -67,7 +76,11 @@ export const HOME = {
     return {
       spawn: { x: 0, z: -1.6, heading: Math.PI }, arrive: { x: 4.5, z: 2.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
       camera: { dist: 14.5, height: 11.5 },
-      update(dt, time) { mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2; },
+      update(dt, time) {
+        // The present cannot wait: it gives a hop and a sparkle every few seconds until she opens it.
+        if (gift && gift.group.visible && !gift.opening && (hopT -= dt) < 0) { hopT = 3.4; ctx.engine.poke(gift.group, 'hop', { amp: 1.1 }); ctx.engine.fx.emit('✨', -2.5, 1.8, 3.3, { n: 6, spread: 1.6, v: [0, 1.4, 0], g: 2.5, life: 1.3, size: .5 }); }
+        mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2;
+      },
     };
   },
 };

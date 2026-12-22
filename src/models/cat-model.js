@@ -4,24 +4,28 @@
 // body and sways the tail; standing still it breathes and flicks its tail and ears.
 export function createCat(T,{logos={}}={}){
  const group=new T.Group();group.name='Katt';
- const fur=new T.MeshStandardMaterial({color:'#14171c',roughness:.85}),light=new T.MeshStandardMaterial({color:'#f2eee4',roughness:.9});
+ const fur=new T.MeshStandardMaterial({color:'#14171c',roughness:.85}),light=new T.MeshStandardMaterial({color:'#f2eee4',roughness:.9}),stripe=new T.MeshStandardMaterial({color:'#0d0f12',roughness:.85}),shine=new T.MeshBasicMaterial({color:'#ffffff'});
  const pink=new T.MeshStandardMaterial({color:'#f29bb2',roughness:.7}),iris=new T.MeshBasicMaterial({color:'#9be15d'}),pupil=new T.MeshBasicMaterial({color:'#101214'}),whisker=new T.MeshBasicMaterial({color:'#f6f4ee'});
  const sphere=new T.SphereGeometry(1,18,12),cone=new T.ConeGeometry(1,1,4),limb=new T.CylinderGeometry(1,.8,1,10),taper=new T.CylinderGeometry(.92,1,1,10);
  function part(g,m,[x,y,z],[sx,sy,sz]=[1,1,1],parent=body){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o;}
  const body=new T.Group();group.add(body);
  // Torso, chest and a light belly; head with muzzle, nose, ears, eyes and whiskers.
  const torso=part(sphere,fur,[0,1.25,.15],[.72,.66,1.45]);part(sphere,fur,[0,1.32,-.75],[.7,.7,.8]);part(sphere,light,[0,.98,-.1],[.5,.3,1.05]);
+ // Tabby stripes over the back and down the sides, and a neck between the body and the head (22 December 2026).
+ part(sphere,fur,[0,1.6,-1.2],[.5,.46,.46]);part(sphere,light,[0,1.32,-1.36],[.36,.38,.24]);
+ for(const z of [-.2,.25,.7,1.12]){const k=Math.sqrt(1-((z-.15)/1.45)**2),m=part(new T.TorusGeometry(1,.075,6,22,Math.PI*.72),stripe,[0,1.25,z],[.72*k*.985,.66*k*.985,.9]);m.rotation.z=Math.PI*.14;}
  const head=new T.Group();head.position.set(0,1.85,-1.5);body.add(head);
+ for(const x of [-.15,0,.15])part(sphere,stripe,[x,.42-Math.abs(x)*.25,-.33],[.035,.05,.15],head).rotation.x=.75;for(const s of [-1,1])for(const y of [-.02,.1])part(sphere,stripe,[s*.555,y-.03,-.12],[.03,.03,.13],head);
  part(sphere,fur,[0,0,0],[.6,.55,.56],head);part(sphere,light,[0,-.17,-.47],[.32,.22,.2],head);part(sphere,pink,[0,-.05,-.63],[.08,.06,.05],head);
  const ears=[-1,1].map(s=>{const ear=new T.Group();ear.position.set(s*.32,.42,-.02);head.add(ear);part(cone,fur,[0,.2,0],[.22,.46,.18],ear).rotation.y=Math.PI/4;part(cone,pink,[0,.17,-.07],[.12,.3,.06],ear).rotation.y=Math.PI/4;ear.rotation.z=-s*.18;return ear;});
- for(const s of [-1,1]){part(sphere,iris,[s*.23,.1,-.49],[.12,.13,.07],head);part(sphere,pupil,[s*.23,.1,-.54],[.035,.1,.03],head);
+ for(const s of [-1,1]){part(sphere,iris,[s*.23,.1,-.48],[.14,.155,.08],head);part(sphere,pupil,[s*.23,.1,-.545],[.06,.12,.03],head);part(sphere,shine,[s*.255,.155,-.57],[.032,.036,.014],head);part(sphere,light,[s*.13,-.2,-.6],[.15,.11,.1],head);
   for(const tilt of [-.12,0,.12]){const w=part(limb,whisker,[s*.42,-.14+tilt*.3,-.52],[.008,.5,.008],head);w.rotation.z=s*(Math.PI/2-tilt);}}
  // Legs hang from the shoulders and hips; each has a light paw.
  const legs=[[-.36,-.8],[.36,-.8],[-.36,.95],[.36,.95]].map(([x,z])=>{const hip=new T.Group();hip.position.set(x,1.12,z);body.add(hip);
   part(limb,fur,[0,-.45,0],[.17,.9,.17],hip);part(sphere,light,[0,-.98,-.06],[.2,.14,.26],hip);return hip;});
  // The tail: a chain of shrinking segments with round joints, each turning a little further, so it curls and sways.
  const tail=[];let joint=new T.Group();joint.position.set(0,1.45,1.5);body.add(joint);
- for(let i=0;i<7;i++){const r=.16-i*.013;part(taper,fur,[0,.19,0],[r,.38,r],joint);part(sphere,fur,[0,0,0],[r,r,r],joint);tail.push(joint);const next=new T.Group();next.position.set(0,.38,0);joint.add(next);joint=next;}
+ for(let i=0;i<7;i++){const r=.16-i*.013;part(taper,i%2?stripe:fur,[0,.19,0],[r,.38,r],joint);part(sphere,fur,[0,0,0],[r,r,r],joint);tail.push(joint);const next=new T.Group();next.position.set(0,.38,0);joint.add(next);joint=next;}
  part(sphere,fur,[0,.05,0],[.09,.12,.09],joint);
  // Skin logos (logos: skin name -> material; the KIWI car's logo for the KIWI skin), hidden until that skin is chosen: one on
  // each flank, a strip bent round the body 2 cm off the fur, reading tail to head on the right and head to tail on the
@@ -30,9 +34,9 @@ export function createCat(T,{logos={}}={}){
  for(const [name,material] of Object.entries(logos))skins[name]=[-1,1].map(s=>{const g=new T.PlaneGeometry(1.3,.42,16,4),p=g.attributes.position;
   for(let i=0;i<p.count;i++){const y=1.3+p.getY(i),z=.3-s*p.getX(i),e=1-((y-1.25)/.66)**2-((z-.15)/1.45)**2;p.setXYZ(i,s*(.72*Math.sqrt(Math.max(0,e))+.02),y,z);}
   g.computeVertexNormals();const m=new T.Mesh(g,material);m.name=name+' logo';m.visible=false;body.add(m);return m;});
- let phase=0;
+ let phase=0;const hsl={h:0,s:0,l:0};
  function update(dt,speed,time,colour){
-  if(colour)fur.color.copy(colour);
+  if(colour){fur.color.copy(colour);colour.getHSL(hsl);stripe.color.setHSL(hsl.h,hsl.s,hsl.l<.2?hsl.l+.09:hsl.l*.55);}
   const run=Math.min(1,speed/6),amp=.2+.7*Math.min(1,speed/14);phase+=dt*(1.5+speed*.42);
   // Bounding gallop: the front pair and the hind pair each move nearly together, half a stride apart.
   const swing=[0,.3,Math.PI,Math.PI+.3].map(o=>Math.sin(phase+o)*amp*run);legs.forEach((leg,i)=>{leg.rotation.x=swing[i];});

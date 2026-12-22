@@ -21,7 +21,7 @@ export function createEngine({ canvas }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(42, 1, .3, 240);
   const look = createLook({ T, renderer, scene });
-  const kit = createKit(T);
+  const kit = createKit(T), fx = createFx(T, scene), snowfall = createSnowfall(T, scene), buffer = new T.Vector2(); let smokes = [], smokeT = 0;
   const sofia = new Actor(T, 'sofia'); scene.add(sofia.group);
   const party = createParty(T, scene);
   const actors = {};
@@ -60,10 +60,12 @@ export function createEngine({ canvas }) {
     }
     levelWeld = null;
     for (const n of npcs) scene.remove(n.actor.group);
+    fx.clear(); smokes = [];
     sunYaw = 0; colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
   function load(def, opts = {}) {
     clear();
+    const winter = !def.interior && isWinter(); kit.season(winter, isChristmas()); look.setWinter(winter);
     levelGroup = new T.Group(); levelGroup.name = def.id; scene.add(levelGroup);
     const ctx = {
       T, kit, group: levelGroup, scene, sofia, engine: api,
@@ -77,6 +79,7 @@ export function createEngine({ canvas }) {
     level = def; levelInfo = def.build(ctx) || {};
     // What stands still in the place is drawn as one (batch.js). What slides or is moved child by child is left as it is.
     for (const it of interactables) if (it.slide) it.slide.userData.live = true;
+    smokes = []; if (winter) { levelGroup.updateMatrixWorld(true); levelGroup.traverse(o => { if (o.name === 'skorstein') smokes.push(o.getWorldPosition(new T.Vector3())); }); }
     levelWeld = weld(T, levelGroup, { mix: m => kit.shared.has(m) });
     bounds = levelInfo.bounds || bounds;
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
@@ -314,7 +317,7 @@ export function createEngine({ canvas }) {
     stride += moved; if (stride < (running ? .7 : .55)) return; stride = 0; foot = -foot;
     if (foot > 0) sfx.step(level?.interior ? 'wood' : 'grass'); // a soft footstep every other foot
     if (level?.interior) return;
-    const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
+    const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: kit.winter ? '#ffffff' : '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
     const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);
     scene.add(m); puffList.push({ m, t: 0, s: running ? .16 : .1 });
   }
@@ -434,13 +437,17 @@ export function createEngine({ canvas }) {
     stepGlows(time); stepPointer(time);
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw, time);
-    kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
+    kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night); kit.blink(time);
+    // The snow in the air, the smoke from the chimneys in winter, and all the small things that fly about.
+    const outdoors = !!level && !level.interior, resY = renderer.getDrawingBufferSize(buffer).y; snowfall.step(time, camera, outdoors && kit.winter && drawing, resY, 1 - L.night * .35);
+    if (outdoors && smokes.length && (smokeT -= dt) < 0) { smokeT = .3; for (const s of smokes) if (s.distanceTo(camera.position) < 34) fx.emit('puff', s.x, s.y, s.z, { v: [.35, .9, 0], spread: .12, life: 3.4, size: .8, grow: 2.2, colour: '#eef1f6', alpha: .5 }); }
+    fx.step(dt, resY, 1 - L.night * .3);
     if (drawing) renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
 
   const api = {
-    T, renderer, scene, camera, look, kit, sofia, party, actor, actors, load,
+    T, renderer, scene, camera, look, kit, fx, sofia, party, actor, actors, load,
     get level() { return level; }, get info() { return levelInfo; }, get npcs() { return npcs; }, get things() { return interactables; }, get near() { return nearList; }, get time() { return time; },
     walkTo, stop, screen, resolve, blocked,
     get walking() { return !!target; }, get running() { return !!target && running; },

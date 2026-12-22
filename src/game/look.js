@@ -45,7 +45,7 @@ function createSky(T) {
         if (flat_ > .5) { float k = smoothstep(.45, 1., gl_FragCoord.y / resY); gl_FragColor = vec4(mix(hor, top, k), 1.); }
         else {
           vec3 v = normalize(d); float h = v.y;
-          vec3 c = mix(hor, top, smoothstep(0., .5, h));
+          vec3 c = mix(hor, top, smoothstep(-.04, .34, h));
           float s = max(dot(v, sunD), 0.), day = 1. - night;
           c += sunC * day * (pow(s, 6.) * .12 + pow(s, 60.) * .3); c = mix(c, vec3(1., .98, .9), day * smoothstep(.9985, .9992, s));
           if (h > .0) {
