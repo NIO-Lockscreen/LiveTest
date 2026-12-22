@@ -500,7 +500,7 @@ export const LAKE = {
 function farmFacade(kit, T, g) {
   const H = kit.house(g, { x: -2, z: -6.5, w: 10, d: 6.5, h: 4, wall: '#b8382e', roof: '#5e636b', trim: '#ffffff', door: '#7a2a22', windows: 2, roofH: 3, chimney: false, boards: true });
   H.hinge.visible = false;
-  kit.box(3.2, 3, .14, '#ffffff', -2, 0, -3.2, g);
+  kit.box(3.2, 3, .14, '#3b1c17', -2, 0, -3.22, g); for (const s of [-1, 1]) kit.box(.2, 3, .1, '#ffffff', -2 + s * 1.5, 0, -3.14, g); kit.box(3.2, .3, .1, '#ffffff', -2, 2.7, -3.14, g); // dark inside, in a white frame
   // The big barn door slides to the side (poke with its own fn).
   const bd = new T.Group(); bd.position.set(-2, 0, -3.12); g.add(bd);
   kit.box(2.8, 2.6, .16, '#7a2a22', 0, 0, 0, bd); kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = .75; kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = -.75;

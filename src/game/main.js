@@ -354,6 +354,12 @@ function throughDoor() {
   s.pos.set(to.x - dx / d * back, 0, to.z - dz / d * back); s.heading = Math.atan2(-dx, -dz); engine.party.reset(s.pos, s.heading + Math.PI);
   engine.walkTo(to.x, to.z, null, .1, { direct: true });
 }
+// Through the door: the camera follows her in, the picture closes round her, and opens on the other side with the camera close to her, drawing back
+// to show the new room (or the town) as she walks out of the doorway.
+async function intoRoom(enter) {
+  engine.dolly(1, .5, 900); await wait(420);
+  await ui.fade(() => { enter(); engine.dolly(.5, .5, 1); throughDoor(); }, () => engine.dolly(.5, 1, 1100));
+}
 GAME.goIn = async def => {
   if (busy || doorBusy) return;
   if (isNight() && def.outer !== 'hjem') return closedNow();
@@ -365,7 +371,7 @@ GAME.goIn = async def => {
     const L = engine.npcs.find(n => n.id === 'ludvig');
     if (L) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
   }
-  await wait(420); await ui.fade(() => { enterPlace(def); throughDoor(); });
+  await intoRoom(() => enterPlace(def));
   doorBusy = false; engine.setInput(true);
   if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
 };
@@ -374,7 +380,7 @@ GAME.goOutside = async () => {
   if (busy || doorBusy) return;
   doorBusy = true; sfx.door(); engine.setInput(false);
   const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true });
-  const from = engine.level; await wait(420); await ui.fade(() => { enterPlace(place, from?.exitAt || 'exit'); throughDoor(); });
+  const from = engine.level; await intoRoom(() => enterPlace(place, from?.exitAt || 'exit'));
   doorBusy = false; engine.setInput(true);
 };
 

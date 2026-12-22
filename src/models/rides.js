@@ -173,7 +173,7 @@ export function createUnicorn(T,{logos={}}={}){
  put(hornGeo,gold,horn);
  const helix=[];for(let i=0;i<=40;i++){const u=i/40,r=.08*(1-u*.96)+.008,f=u*Math.PI*2*3.2;helix.push(V(Math.cos(f)*r,u*hornLen*.96,Math.sin(f)*r));}
  horn.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(helix),90,.011,5,false),goldDark));
- const star=new T.Group();star.position.set(.02,hornLen+.1,-.1);horn.add(star);const oct=new T.OctahedronGeometry(1);
+ const star=new T.Group();star.position.set(0,hornLen+.02,0);horn.add(star);const oct=new T.OctahedronGeometry(1);
  for(const sc of [[.15,.035,.035],[.035,.15,.035],[.035,.035,.15]])part(oct,spark,[0,0,0],sc,star);
  head.rotation.x=pitch;head.scale.setScalar(1.25);
  // ---- The mane: six locks (one in each colour) follow the neck down each side from the crest, lifting off it toward their ends; a forelock falls between the ears and the horn ----

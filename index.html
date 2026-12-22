@@ -315,13 +315,15 @@ body.standalone .fsbtn{display:none!important;}
 #grown select,#grown input[type=number]{font-size:20px;font-family:inherit;border-radius:12px;border:2px solid #e0cfae;padding:6px 10px;background:#fffdf6;}
 #grown .small{font-size:15px;color:var(--ink2);font-weight:600;}
 
+/* Between the clock and the counters there is less room on a narrow screen (an iPad held upright). */
+@media (max-width:1000px){#placeName{left:calc(50% - 68px);font-size:21px;letter-spacing:.5px;padding:8px 13px;}}
+@media (max-width:780px),(max-height:520px){#placeName{display:none;}}
 @media (max-width:700px),(max-height:520px){
   .pill{font-size:18px;padding:6px 12px;} #clockTime{font-size:22px;} #dayBar{width:110px;}
   .act{font-size:22px;padding:10px 20px;} .act .e{font-size:28px;}
   #drivehud .jump,#drivehud .super{width:112px;height:112px;} #drivehud .jump{font-size:25px;} #drivehud .super{font-size:17px;} #drivehud .super .e{font-size:40px;} #drivehud .super .ring{-webkit-mask:radial-gradient(circle,transparent 42px,#000 43px);mask:radial-gradient(circle,transparent 42px,#000 43px);} #drivehud .horn{width:74px;height:74px;font-size:14px;} #drivehud .horn .e{font-size:24px;} #drivehud .side{right:16px;bottom:calc(18px + var(--safe-b));gap:12px;} #drivehud .super{left:16px;bottom:calc(18px + var(--safe-b));}
   .roundbtn{width:44px;height:44px;font-size:22px;}
   .panel h2{font-size:24px;} .card .e{font-size:42px;} .card .t{font-size:20px;}
-  #placeName{display:none;}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 </style>
@@ -1052,7 +1054,7 @@ function createUnicorn(T,{logos={}}={}){
  put(hornGeo,gold,horn);
  const helix=[];for(let i=0;i<=40;i++){const u=i/40,r=.08*(1-u*.96)+.008,f=u*Math.PI*2*3.2;helix.push(V(Math.cos(f)*r,u*hornLen*.96,Math.sin(f)*r));}
  horn.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(helix),90,.011,5,false),goldDark));
- const star=new T.Group();star.position.set(.02,hornLen+.1,-.1);horn.add(star);const oct=new T.OctahedronGeometry(1);
+ const star=new T.Group();star.position.set(0,hornLen+.02,0);horn.add(star);const oct=new T.OctahedronGeometry(1);
  for(const sc of [[.15,.035,.035],[.035,.15,.035],[.035,.035,.15]])part(oct,spark,[0,0,0],sc,star);
  head.rotation.x=pitch;head.scale.setScalar(1.25);
  // ---- The mane: six locks (one in each colour) follow the neck down each side from the crest, lifting off it toward their ends; a forelock falls between the ears and the horn ----
@@ -1962,12 +1964,12 @@ function createUniverse({T,scene,max=72,rate=16}){
  const pair=(a,b)=>[new T.Color(a),new T.Color(b)],PLANETS=[pair('#ffb14d','#e8703a'),pair('#57c8ff','#2f6fe0'),pair('#ff8fc8','#c94f9e'),pair('#8ee07a','#3f9e6a'),pair('#c9a2ff','#7d52d6'),pair('#ff7a6b','#b83a4e')],STARS=['#ffe27a','#9fd8ff','#ffb3ea','#c9b0ff','#ffffff'].map(c=>pair(c,c)),MOON=pair('#e9e6dc','#a9a59b');
  // The three that circle round the car: how far out, how high, how fast and how big, and where in the circle they start.
  const ROUND=[{k:2,c:PLANETS[0],r:2.55,y:2.35,v:.85,s:.52,a:0},{k:1,c:PLANETS[1],r:2.35,y:1.7,v:.85,s:.4,a:2.1},{k:1,c:PLANETS[2],r:2.45,y:2.05,v:.85,s:.34,a:4.2}];
- const bits=[],pool=[],was={x:0,z:0,set:false};let on=false,carry=0,seed=7,time=0,shown=0;
+ const bits=[],pool=[],was={x:0,z:0,set:false};let on=false,carry=0,seed=7,time=0,shown=0,rest=1;
  const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
  function clear(){while(bits.length)pool.push(bits.pop());quad.instanceCount=0;mesh.visible=false;carry=0;was.set=false;shown=0;band.clear();}
  function setOn(value){if(!!value===on)return;on=!!value;clear();band.setOn(on);}
  function put(n,x,y,z,s,k,id,a,face,c){place.setXYZW(n,x,y,z,s);kind.setXYZW(n,k,id,a,face);tone.setXYZ(n,c[0].r,c[0].g,c[0].b);deep.setXYZ(n,c[1].r,c[1].g,c[1].b);}
- function update(dt,pos,facing,light=1,lift=0){
+ function update(dt,pos,facing,light=1,lift=0,top=1.5){ // top: how high the ride is
   if(!on)return;time+=dt;milk.uniforms.time.value=sky.uniforms.time.value=time;milk.uniforms.light.value=light;sky.uniforms.light.value=light;
   band.update(dt,pos,facing);band.mesh.position.y=lift*.8;
   const h=Math.hypot(facing.x,facing.z)||1,fx=facing.x/h,fz=facing.z/h;let vx=was.set?(pos.x-was.x)/Math.max(dt,.004):0,vz=was.set?(pos.z-was.z)/Math.max(dt,.004):0;const v=Math.hypot(vx,vz);if(v>45)vx=vz=0;was.x=pos.x;was.z=pos.z;was.set=true;
@@ -1976,8 +1978,9 @@ function createUniverse({T,scene,max=72,rate=16}){
    b.x=pos.x-fx*2.3-fz*side;b.y=.35+lift*.8+rnd()*.7;b.z=pos.z-fz*2.3+fx*side;const f=.35+rnd()*.4;b.vx=vx*f+(rnd()-.5)*1.3;b.vy=.5+rnd()*1;b.vz=vz*f+(rnd()-.5)*1.3;bits.push(b);}
   let n=0;for(let i=0;i<bits.length;i++){const b=bits[i];b.age+=dt;if(b.age>=b.life){pool.push(b);continue;}bits[n]=b;const d=Math.exp(-dt*.9);b.vx*=d;b.vz*=d;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;const f=b.age/b.life,k=Math.min(1,b.age*4);
    put(n++,b.x+Math.sin(b.age*2+b.ph)*.1,b.y,b.z,b.s*(1-Math.pow(1-k,3))*(f>.75?1-(f-.75)*2.4:1),b.k,b.id,f>.7?(1-f)/.3:1,0,b.c);}
-  bits.length=n;shown=Math.min(1,shown+dt*1.6);const grow=1-Math.pow(1-shown,3);
-  for(const o of ROUND){const a=time*o.v+o.a;put(n++,pos.x+Math.cos(a)*o.r,o.y+lift+Math.sin(a*2+o.a)*.28,pos.z+Math.sin(a)*o.r,o.s*grow,o.k,o.a*.13+.1,1,1,o.c);}
+  bits.length=n;rest+=((v>1?0:1)-rest)*(1-Math.exp(-dt*2)); // parked: they circle higher up and closer in, clear of Sofia beside the car
+  shown=Math.min(1,shown+dt*1.6);const grow=1-Math.pow(1-shown,3);
+  for(const o of ROUND){const a=time*o.v+o.a;const R=o.r*(1-.38*rest);put(n++,pos.x+Math.cos(a)*R,o.y+lift+Math.sin(a*2+o.a)*.28+(top-.4)*rest,pos.z+Math.sin(a)*R,o.s*grow,o.k,o.a*.13+.1,1,1,o.c);}
   quad.instanceCount=n;mesh.visible=true;for(const a of [place,kind,tone,deep]){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}
  }
  return {setOn,update,clear,mesh,band,bits,isOn:()=>on};
@@ -3650,7 +3653,7 @@ function createTractor(T, { logos = {} } = {}) {
   box(1.3, 1.25, .03, glass, 0, 2.05, .15); box(1.3, 1.25, .03, glass, 0, 2.05, 1.35); for (const s of [-1, 1]) box(.03, 1.25, 1.1, glass, s * .68, 2.05, .75);
   box(.36, .16, .36, dark, 0, 1.4, 1); add(roundBox(T, .62, .16, .55, .06), mat('#3a4654'), 0, 1.5, 1); add(roundBox(T, .62, .62, .14, .06), mat('#3a4654'), 0, 1.8, 1.27);
   const seat = new T.Group(); seat.position.set(0, 1.57, .98); body.add(seat); // the top of the seat cushion: where the driver sits
-  const wheelSteer = add(new T.TorusGeometry(.17, .025, 6, 16), dark, 0, 1.95, .45); wheelSteer.rotation.x = -1.1; box(.04, .5, .04, dark, 0, 1.76, .38).rotation.x = .42; box(.24, .4, .16, dark, 0, 1.5, .24);
+  const wheelSteer = add(new T.TorusGeometry(.17, .025, 6, 16), dark, 0, 1.95, .45); wheelSteer.rotation.x = -1.1; box(.33, .045, .025, dark, 0, 1.95, .45).rotation.x = -1.1; box(.04, .5, .04, dark, 0, 1.76, .38).rotation.x = .42; box(.24, .4, .16, dark, 0, 1.5, .24);
   // Mudguards over the rear wheels, and the exhaust pipe up beside the bonnet.
   paint.side = T.DoubleSide;
   for (const s of [-1, 1]) { const g = add(new T.CylinderGeometry(1, 1, .5, 18, 1, true, 0, Math.PI), paint, s * .95, .85, .75); g.rotation.z = Math.PI / 2; } // the upper half of a ring over each wheel
@@ -4332,6 +4335,11 @@ function createEngine({ canvas }) {
     await new Promise(r => setTimeout(r, ms + 30)); xf.style.display = 'none';
   }
 
+  // Through a door the camera goes along: it closes in on her as she walks into the doorway, and draws back from her in the new room (main.js).
+  // near is how close it is just now: 1 is where it always stands, .5 is half way in to her.
+  const camAt = new T.Vector3(), dl = { a: 1, b: 1, t: 1, ms: 1, near: 1 };
+  function dolly(a, b, ms) { Object.assign(dl, { a, b, ms, t: 0, near: a }); }
+  function stepDolly(dt) { if (dl.t >= 1) return; dl.t = Math.min(1, dl.t + dt * 1000 / dl.ms); const k = dl.b > dl.a ? 1 - Math.pow(1 - dl.t, 3) : dl.t * dl.t * (3 - 2 * dl.t); dl.near = dl.a + (dl.b - dl.a) * k; }
   const tmpC = new T.Vector3();
   function placeCamera(k) {
     if (camOverride) return;
@@ -4341,8 +4349,9 @@ function createEngine({ canvas }) {
     camTarget.lerp(tmpC.set(tx, 1, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
     const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
-    camera.position.lerp(tmpC.set(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
-    camera.lookAt(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 + f.z);
+    if (dl.near === 1) camAt.copy(camera.position);
+    camAt.lerp(tmpC.set(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
+    tmpC.set(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 * dl.near + f.z); camera.position.copy(camAt).sub(tmpC).multiplyScalar(dl.near).add(tmpC); camera.lookAt(tmpC);
   }
 
   // Quality steps down by itself if the frame rate stays low (a slower iPad): first the resolution and the finest shadows, then the shadows
@@ -4428,7 +4437,7 @@ function createEngine({ canvas }) {
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.
     stepGlows(time); stepPointer(time);
-    if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
+    if (camOverride) camOverride(camera, dt, time); else { stepDolly(dt); placeCamera(Math.min(1, dt * 4)); }
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw, time);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night); kit.blink(time);
     // The snow in the air, the smoke from the chimneys in winter, and all the small things that fly about.
@@ -4455,7 +4464,7 @@ function createEngine({ canvas }) {
     // the nearest free point to the end (play.js: the children going from toy to toy).
     findWay(x0, z0, x1, z1) { const p = plan(x0, z0, x1, z1); return p ? [...p.route.map(q => ({ x: q.x, z: q.z })), { x: p.end.x, z: p.end.z }] : [{ x: x1, z: z1 }]; },
     setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
-    crossfade,
+    crossfade, dolly,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },
     // Who the friends follow: Sofia (null), or the car on the drive.
     setLeader(obj, opts = {}, still = () => true) { leader = obj; leaderOpts = opts; leaderStill = still; },
@@ -4604,13 +4613,14 @@ function createUI(engine) {
     for (let i = 0; i < n; i++) bits.push({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .45, vx: (Math.random() - .5) * 900, vy: -300 - Math.random() * 700, r: Math.random() * 6, vr: (Math.random() - .5) * 12, c: cols[i % cols.length], s: 6 + Math.random() * 7, t: 0 });
     if (!running) { running = true; let lt = performance.now(); const go = now => { const dt = Math.min(.05, (now - lt) / 1000); lt = now; cq.clearRect(0, 0, cc.width, cc.height); bits = bits.filter(b => (b.t += dt) < 3 && b.y < cc.height + 40); for (const b of bits) { b.vy += 900 * dt; b.vx *= .99; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; cq.save(); cq.translate(b.x, b.y); cq.rotate(b.r); cq.fillStyle = b.c; cq.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .66); cq.restore(); } if (bits.length) requestAnimationFrame(go); else { running = false; cq.clearRect(0, 0, cc.width, cc.height); } }; requestAnimationFrame(go); }
   }
-  // Between places: a circle closes on Sofia, and opens again round her where she is now.
+  // Between places: a circle closes on Sofia, and opens again round her where she is now. It opens only when the new place has been drawn a couple of
+  // times (the first picture of a place is the slow one), so the opening itself never stutters. after: done as it opens.
   function irisAt() {
     const f = $('fade'), s = engine.sofia.pos; engine.camera.updateMatrixWorld();
     const p = engine.sofia.group.visible ? engine.screen(s.x, 1, s.z) : { x: innerWidth / 2, y: innerHeight * .55, behind: false }; // (in the car: round the middle)
     f.style.setProperty('--x', (p.behind ? innerWidth / 2 : clamp(p.x, 0, innerWidth)) + 'px'); f.style.setProperty('--y', (p.behind ? innerHeight / 2 : clamp(p.y, 0, innerHeight)) + 'px');
   }
-  async function fade(fn) { irisAt(); $('fade').classList.add('on'); await wait(480); await fn?.(); await wait(80); irisAt(); $('fade').classList.remove('on'); await wait(300); }
+  async function fade(fn, after = null) { irisAt(); $('fade').classList.add('on'); await wait(480); await fn?.(); await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))), wait(900)]); irisAt(); $('fade').classList.remove('on'); after?.(); await wait(300); }
 
   return { talk, closeTalk, emote, word, tick, setActions, hint, hideHint, toast, arrive, banner, panel, closePanel, confetti, fade, get talking() { return live.size > 0; } };
 }
@@ -7579,7 +7589,7 @@ const LAKE = {
 function farmFacade(kit, T, g) {
   const H = kit.house(g, { x: -2, z: -6.5, w: 10, d: 6.5, h: 4, wall: '#b8382e', roof: '#5e636b', trim: '#ffffff', door: '#7a2a22', windows: 2, roofH: 3, chimney: false, boards: true });
   H.hinge.visible = false;
-  kit.box(3.2, 3, .14, '#ffffff', -2, 0, -3.2, g);
+  kit.box(3.2, 3, .14, '#3b1c17', -2, 0, -3.22, g); for (const s of [-1, 1]) kit.box(.2, 3, .1, '#ffffff', -2 + s * 1.5, 0, -3.14, g); kit.box(3.2, .3, .1, '#ffffff', -2, 2.7, -3.14, g); // dark inside, in a white frame
   // The big barn door slides to the side (poke with its own fn).
   const bd = new T.Group(); bd.position.set(-2, 0, -3.12); g.add(bd);
   kit.box(2.8, 2.6, .16, '#7a2a22', 0, 0, 0, bd); kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = .75; kit.box(2.6, .12, .05, '#ffffff', 0, 1.3, .09, bd).rotation.z = -.75;
@@ -7810,6 +7820,7 @@ const __m_game_vehicle_js=(function(){
 
 // size: the shadow's width and length. sit: how Sofia sits, in a seat or astride the saddle. lean: how far it leans over in a turn. rear: where
 // the dust comes from. gift: what it throws when it uses its power.
+const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2 }; // how high a ride is, where the planets of the universe trail circle
 const SPEC = {
   car: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '⚡', wheels: true, lights: true }, taxi: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '🪙', wheels: true, lights: true },
   firetruck: { size: [2.5, 5.8], lean: .035, rear: 1.9, gift: '💧', wheels: true, lights: true }, tractor: { size: [2.5, 4.6], lean: .04, rear: 1, gift: '🌽', lights: true, sit: 1.6 },
@@ -7937,7 +7948,7 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
       // How fast it turns, and from that the lean, the front wheels and the dip of the nose.
       let dh = heading - lastH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); lastH = heading; const ease = k => 1 - Math.exp(-dt * k);
       turn += (clamp(dh / Math.max(dt, .004) * (pos ? .55 : 0), -1, 1) - turn) * ease(6); roll += ((S.air || !S.wheels ? 1 : -1) * turn * S.lean - roll) * ease(5); pitch += ((gas * .06) - pitch) * ease(5);
-      trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
+      trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly, TALL[model] || 1.5); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
       if (r) { r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
       if (riding) { poseRider(dt, time, run); if (model === 'spider') girls.spider.girl.weld?.step(); }
@@ -8724,6 +8735,12 @@ function throughDoor() {
   s.pos.set(to.x - dx / d * back, 0, to.z - dz / d * back); s.heading = Math.atan2(-dx, -dz); engine.party.reset(s.pos, s.heading + Math.PI);
   engine.walkTo(to.x, to.z, null, .1, { direct: true });
 }
+// Through the door: the camera follows her in, the picture closes round her, and opens on the other side with the camera close to her, drawing back
+// to show the new room (or the town) as she walks out of the doorway.
+async function intoRoom(enter) {
+  engine.dolly(1, .5, 900); await wait(420);
+  await ui.fade(() => { enter(); engine.dolly(.5, .5, 1); throughDoor(); }, () => engine.dolly(.5, 1, 1100));
+}
 GAME.goIn = async def => {
   if (busy || doorBusy) return;
   if (isNight() && def.outer !== 'hjem') return closedNow();
@@ -8735,7 +8752,7 @@ GAME.goIn = async def => {
     const L = engine.npcs.find(n => n.id === 'ludvig');
     if (L) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
   }
-  await wait(420); await ui.fade(() => { enterPlace(def); throughDoor(); });
+  await intoRoom(() => enterPlace(def));
   doorBusy = false; engine.setInput(true);
   if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
 };
@@ -8744,7 +8761,7 @@ GAME.goOutside = async () => {
   if (busy || doorBusy) return;
   doorBusy = true; sfx.door(); engine.setInput(false);
   const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true });
-  const from = engine.level; await wait(420); await ui.fade(() => { enterPlace(place, from?.exitAt || 'exit'); throughDoor(); });
+  const from = engine.level; await intoRoom(() => enterPlace(place, from?.exitAt || 'exit'));
   doorBusy = false; engine.setInput(true);
 };
 

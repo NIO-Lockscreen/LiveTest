@@ -8,6 +8,7 @@
 
 // size: the shadow's width and length. sit: how Sofia sits, in a seat or astride the saddle. lean: how far it leans over in a turn. rear: where
 // the dust comes from. gift: what it throws when it uses its power.
+const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2 }; // how high a ride is, where the planets of the universe trail circle
 const SPEC = {
   car: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '⚡', wheels: true, lights: true }, taxi: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '🪙', wheels: true, lights: true },
   firetruck: { size: [2.5, 5.8], lean: .035, rear: 1.9, gift: '💧', wheels: true, lights: true }, tractor: { size: [2.5, 4.6], lean: .04, rear: 1, gift: '🌽', lights: true, sit: 1.6 },
@@ -135,7 +136,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
       // How fast it turns, and from that the lean, the front wheels and the dip of the nose.
       let dh = heading - lastH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); lastH = heading; const ease = k => 1 - Math.exp(-dt * k);
       turn += (clamp(dh / Math.max(dt, .004) * (pos ? .55 : 0), -1, 1) - turn) * ease(6); roll += ((S.air || !S.wheels ? 1 : -1) * turn * S.lean - roll) * ease(5); pitch += ((gas * .06) - pitch) * ease(5);
-      trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
+      trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly, TALL[model] || 1.5); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
       if (r) { r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
       if (riding) { poseRider(dt, time, run); if (model === 'spider') girls.spider.girl.weld?.step(); }

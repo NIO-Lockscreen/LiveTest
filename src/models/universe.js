@@ -54,12 +54,12 @@ export function createUniverse({T,scene,max=72,rate=16}){
  const pair=(a,b)=>[new T.Color(a),new T.Color(b)],PLANETS=[pair('#ffb14d','#e8703a'),pair('#57c8ff','#2f6fe0'),pair('#ff8fc8','#c94f9e'),pair('#8ee07a','#3f9e6a'),pair('#c9a2ff','#7d52d6'),pair('#ff7a6b','#b83a4e')],STARS=['#ffe27a','#9fd8ff','#ffb3ea','#c9b0ff','#ffffff'].map(c=>pair(c,c)),MOON=pair('#e9e6dc','#a9a59b');
  // The three that circle round the car: how far out, how high, how fast and how big, and where in the circle they start.
  const ROUND=[{k:2,c:PLANETS[0],r:2.55,y:2.35,v:.85,s:.52,a:0},{k:1,c:PLANETS[1],r:2.35,y:1.7,v:.85,s:.4,a:2.1},{k:1,c:PLANETS[2],r:2.45,y:2.05,v:.85,s:.34,a:4.2}];
- const bits=[],pool=[],was={x:0,z:0,set:false};let on=false,carry=0,seed=7,time=0,shown=0;
+ const bits=[],pool=[],was={x:0,z:0,set:false};let on=false,carry=0,seed=7,time=0,shown=0,rest=1;
  const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
  function clear(){while(bits.length)pool.push(bits.pop());quad.instanceCount=0;mesh.visible=false;carry=0;was.set=false;shown=0;band.clear();}
  function setOn(value){if(!!value===on)return;on=!!value;clear();band.setOn(on);}
  function put(n,x,y,z,s,k,id,a,face,c){place.setXYZW(n,x,y,z,s);kind.setXYZW(n,k,id,a,face);tone.setXYZ(n,c[0].r,c[0].g,c[0].b);deep.setXYZ(n,c[1].r,c[1].g,c[1].b);}
- function update(dt,pos,facing,light=1,lift=0){
+ function update(dt,pos,facing,light=1,lift=0,top=1.5){ // top: how high the ride is
   if(!on)return;time+=dt;milk.uniforms.time.value=sky.uniforms.time.value=time;milk.uniforms.light.value=light;sky.uniforms.light.value=light;
   band.update(dt,pos,facing);band.mesh.position.y=lift*.8;
   const h=Math.hypot(facing.x,facing.z)||1,fx=facing.x/h,fz=facing.z/h;let vx=was.set?(pos.x-was.x)/Math.max(dt,.004):0,vz=was.set?(pos.z-was.z)/Math.max(dt,.004):0;const v=Math.hypot(vx,vz);if(v>45)vx=vz=0;was.x=pos.x;was.z=pos.z;was.set=true;
@@ -68,8 +68,9 @@ export function createUniverse({T,scene,max=72,rate=16}){
    b.x=pos.x-fx*2.3-fz*side;b.y=.35+lift*.8+rnd()*.7;b.z=pos.z-fz*2.3+fx*side;const f=.35+rnd()*.4;b.vx=vx*f+(rnd()-.5)*1.3;b.vy=.5+rnd()*1;b.vz=vz*f+(rnd()-.5)*1.3;bits.push(b);}
   let n=0;for(let i=0;i<bits.length;i++){const b=bits[i];b.age+=dt;if(b.age>=b.life){pool.push(b);continue;}bits[n]=b;const d=Math.exp(-dt*.9);b.vx*=d;b.vz*=d;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;const f=b.age/b.life,k=Math.min(1,b.age*4);
    put(n++,b.x+Math.sin(b.age*2+b.ph)*.1,b.y,b.z,b.s*(1-Math.pow(1-k,3))*(f>.75?1-(f-.75)*2.4:1),b.k,b.id,f>.7?(1-f)/.3:1,0,b.c);}
-  bits.length=n;shown=Math.min(1,shown+dt*1.6);const grow=1-Math.pow(1-shown,3);
-  for(const o of ROUND){const a=time*o.v+o.a;put(n++,pos.x+Math.cos(a)*o.r,o.y+lift+Math.sin(a*2+o.a)*.28,pos.z+Math.sin(a)*o.r,o.s*grow,o.k,o.a*.13+.1,1,1,o.c);}
+  bits.length=n;rest+=((v>1?0:1)-rest)*(1-Math.exp(-dt*2)); // parked: they circle higher up and closer in, clear of Sofia beside the car
+  shown=Math.min(1,shown+dt*1.6);const grow=1-Math.pow(1-shown,3);
+  for(const o of ROUND){const a=time*o.v+o.a;const R=o.r*(1-.38*rest);put(n++,pos.x+Math.cos(a)*R,o.y+lift+Math.sin(a*2+o.a)*.28+(top-.4)*rest,pos.z+Math.sin(a)*R,o.s*grow,o.k,o.a*.13+.1,1,1,o.c);}
   quad.instanceCount=n;mesh.visible=true;for(const a of [place,kind,tone,deep]){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}
  }
  return {setOn,update,clear,mesh,band,bits,isOn:()=>on};

@@ -375,22 +375,77 @@ const PARTS = {
     if (await page.isVisible('#bannerOk')) await page.click('#bannerOk');
   } },
   // The drive to KIWI
+  // Every ride: all its parts hold together (nothing floats beside it), and what can be behind the car.
+  vehicles: { async run({ page, S, shot, check, errors, begin }) {
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'kiwi'), 'arrive'); s.vehicle.setHover(false); s.engine.setDrawing(false); });
+    const ids = await S(() => ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'tractor', 'pram', 'sleigh']), loose = [], bad = [];
+    for (const id of ids) {
+      // The triangles are split into the pieces that share corners. Two pieces hang together when they come within 3 to 6 cm of each other; then there may
+      // be only one lump. (The sleigh's second reindeer counts as its own: it walks by itself between the shafts.)
+      const r = await S(id => {
+        const { vehicle: v, engine } = window.sofiaby, T = engine.T, GAP = .03; v.setModel(id); v.setSkin(null); v.setRider(false); v.place(0, 0, 0); for (let i = 0; i < 3; i++) v.update(.016, 1 + i * .016);
+        const root = v.car.children[0].children[0], inv = (root.updateMatrixWorld(true), root.matrixWorld.clone().invert()), pieces = [], m = new T.Matrix4(), p = new T.Vector3(); let nan = false;
+        const top = n => { const u = Array.from({ length: n }, (_, i) => i), f = i => { while (u[i] !== i) i = u[i] = u[u[i]]; return i; }; return { f, join: (a, b) => { a = f(a); b = f(b); if (a !== b) u[a] = b; } }; };
+        (function walk(o) {
+          if (!o.visible) return;
+          if (o.isMesh && o.geometry.attributes.position && o.material.blending !== T.AdditiveBlending) {
+            const P = o.geometry.attributes.position, I = o.geometry.index, ids = new Map(), pts = [], at = []; m.multiplyMatrices(inv, o.matrixWorld);
+            for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(m); if (!(p.x + p.y + p.z < 1e9)) nan = true; const k = [p.x, p.y, p.z].map(q => Math.round(q * 2000)).join(); if (!ids.has(k)) { ids.set(k, pts.length); pts.push(p.toArray()); } at.push(ids.get(k)); }
+            const u = top(pts.length), n = I ? I.count : P.count, tri = []; for (let t = 0; t < n; t += 3) { const q = [0, 1, 2].map(j => at[I ? I.getX(t + j) : t + j]); tri.push(q); u.join(q[0], q[1]); u.join(q[1], q[2]); }
+            const by = new Map(); for (const q of tri) { if (q[0] === q[1] && q[1] === q[2]) continue; const k = u.f(q[0]); if (!by.has(k)) by.set(k, []); by.get(k).push(q.map(i => pts[i])); } pieces.push(...by.values());
+          }
+          o.children.forEach(walk);
+        })(root);
+        const key = (x, y, z) => (x + 400) * 640000 + (y + 400) * 800 + z + 400, grid = new Map(), u = top(pieces.length), cells = pieces.map((tris, i) => {
+          const seen = new Set(); for (const [A, B, C] of tris) { const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), n = Math.min(120, Math.max(1, Math.ceil(Math.max(d(A, B), d(B, C), d(A, C)) / GAP / .8))); for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) seen.add(key(...[0, 1, 2].map(j => Math.floor((A[j] * (n - a - b) + B[j] * a + C[j] * b) / n / GAP)))); }
+          for (const k of seen) { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); } return seen;
+        });
+        cells.forEach((seen, i) => { for (const k of seen) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of grid.get(k + a * 640000 + b * 800 + c) || []) u.join(i, j); });
+        return { lumps: new Set(pieces.map((_, i) => u.f(i))).size, n: pieces.length, nan };
+      }, id);
+      if (r.lumps > 1) loose.push(`${id} (${r.lumps})`); if (r.nan || r.n < 5) bad.push(id);
+    }
+    check(loose.length === 0, 'no ride has a part floating loose' + (loose.length ? ': ' + loose.join(', ') : '')); check(bad.length === 0, 'every ride is whole, with no broken shapes' + (bad.length ? ': ' + bad.join(', ') : ''));
+    await S(() => { const s = window.sofiaby; s.engine.setDrawing(true); s.vehicle.setModel('car'); s.vehicle.place(0, 9, 1.57); s.vehicle.setBehind('bubbles'); }); await page.waitForTimeout(2500); await shot('12-bubbles');
+    const has = name => S(name => { const m = window.sofiaby.engine.scene.getObjectByName(name); return m.visible ? m.geometry.instanceCount : 0; }, name);
+    check(await has('Såpebobler') > 3, 'soap bubbles come out behind the car');
+    await S(() => window.sofiaby.vehicle.setBehind('universe')); await page.waitForTimeout(2500); await shot('12-universe');
+    check(await has('Planeter') >= 3 && await has('Såpebobler') === 0, 'the universe: planets round the car, and the bubbles are gone');
+    await S(() => window.sofiaby.vehicle.setVisible(false)); check(await has('Planeter') === 0, 'nothing is left in the air when the car is put away');
+    check(await S(() => !document.getElementById('party')), 'the round friend icons are gone from the screen');
+  } },
+  // The drive: she steers, jumps and flies
   drive: { async run({ page, S, shot, check, errors, begin }) {
-    // Drive to KIWI: the first visit unlocks the KIWI paint.
+    // Drive to KIWI: the first visit unlocks the KIWI paint. It is also her third flight with SUPER, which gives the universe.
     await S(() => { const s = window.sofiaby; s.goTo(s.HOME); }); await page.waitForTimeout(800);
     if (await page.isVisible('#bannerOk')) await page.click('#bannerOk');
-    await S(() => window.sofiaby.engine.things.find(t => t.id === 'car').action()); await page.waitForTimeout(600);
-    await page.click('#panelBody .card:nth-child(2)'); await page.waitForTimeout(5000); await shot('06-drive');
-    await page.waitForFunction(() => window.sofiaby.SAVE.visits.kiwi === 1, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+    await S(() => { window.sofiaby.SAVE.flights = 2; window.sofiaby.engine.things.find(t => t.id === 'car').action(); }); await page.waitForTimeout(600);
+    await page.click('#panelBody .card:nth-child(2)');
+    await page.waitForFunction(() => { const h = document.getElementById('drivehud'); return h && !h.classList.contains('hidden'); }, null, { timeout: 20000 });
+    const across = () => S(() => { const s = window.sofiaby, c = s.vehicle.position; return s.engine.screen(c.x, 1, c.z).x / innerWidth; }), press = sel => S(q => document.querySelector(q).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), sel);
+    await page.mouse.move(1080, 300); await page.mouse.down(); await page.waitForTimeout(1100); const right = await across(); await shot('06-drive'); await page.mouse.move(100, 300); await page.waitForTimeout(1400); const left = await across(); await page.mouse.up();
+    check(right - left > .04, `the car goes where her finger is (right ${right.toFixed(2)}, left ${left.toFixed(2)})`);
+    // The treats she runs into fill the ring round SUPER. Then SUPER lifts the car off the road.
+    let flew = 0, hopped = 0, full = false; const t0 = Date.now();
+    while (Date.now() - t0 < 45000 && !await S(() => window.sofiaby.SAVE.visits.kiwi === 1)) {
+      const now = await S(() => ({ full: document.querySelector('#drivehud .super').classList.contains('full'), hud: !document.getElementById('drivehud').classList.contains('hidden'), air: window.sofiaby.vehicle.air, power: window.sofiaby.vehicle.powered }));
+      if (now.power) flew = Math.max(flew, now.air); else hopped = Math.max(hopped, now.air); full ||= now.full;
+      if (now.hud && !now.power) await press(now.full && hopped > .3 ? '#drivehud .super' : '#drivehud .jump'); const x = Math.floor((Date.now() - t0) / 900) % 2 ? 380 : 800; await page.mouse.move(x, 300); await page.mouse.down(); await page.mouse.move(x + 2, 300); await page.waitForTimeout(90); if (now.power && now.air > 2) await shot('06-super'); await page.mouse.up();
+    }
+    check(hopped > .3, 'HOPP lifts the car a little'); check(full, 'the treats fill the ring round SUPER'); check(flew > 2, `SUPER makes the car fly (${flew.toFixed(1)} m up)`);
+    await page.waitForTimeout(1500);
     await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.kiwi, null, { timeout: 8000 }).catch(() => { });
     check(await S(() => window.sofiaby.SAVE.visits.kiwi === 1 && !!window.sofiaby.SAVE.unlocked.kiwi), 'drove to KIWI and got the KIWI paint');
     check(await S(() => { const p = window.sofiaby.engine.sofia.pos; return Math.hypot(p.x + 9.5, p.z - 5.6) < 1.2; }), 'after the drive she stands by the car, where she got out');
     check(await S(() => getComputedStyle(document.getElementById('xfade')).display === 'none'), 'the cross-fade from the drive to the place is over');
+    check(await S(() => Object.values(window.sofiaby.SAVE.bag).some(n => n > 0)), 'some of the treats are in the bag');
     // The first-visit card must be on top and tappable, not hidden behind the black fade.
     await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 5000 }).catch(() => { });
     check(await S(() => !document.getElementById('fade').classList.contains('on')), 'the screen is not left black after arriving');
     let tapped = true; await page.click('#bannerOk', { timeout: 3000 }).catch(() => { tapped = false; });
     check(tapped, 'the KIWI card can be tapped away');
+    await page.waitForFunction(() => window.sofiaby.SAVE.unlocked.universe, null, { timeout: 5000 }).catch(() => { }); await page.waitForTimeout(700); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk'); await page.waitForTimeout(600);
+    check(await S(() => { const s = window.sofiaby; return s.SAVE.unlocked.universe && s.SAVE.behind === 'universe' && s.engine.input && s.engine.scene.getObjectByName('Planeter').visible; }), 'the third flight gives the universe behind the car');
     await shot('07-kiwi');
   } },
 };

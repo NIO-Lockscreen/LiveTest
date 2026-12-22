@@ -37,7 +37,7 @@ export function createTractor(T, { logos = {} } = {}) {
   box(1.3, 1.25, .03, glass, 0, 2.05, .15); box(1.3, 1.25, .03, glass, 0, 2.05, 1.35); for (const s of [-1, 1]) box(.03, 1.25, 1.1, glass, s * .68, 2.05, .75);
   box(.36, .16, .36, dark, 0, 1.4, 1); add(roundBox(T, .62, .16, .55, .06), mat('#3a4654'), 0, 1.5, 1); add(roundBox(T, .62, .62, .14, .06), mat('#3a4654'), 0, 1.8, 1.27);
   const seat = new T.Group(); seat.position.set(0, 1.57, .98); body.add(seat); // the top of the seat cushion: where the driver sits
-  const wheelSteer = add(new T.TorusGeometry(.17, .025, 6, 16), dark, 0, 1.95, .45); wheelSteer.rotation.x = -1.1; box(.04, .5, .04, dark, 0, 1.76, .38).rotation.x = .42; box(.24, .4, .16, dark, 0, 1.5, .24);
+  const wheelSteer = add(new T.TorusGeometry(.17, .025, 6, 16), dark, 0, 1.95, .45); wheelSteer.rotation.x = -1.1; box(.33, .045, .025, dark, 0, 1.95, .45).rotation.x = -1.1; box(.04, .5, .04, dark, 0, 1.76, .38).rotation.x = .42; box(.24, .4, .16, dark, 0, 1.5, .24);
   // Mudguards over the rear wheels, and the exhaust pipe up beside the bonnet.
   paint.side = T.DoubleSide;
   for (const s of [-1, 1]) { const g = add(new T.CylinderGeometry(1, 1, .5, 18, 1, true, 0, Math.PI), paint, s * .95, .85, .75); g.rotation.z = Math.PI / 2; } // the upper half of a ring over each wheel

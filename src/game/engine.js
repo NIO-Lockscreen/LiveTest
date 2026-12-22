@@ -339,6 +339,11 @@ export function createEngine({ canvas }) {
     await new Promise(r => setTimeout(r, ms + 30)); xf.style.display = 'none';
   }
 
+  // Through a door the camera goes along: it closes in on her as she walks into the doorway, and draws back from her in the new room (main.js).
+  // near is how close it is just now: 1 is where it always stands, .5 is half way in to her.
+  const camAt = new T.Vector3(), dl = { a: 1, b: 1, t: 1, ms: 1, near: 1 };
+  function dolly(a, b, ms) { Object.assign(dl, { a, b, ms, t: 0, near: a }); }
+  function stepDolly(dt) { if (dl.t >= 1) return; dl.t = Math.min(1, dl.t + dt * 1000 / dl.ms); const k = dl.b > dl.a ? 1 - Math.pow(1 - dl.t, 3) : dl.t * dl.t * (3 - 2 * dl.t); dl.near = dl.a + (dl.b - dl.a) * k; }
   const tmpC = new T.Vector3();
   function placeCamera(k) {
     if (camOverride) return;
@@ -348,8 +353,9 @@ export function createEngine({ canvas }) {
     camTarget.lerp(tmpC.set(tx, 1, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
     const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
-    camera.position.lerp(tmpC.set(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
-    camera.lookAt(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 + f.z);
+    if (dl.near === 1) camAt.copy(camera.position);
+    camAt.lerp(tmpC.set(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
+    tmpC.set(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 * dl.near + f.z); camera.position.copy(camAt).sub(tmpC).multiplyScalar(dl.near).add(tmpC); camera.lookAt(tmpC);
   }
 
   // Quality steps down by itself if the frame rate stays low (a slower iPad): first the resolution and the finest shadows, then the shadows
@@ -435,7 +441,7 @@ export function createEngine({ canvas }) {
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.
     stepGlows(time); stepPointer(time);
-    if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
+    if (camOverride) camOverride(camera, dt, time); else { stepDolly(dt); placeCamera(Math.min(1, dt * 4)); }
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw, time);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night); kit.blink(time);
     // The snow in the air, the smoke from the chimneys in winter, and all the small things that fly about.
@@ -462,7 +468,7 @@ export function createEngine({ canvas }) {
     // the nearest free point to the end (play.js: the children going from toy to toy).
     findWay(x0, z0, x1, z1) { const p = plan(x0, z0, x1, z1); return p ? [...p.route.map(q => ({ x: q.x, z: q.z })), { x: p.end.x, z: p.end.z }] : [{ x: x1, z: z1 }]; },
     setCamera(fn, focus = null) { camOverride = fn; camFocus = fn ? focus : null; },
-    crossfade,
+    crossfade, dolly,
     setFrame(k = 1, z = 0) { frameShift = { k, z }; },
     // Who the friends follow: Sofia (null), or the car on the drive.
     setLeader(obj, opts = {}, still = () => true) { leader = obj; leaderOpts = opts; leaderStill = still; },
