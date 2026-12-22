@@ -113,7 +113,16 @@ Femten stykker: bil, taxi, brannbil, traktor, barnevogn, rakett, ballong, nissen
 svingene, dupper når de bremser, svinger på forhjulene, klemmes når de lander, virvler opp snø eller støv og lyser på veien når det er mørkt. Hver har sin egen godbit
 i SUPER (fisk, bein, gaver, flammer …). Alt på dem henger sammen: røyktesten måler at ingen del svever løst.
 
+**De harde er litt gelé**: bilen, taxien, brannbilen, traktoren, barnevogna, raketten, sleden og ballongen heller utover i svingene med toppen etter, blir lange i hoppet, flate når de
+lander og gynger litt før de står stille. Hjulene blir på veien og henger ned i lufta. Hvor myke de er, står i `JELLY` i `vehicle.js`.
+
 **Såpeboblene** er klare i midten med regnbuefarger som flyter i kanten, blir blåst opp, duver oppover og sprekker i små dråper. De samme boblene kommer fra boblekrukka hos William.
+
+## Lyset inne
+
+Alle rommene har samme lys (`indoors.js`). Sola kommer inn av vinduet, legger seg på gulvet og flytter seg med klokka, med støv som danser i strålen. Møblene har myke skygger under seg
+og på veggen bak, og det har Sofia, vennene og lekene som ruller også. Om kvelden tennes lampa i taket og rommet blir varmt. Gulvene er planker, fliser eller halm og speiler litt, vennene har
+tapet, og utenfor vinduet er det sommer, snø eller stjerner. Skyggene regnes ut én gang når hun går inn, så de koster nesten ingenting mens hun leker.
 
 ## Vinter og jul
 
@@ -278,9 +287,9 @@ Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) set
 - `src/shell.html`: siden og stilene.
 - `src/vendor/three.min.js`: Three.js 0.170 (MIT, `THREE-LICENSE.txt`).
 - `src/models/`: modellene fra Sofiatur.
-- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (kjøreturen), `vehicle.js` (bilen og alt den kan være), `fx.js` (alt smått som flyr rundt), `season.js` (vinter og jul), `batch.js` (slår sammen former så iPaden får færre å tegne), `main.js` (døgnet, streaken, venner, garasjen).
+- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `indoors.js` (lys og skygger i rommene), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (kjøreturen), `vehicle.js` (bilen og alt den kan være), `fx.js` (alt smått som flyr rundt), `season.js` (vinter og jul), `batch.js` (slår sammen former så iPaden får færre å tegne), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, boblene og universet, julegaven, alle stedene om sommeren, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, at de harde gynger og står stille igjen med hjulene på veien, boblene og universet, skyggene og lampa i rommene, julegaven, alle stedene om sommeren, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.

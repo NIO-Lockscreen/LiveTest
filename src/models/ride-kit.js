@@ -22,17 +22,22 @@ export function glow(T,colour,size=1){
 
 // The sky round the rides, for the shine in paint, chrome and glass: a bright horizon, blue above, grass below and two big soft windows of
 // light. Made once, from the renderer (rideEnv), and then given to every glossy material by polish().
-let env=null;const shiny=new Set();
-export function rideEnv(T,renderer){
- if(env)return env;const s=new T.Scene(),g=new T.SphereGeometry(10,24,16),p=g.attributes.position,col=new Float32Array(p.count*3),c=new T.Color(),top=new T.Color('#4f9be8'),hor=new T.Color('#f4fbff'),low=new T.Color('#5d7a4a');
+let env=null,room=null,inside=false;const shiny=new Set();
+function shineOf(T,renderer,a,b,c0){
+ const s=new T.Scene(),g=new T.SphereGeometry(10,24,16),p=g.attributes.position,col=new Float32Array(p.count*3),c=new T.Color(),top=new T.Color(a),hor=new T.Color(b),low=new T.Color(c0);
  for(let i=0;i<p.count;i++){const y=p.getY(i)/10;c.copy(hor);if(y>0)c.lerp(top,Math.min(1,y*1.6));else c.lerp(low,Math.min(1,-y*6));c.toArray(col,i*3);}
  g.setAttribute('color',new T.BufferAttribute(col,3));s.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));
  for(const [x,y,z,w,h] of [[-6,6,-3,4,3],[5,7,4,5,2.5],[0,8,-6,6,2]]){const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(5,5,5),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m);}
- const maker=new T.PMREMGenerator(renderer);env=maker.fromScene(s,.02).texture;maker.dispose();return env;
+ const maker=new T.PMREMGenerator(renderer),t=maker.fromScene(s,.02).texture;maker.dispose();return t;
+}
+export function rideEnv(T,renderer){return env||=shineOf(T,renderer,'#4f9be8','#f4fbff','#5d7a4a');}
+// In the garage there is a room round the car, not a sky over grass: the paint mirrors light walls and a grey floor.
+export function shineRoom(T,renderer,on){
+ if(!env||on===inside)return;inside=on;if(on)room||=shineOf(T,renderer,'#d9d5cf','#fffaf2','#8b8886');for(const m of shiny)m.envMap=on?room:env;
 }
 export function polish(T,root){
  root.traverse(o=>{for(const m of [].concat(o.material||[])){if(!env||!m.isMeshStandardMaterial||m.envMap||m.transparent&&m.opacity<.05)continue;const gloss=1-m.roughness+m.metalness*.5;if(gloss<.38)continue;
-  m.envMap=env;m.userData.shine=Math.min(.95,.08+gloss*.55);m.envMapIntensity=m.userData.shine;shiny.add(m);m.needsUpdate=true;}});return root;
+  m.envMap=inside?room:env;m.userData.shine=Math.min(.95,.08+gloss*.55);m.envMapIntensity=m.userData.shine;shiny.add(m);m.needsUpdate=true;}});return root;
 }
 // The shine follows the light of the day (0 night .. 1 day).
 let shone=1;

@@ -21,7 +21,7 @@ export function createEngine({ canvas }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(42, 1, .3, 240);
   const look = createLook({ T, renderer, scene });
-  const kit = createKit(T), fx = createFx(T, scene), snowfall = createSnowfall(T, scene), buffer = new T.Vector2(); let smokes = [], smokeT = 0;
+  const kit = createKit(T), indoors = createIndoors({ T, renderer, scene, kit }), fx = createFx(T, scene), snowfall = createSnowfall(T, scene), buffer = new T.Vector2(); let smokes = [], smokeT = 0;
   const sofia = new Actor(T, 'sofia'); scene.add(sofia.group);
   const party = createParty(T, scene);
   const actors = {};
@@ -50,7 +50,7 @@ export function createEngine({ canvas }) {
     try { levelInfo?.leave?.(); } catch (e) { console.warn(e); }
     if (levelGroup) {
       scene.remove(levelGroup);
-      const keepGeo = new Set([...Object.values(kit.G), kit.prism]), glow = kit.glowTex();
+      const keepGeo = new Set([...Object.values(kit.G), kit.prism, ...kit.soft]), glow = kit.glowTex();
       levelGroup.traverse(o => {
         if (o.geometry && !keepGeo.has(o.geometry)) o.geometry.dispose();
         for (const m of [].concat(o.material || [])) { if (kit.shared.has(m) || isWeldMat(m)) continue; for (const k of ['map', 'emissiveMap']) if (m[k] && m[k] !== glow) m[k].dispose(); m.dispose(); }
@@ -60,12 +60,12 @@ export function createEngine({ canvas }) {
     }
     levelWeld = null;
     for (const n of npcs) scene.remove(n.actor.group);
-    fx.clear(); smokes = [];
+    fx.clear(); smokes = []; indoors.leave();
     sunYaw = 0; colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
   function load(def, opts = {}) {
     clear();
-    const winter = !def.interior && isWinter(); kit.season(winter, isChristmas()); look.setWinter(winter);
+    const winter = !def.interior && isWinter(); kit.season(winter, isChristmas()); kit.setSoft(!!def.interior); look.setWinter(winter);
     levelGroup = new T.Group(); levelGroup.name = def.id; scene.add(levelGroup);
     const ctx = {
       T, kit, group: levelGroup, scene, sofia, engine: api,
@@ -80,10 +80,11 @@ export function createEngine({ canvas }) {
     // What stands still in the place is drawn as one (batch.js). What slides or is moved child by child is left as it is.
     for (const it of interactables) if (it.slide) it.slide.userData.live = true;
     smokes = []; if (winter) { levelGroup.updateMatrixWorld(true); levelGroup.traverse(o => { if (o.name === 'skorstein') smokes.push(o.getWorldPosition(new T.Vector3())); }); }
+    if (def.interior) indoors.enter(levelGroup, levelInfo.room); // the light of the room, before its shapes are welded
     levelWeld = weld(T, levelGroup, { mix: m => kit.shared.has(m) });
     bounds = levelInfo.bounds || bounds;
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
-    look.setInterior(!!def.interior);
+    look.setInterior(!!def.interior, levelInfo.room); shineRoom(T, renderer, !!def.interior);
     const sp = opts.spawn || (opts.at && levelInfo[opts.at]) || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
     sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null; route = []; focus = null; lead.set(0, 0, 0);
     party.reset(sofia.pos, sofia.heading);
@@ -364,7 +365,7 @@ export function createEngine({ canvas }) {
   let slowT = 0, fastT = 0, quality = 0, rises = 0; const fullDpr = renderer.getPixelRatio();
   function setQuality(q) {
     const shadows = q < 2, was = renderer.shadowMap.enabled; quality = q; slowT = fastT = 0;
-    renderer.setPixelRatio(q === 0 ? fullDpr : Math.min(fullDpr, q === 3 ? 1 : 1.25)); look.setShadow(q ? 1024 : 2048);
+    renderer.setPixelRatio(q === 0 ? fullDpr : Math.min(fullDpr, q === 3 ? 1 : 1.25)); look.setShadow(q === 0);
     if (shadows !== was) { renderer.shadowMap.enabled = shadows; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
     resize();
   }
@@ -374,7 +375,7 @@ export function createEngine({ canvas }) {
     else if (fastT > 25 && quality > 0 && rises < 1) { rises++; setQuality(quality - 1); }
   }
   let time = 0, last = performance.now(), dayT = 0, nearList = [], nearKey = '';
-  const lead = new T.Vector3(), tmpV = new T.Vector3();
+  const lead = new T.Vector3(), tmpV = new T.Vector3(), spotList = [];
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
@@ -443,6 +444,7 @@ export function createEngine({ canvas }) {
     stepGlows(time); stepPointer(time);
     if (camOverride) camOverride(camera, dt, time); else { stepDolly(dt); placeCamera(Math.min(1, dt * 4)); }
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw, time);
+    indoors.update(L, time, isWinter()); if (level?.interior) { spotList.length = 0; for (const a of [sofia, ...party.members, ...npcs.map(n => n.actor)]) if (a.group.visible) spotList.push([a.pos.x, a.pos.z, a.id === 'sofia' || isPerson(a.id) ? .46 : .5, Math.max(0, a.pos.y + a.inner.position.y)]); indoors.spots(spotList); }
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night); kit.blink(time);
     // The snow in the air, the smoke from the chimneys in winter, and all the small things that fly about.
     const outdoors = !!level && !level.interior, resY = renderer.getDrawingBufferSize(buffer).y; snowfall.step(time, camera, outdoors && kit.winter && drawing, resY, 1 - L.night * .35);
@@ -453,7 +455,7 @@ export function createEngine({ canvas }) {
   requestAnimationFrame(frame);
 
   const api = {
-    T, renderer, scene, camera, look, kit, fx, sofia, party, actor, actors, load,
+    T, renderer, scene, camera, look, kit, indoors, fx, sofia, party, actor, actors, load,
     get level() { return level; }, get info() { return levelInfo; }, get npcs() { return npcs; }, get things() { return interactables; }, get near() { return nearList; }, get time() { return time; },
     walkTo, stop, screen, resolve, blocked,
     get walking() { return !!target; }, get running() { return !!target && running; },

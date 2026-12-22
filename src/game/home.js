@@ -99,8 +99,7 @@ export const HOUSE = {
   build(ctx) {
     const { T, kit, group } = ctx;
     const W = 14, D = 9;
-    kit.box(W, .1, D, kit.mat('#c99a6b', { rough: .8 }), 0, -.1, 0, group);
-    for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, '#b5875a', x, 0, 0, group);
+    layFloor(ctx, '#c99a6b');
     kit.box(W, 4, .2, '#f6e7d2', 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, '#f3dcc6', -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, '#f3dcc6', W / 2, 0, -D * .225, group);
     // The front of the side walls is low (a doll's house); on the left a door out, on its hinge.
     kit.box(.2, 1.1, 1.95, '#f3dcc6', -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, '#f3dcc6', -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, '#f3dcc6', W / 2, 0, D * .275, group);
@@ -109,12 +108,10 @@ export const HOUSE = {
     kit.box(1.1, 2.2, .1, '#8a5a3b', .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor); kit.box(.7, .5, .02, '#a87452', .55, 1.3, .06, exitDoor);
     kit.box(W, .3, .25, '#fbf7ee', 0, 0, -D / 2 + .12, group);
     ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
-    // The window, showing the sky outside (its colour follows the day).
-    const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' });
+    // The window, with the view outside (indoors.js).
     const winG = new T.Group(); group.add(winG);
-    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, winG); kit.mesh(new T.PlaneGeometry(2.3, 1.5), sky, 0, 2.3, -D / 2 + .18, 1, 1, 1, winG, false);
+    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, winG); kit.mesh(new T.PlaneGeometry(2.3, 1.5), ctx.engine.indoors.view, 0, 2.3, -D / 2 + .18, 1, 1, 1, winG, false);
     kit.box(.08, 1.5, .1, '#fbf7ee', 0, 1.55, -D / 2 + .2, winG);
-    const moon = kit.mesh(kit.G.sph, new T.MeshBasicMaterial({ color: '#fff6cc' }), .6, 2.6, -D / 2 + .2, .16, .16, .02, winG, false);
     ctx.prop(winG, 'custom', { word: 'VINDU', x: 0, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.engine.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : ctx.engine.look.last?.h >= 18 ? '🌇' : pick(['☀️', '🐦', '☁️'])); } });
     // The bed, back left: a frame, mattress, a pink duvet, a pillow and her teddy.
     const bed = new T.Group(); bed.position.set(-4.6, 0, -2.9); group.add(bed);
@@ -129,7 +126,7 @@ export const HOUSE = {
     // At Christmas: a tree with lights and presents by the left wall, between the bed and the door.
     if (isChristmas()) { const tr = kit.christmasTree(group, -5.85, .65, { s: .56, snow: false }); ctx.prop(tr.group, 'jul', { word: 'JULETRE', x: -5.85, z: .65, h: 2.9, r: 2, star: tr.star }); ctx.collide(-5.85, .65, .85); }
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
-    kit.box(2.8, .05, 2.4, '#d8eef5', 4.9, 0, -3.1, group);
+    kit.box(2.8, .02, 2.4, '#d8eef5', 5.4, 0, -3.1, group);
     const basin = new T.Group(); group.add(basin);
     kit.box(1.4, .9, .8, '#fbf7ee', 4.9, 0, -4, basin); kit.box(1.1, .12, .6, '#e6f3f7', 4.9, .9, -4, basin);
     kit.cyl(.12, .3, '#7fd1c7', 5.4, 1, -4, basin); kit.cyl(.025, .45, '#f48fb1', 5.38, 1.1, -4, basin); kit.cyl(.03, .35, '#ffd34d', 5.45, 1.1, -3.98, basin);
@@ -166,7 +163,7 @@ export const HOUSE = {
     ctx.thing({ id: 'table', x: TX, z: TZ + .3, r: 2.3, h: 1.3, sign: 'BORD', emoji: '🍽️', label: 'SPISE', cls: 'sun', obj: table, anim: false, gesture: false, glow: 1.4, action: () => GAME.meal() });
     ctx.thing({ id: 'peg', x: peg.bag.position.x + .2, z: peg.bag.position.z + .3, r: 1.5, h: 1.2, sign: 'PEG', emoji: '🎒', label: 'PEG', cls: 'pink', obj: peg.bag, gesture: false, glow: .7, action: () => GAME.peg() });
     // A rug, a plant, a toy shelf with balls, a ceiling lamp.
-    const rug = kit.mesh(kit.G.disc, kit.mat('#b98cf0', { rough: 1 }), -1.6, .015, .8, 2, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#b98cf0', -1.6, .8, 2, 1.5);
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.9, use: () => { const s = ctx.engine.sofia; s.act('spin', 1); sfx.whoosh(); } });
     // (The plant stands by the right wall, out of the way of the door.)
     const plant = new T.Group(); plant.position.set(6.2, 0, -1.1); group.add(plant);
@@ -217,8 +214,7 @@ export const HOUSE = {
     kit.ball(.012, '#3a3f45', 0, .034, -.215, phone);
     GAME.phoneGlow = on => { screen.emissiveIntensity = on ? 1.2 : 0; };
     ctx.thing({ id: 'phone', x: -.4, z: -2.9, r: 1.6, h: 1.5, sign: 'MOBIL', emoji: '📱', label: 'RINGE', cls: 'sky', obj: phone, anim: 'wobble', action: () => GAME.phone() });
-    const lampG = new T.Group(); group.add(lampG);
-    kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
+    hangLamp(ctx, .75, .1, '#ffd34d'); // between the rug and the table, clear of the view of the bed and the dream over it
     // The boombox (a reward, at 12 stars): on the floor under the window, hot pink, with two speakers that pump to the beat, a cassette deck,
     // buttons, a handle, an aerial and a row of lights that jump with the music. It is not there until she has it.
     const bb = new T.Group(); bb.position.set(.8, 0, -3.65); group.add(bb);
@@ -246,9 +242,9 @@ export const HOUSE = {
     });
     return {
       spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
+      room: { tint: '#f6e7d2', floor: '#c99a6b', lamp: [.75, .1], windows: [[0, 2.3, 2.3, 1.5]], gloss: .5, paper: ['dots', '#f7b7a0'] },
       bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,
       update(dt, time) {
-        const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
         // The boombox: there once she has it (a hop as it appears), pumping with the beat while it plays, with notes flying out.
         if (has('boombox') !== bbShown) { bbShown = has('boombox'); bb.visible = bbShown; if (bbShown) { ctx.engine.poke(bb, 'hop'); sfx.sparkle(); } }

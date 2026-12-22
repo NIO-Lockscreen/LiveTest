@@ -31,18 +31,18 @@ export function dayLook(t) {
 
 // The sky: a dome round the camera, drawn before everything else (it used to be a gradient behind a see-through canvas, laid out anew by the
 // browser in every frame). Outdoors the colours follow the height over the horizon, with a glow and a disc where the sun is, soft drifting
-// clouds, and at night stars, the moon and northern lights. Indoors only the gradient, from the top of the screen down.
+// clouds, and at night stars, the moon and northern lights. Indoors a plain backdrop in the room's own colour, brightest behind the room.
 function createSky(T) {
   const mat = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
-    uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, moonD: { value: new T.Vector3(-.45, .42, -.79).normalize() }, night: { value: 0 }, cloud: { value: .6 }, t: { value: 0 }, flat_: { value: 0 }, resY: { value: 1 } },
+    uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, moonD: { value: new T.Vector3(-.45, .42, -.79).normalize() }, night: { value: 0 }, cloud: { value: .6 }, t: { value: 0 }, flat_: { value: 0 }, res: { value: new T.Vector2(1, 1) } },
     vertexShader: 'varying vec3 d; void main(){ d = (modelMatrix * vec4(position, 0.)).xyz; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(d, 1.); gl_Position.z = gl_Position.w * .9999; }',
     fragmentShader: `
-      uniform vec3 top, hor, sunC, sunD, moonD; uniform float night, cloud, t, flat_, resY; varying vec3 d;
+      uniform vec3 top, hor, sunC, sunD, moonD; uniform vec2 res; uniform float night, cloud, t, flat_; varying vec3 d;
       float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
       void main(){
-        if (flat_ > .5) { float k = smoothstep(.45, 1., gl_FragCoord.y / resY); gl_FragColor = vec4(mix(hor, top, k), 1.); }
+        if (flat_ > .5) { vec2 q = gl_FragCoord.xy / res - vec2(.5, .52); gl_FragColor = vec4(mix(hor, top, smoothstep(.12, .78, length(q))), 1.); }
         else {
           vec3 v = normalize(d); float h = v.y;
           vec3 c = mix(hor, top, smoothstep(-.04, .34, h));
@@ -82,17 +82,29 @@ export function createLook({ T, renderer, scene }) {
   const lamp = new T.PointLight('#ffd7a0', 0, 18, 1.4); lamp.position.set(0, 4.2, 1); scene.add(lamp);
   scene.fog = new T.Fog('#d9f0ff', 40, 110);
   const sky = createSky(T); scene.add(sky.dome);
-  let interior = false, winter = false, last = null, seen = -1, size = null;
+  let interior = false, winter = false, last = null, seen = -1, tint = '#f6e7d2', bounce = '#c99a6b', finest = true;
+  // Inside, the light has nothing to do with the sun: it comes from above and a little from the front, always from the same side, so the
+  // shadows are short and stand still, and the shadow map covers just the room. (The sun comes in through the windows: indoors.js.)
+  const INDOOR = new T.Vector3(.36, 1, .5).normalize(), ROOM = 8.6;
+  const lampOn = h => clamp((h - 17.4) / 1.8);
   const STEP = .6 * Math.PI / 180, UP = new T.Vector3(0, 1, 0), right = new T.Vector3(), up = new T.Vector3(), centre = new T.Vector3(), dir = new T.Vector3(), white = new T.Color('#eaf2ff');
   // The colours of the hour. They change so slowly that they are only worked out anew when the clock has moved a little (or the place changed).
   function colours(t) {
     const L = last = dayLook(t), w = winter && !interior;
-    sun.color.set(L.sun); sun.intensity = interior ? L.sunI * .55 : L.sunI * (w ? .92 : 1);
-    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = interior ? Math.max(.75, L.hemiI) : L.hemiI;
+    if (interior) {
+      const k = lampOn(L.h), n = L.night;
+      sun.color.set(hexMix('#fff4e4', '#ffc58f', k)); sun.intensity = lerp(1.75, 1.2, k);
+      hemi.color.set(hexMix('#fffaf2', '#b79ac8', k)); hemi.groundColor.set(hexMix(hexMix(bounce, '#ffffff', .35), '#5a4058', k * .8)); hemi.intensity = lerp(1.75, .95 - n * .2, k);
+      lamp.intensity = lerp(2, 12, k);
+      sky.u.hor.value.set(hexMix(hexMix(tint, '#ffffff', .45), '#75598a', k * .85)); sky.u.top.value.set(hexMix(hexMix(tint, '#a98d86', .3), '#2a2348', k * .9)); sky.u.flat_.value = 1;
+      base.copy(INDOOR); return;
+    }
+    sun.color.set(L.sun); sun.intensity = L.sunI * (w ? .92 : 1);
+    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiI;
     if (w) hemi.groundColor.lerp(white, .45 * (1 - L.night)); // the snow throws light back up
-    lamp.intensity = interior ? lerp(6, 26, clamp(L.night * 1.4 + (L.h > 18 ? .3 : 0))) : 0;
+    lamp.intensity = 0;
     scene.fog.color.set(L.horizon); sky.u.top.value.set(L.top); sky.u.hor.value.set(L.horizon); sky.u.sunC.value.set(L.sun); sky.u.night.value = clamp((L.night - .1) / .8);
-    sky.u.flat_.value = interior ? 1 : 0; sky.u.cloud.value = winter ? .75 : .5;
+    sky.u.flat_.value = 0; sky.u.cloud.value = winter ? .75 : .5;
     const az = Math.PI * clamp((L.h - 6) / 16), el = L.elev * Math.PI / 180;
     // At night the "sun" is the moon, high in the south.
     // The sun moves in small steps, not a little every frame: a shadow map that turns all the time makes the edges of the shadows shimmer.
@@ -104,6 +116,7 @@ export function createLook({ T, renderer, scene }) {
   function update(t, focus, yaw = 0, time = 0) {
     if (Math.abs(t - seen) > .0004) { seen = t; colours(t); }
     const L = last; dir.copy(base); if (yaw) dir.applyAxisAngle(UP, yaw);
+    if (interior) { sun.position.copy(dir).multiplyScalar(20); sun.target.position.set(0, 0, 0); renderer.getDrawingBufferSize(sky.u.res.value); return L; }
     // The shadow box follows Sofia (or the drive's car) in whole shadow-map pixels, across the sun's view: so the shadows stand still as
     // she walks, instead of crawling and flickering at their edges.
     right.crossVectors(UP, dir).normalize(); up.crossVectors(dir, right);
@@ -112,14 +125,18 @@ export function createLook({ T, renderer, scene }) {
     sun.position.copy(centre).addScaledVector(dir, 40);
     sun.target.position.copy(centre);
     sky.u.sunD.value.copy(dir); sky.u.t.value = time % 3600;
-    if (interior) sky.u.resY.value = renderer.getDrawingBufferSize(size ||= new T.Vector2()).y;
     return L;
   }
   return {
     hemi, sun, lamp, sky, update, get last() { return last; }, get winter() { return winter; },
-    setInterior(on) { interior = on; seen = -1; scene.fog.near = on ? 60 : 40; scene.fog.far = on ? 200 : 110; },
+    // room: { tint: the colour round the doll's house, floor: the colour the floor throws back up, lamp: [x, z] }
+    setInterior(on, room = {}) {
+      interior = on; seen = -1; scene.fog.near = on ? 60 : 40; scene.fog.far = on ? 200 : 110; tint = room.tint || '#f6e7d2'; bounce = room.floor || '#c99a6b'; lamp.position.set(room.lamp?.[0] ?? 0, 3.3, room.lamp?.[1] ?? 1);
+      sc.left = sc.bottom = on ? -ROOM : -16; sc.right = sc.top = on ? ROOM : 16; sc.near = on ? 6 : 1; sc.far = on ? 34 : 80; sc.updateProjectionMatrix(); this.setShadow(finest);
+    },
     setWinter(on) { winter = !!on; seen = -1; },
-    // A coarser shadow map for a slower machine (engine.js steps the quality down by itself).
-    setShadow(px) { if (sun.shadow.mapSize.x === px) return; sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; },
+    // A coarser shadow map for a slower machine (engine.js steps the quality down by itself). Inside, the map is small on purpose: its edges
+    // are three points wide, and wide points give the soft shadows of a room.
+    setShadow(fine) { finest = fine; const px = interior ? 640 : fine ? 2048 : 1024; if (sun.shadow.mapSize.x === px) return; sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   };
 }

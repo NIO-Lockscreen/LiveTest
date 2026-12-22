@@ -5,10 +5,16 @@
 // Since 22 December 2026 a ride is built the first time it is used (all twelve used to be built at the start and carried along, hidden), its
 // shapes are welded into a few meshes (batch.js), and they all share how they move: they lean into the turns, dip when they brake, steer with
 // the front wheels, land with a squash, throw up dust or snow, light the road at night, and can jump and fly (leap, power).
+//
+// The hard ones are made of jelly, a little (jelly, below): in a turn the body leans out and its top lags behind, when it brakes the top goes on,
+// in a jump it grows long, and when it lands it goes flat; and each time it swings back too far and wobbles until it is still. The wheels stay
+// on the road meanwhile, and hang down in the air. The whole body is slanted (a shear) and squeezed, so windows, lamps and Sofia go with it.
 
 // size: the shadow's width and length. sit: how Sofia sits, in a seat or astride the saddle. lean: how far it leans over in a turn. rear: where
 // the dust comes from. gift: what it throws when it uses its power.
 const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2 }; // how high a ride is, where the planets of the universe trail circle
+// How soft: how far the top goes to the side in a full turn, for each metre of height. (The animals bend by themselves.)
+const JELLY = { car: .15, taxi: .15, firetruck: .105, tractor: .1, pram: .12, rocket: .12, sleigh: .12, balloon: .1 };
 const SPEC = {
   car: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '⚡', wheels: true, lights: true }, taxi: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '🪙', wheels: true, lights: true },
   firetruck: { size: [2.5, 5.8], lean: .035, rear: 1.9, gift: '💧', wheels: true, lights: true }, tractor: { size: [2.5, 4.6], lean: .04, rear: 1, gift: '🌽', lights: true, sit: 1.6 },
@@ -89,10 +95,27 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
   function paintBeacons() { rides.firetruck?.beacons?.(skin === 'kiwi' ? 'kiwi' : rainbow ? 'rainbow' : car.userData.colour); }
   const trail = createRainbowTrail({ T, scene }), bubbles = createBubbles({ T, scene }), universe = createUniverse({ T, scene }); let behind = 'none';
   const forward = new T.Vector3(0, 0, -1), q = new T.Quaternion(), e = new T.Euler(), at = new T.Vector3(), P = new T.Vector3(), D = new T.Vector3();
-  let heading = 0, speed = 0, turn = 0, roll = 0, pitch = 0, lastH = 0, jy = 0, vy = 0, fly = 0, power = 0, powerDur = 1, squash = 0, dust = 0, night = 0, cheer = 0, spin = 0, giftT = 0, ent = null;
+  let heading = 0, speed = 0, turn = 0, roll = 0, pitch = 0, lastH = 0, jy = 0, vy = 0, fly = 0, power = 0, powerDur = 1, dust = 0, night = 0, cheer = 0, spin = 0, giftT = 0, ent = null;
   // In the air: jumped (leap), or carried by its power.
   const GRAVITY = 17, FLY = 3.6;
-  function land(hard) { squash = Math.min(.3, .1 + hard * .02); const w = isWinter(); fx.emit('puff', at.x, .2, at.z, { n: 18, at: .9, spread: 3.2, v: [0, 1.2, 0], life: .8, size: 1, grow: 1.6, drag: 2, colour: w ? '#ffffff' : '#d8ccb0', alpha: .7 }); api.onLand?.(hard); }
+  // The jelly: three springs, to the side, along and up, each pulled towards where the body should be and let swing past it.
+  const jelly = { side: 0, along: 0, tall: 0, vs: 0, va: 0, vt: 0, down: 1 }, slant = new T.Matrix4();
+  function wobble(dt) {
+    const soft = JELLY[model] || .05, n = Math.ceil(dt / .01), h = dt / n, air = jy > 0, toSide = turn * soft, toLong = -gasNow * .055 * (soft / .15 + .3), toTall = air ? clamp(Math.abs(vy) * .015, 0, .13) : power > .5 ? .05 : 0;
+    for (let i = 0; i < n; i++) {
+      jelly.vs += ((toSide - jelly.side) * 210 - jelly.vs * 5.2) * h; jelly.side += jelly.vs * h; jelly.va += ((toLong - jelly.along) * 230 - jelly.va * 5.6) * h; jelly.along += jelly.va * h;
+      jelly.vt += ((toTall - jelly.tall) * 300 - jelly.vt * 7) * h; jelly.tall += jelly.vt * h;
+    }
+    const m = soft * 1.3; jelly.side = clamp(jelly.side, -m, m); jelly.along = clamp(jelly.along, -.14, .14); jelly.tall = clamp(jelly.tall, -.3, .24);
+  }
+  tilt.updateMatrix = function () { this.matrix.compose(this.position, this.quaternion, this.scale); slant.set(1, jelly.side, 0, 0, 0, 1, 0, 0, 0, jelly.along, 1, 0, 0, 0, 0, 1); this.matrix.multiply(slant); this.matrixWorldNeedsUpdate = true; };
+  // Each wheel moves against the lean of the body, so it stays on the road; in the air it hangs down.
+  function planted(list, base) {
+    const sr = Math.sin(tilt.rotation.z), sp = Math.sin(tilt.rotation.x), k = jelly.down;
+    for (const w of list) { const y0 = base ? (w.userData.y0 ??= w.position.y) : w.position.y; w.position.y = y0 + (-w.position.x * sr + w.position.z * sp) * k - .07 * (1 - k); }
+  }
+  let gasNow = 0;
+  function land(hard) { jelly.vt -= Math.min(4.4, 1.5 + hard * .27); const w = isWinter(); fx.emit('puff', at.x, .2, at.z, { n: 18, at: .9, spread: 3.2, v: [0, 1.2, 0], life: .8, size: 1, grow: 1.6, drag: 2, colour: w ? '#ffffff' : '#d8ccb0', alpha: .7 }); api.onLand?.(hard); }
   const api = {
     car, rides, fx, get model() { return model; }, get gift() { return SPEC[model].gift; }, ride,
     setModel(name) { name = MAKE[name] || name === 'taxi' ? name : 'car'; if (name !== model || !tilt.children.length) { model = name; hv = 0; showModel(); paintBeacons(); } },
@@ -106,18 +129,19 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
     // Blow n soap bubbles from a point (the pot at William's), whatever is behind the car.
     blow(x, y, z, n = 1) { for (let i = 0; i < n; i++) bubbles.blow(x, y, z, (Math.random() - .5) * 1.6, .6 + Math.random() * .8, .3 + Math.random() * 1.1, .8); },
     setNight(k) { night = k; },
-    honk() { hopT = .55; cheer = .4; rides[model]?.honk?.(); const g = SPEC[model].gift; fx.emit(model === 'trex' ? '🔥' : '🎵', at.x + forward.x * 2, 2.4, at.z + forward.z * 2, { n: 4, spread: 1, v: [forward.x * 2, 1.6, forward.z * 2], life: 1.2, size: .55, drag: .8 }); void g; },
-    hop() { hopT = .55; },
+    honk() { hopT = .55; cheer = .4; jelly.vt -= 1.8; jelly.vs += (Math.random() < .5 ? -1 : 1) * .5; rides[model]?.honk?.(); const g = SPEC[model].gift; fx.emit(model === 'trex' ? '🔥' : '🎵', at.x + forward.x * 2, 2.4, at.z + forward.z * 2, { n: 4, spread: 1, v: [forward.x * 2, 1.6, forward.z * 2], life: 1.2, size: .55, drag: .8 }); void g; },
+    hop() { hopT = .55; jelly.vt -= 1.6; },
     // A jump: v is how fast it leaves the ground (6 is a small hop, 10 a big one). Gives false while it is already in the air.
-    leap(v = 7) { if (jy > .05 || fly > .5) return false; vy = v; jy = .06; cheer = .8; return true; },
+    leap(v = 7) { if (jy > .05 || fly > .5) return false; vy = v; jy = .06; cheer = .8; jelly.vt += 1.4; return true; },
     // Its power: up it goes, with a roll in the air, and flies for a while with a rainbow and its own treats behind it.
     power(sec = 4) { power = powerDur = sec; spin = 1; cheer = sec; if (behind !== 'universe') trail.setOn(true); rides[model]?.honk?.(); },
     get powered() { return power > 0; }, get air() { return jy + fly; },
     burst(kind, o = {}) { fx.emit(kind, at.x, 1.3 + api.air, at.z, { n: 14, spread: 4, v: [forward.x * speed * .6, 3, forward.z * speed * .6], g: 9, life: 1.1, size: .5, ...o }); },
-    squash(k = .2) { squash = Math.max(squash, k); },
+    squash(k = .2) { jelly.vt -= k * 14; },
+    get jelly() { return jelly; }, get tilt() { return tilt; }, wheelsOf: () => hinges, // for tests
     get entering() { return !!ent; },
     turn(h) { heading = h; }, // on the turntable in the garage
-    place(x, z, h) { at.set(x, 0, z); car.position.copy(at); heading = lastH = h; turn = roll = pitch = jy = vy = fly = power = spin = speed = 0; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.setOn(behind === 'trail'); trail.clear(); bubbles.clear(); universe.clear(); },
+    place(x, z, h) { at.set(x, 0, z); car.position.copy(at); heading = lastH = h; turn = roll = pitch = jy = vy = fly = power = spin = speed = gasNow = 0; jelly.side = jelly.along = jelly.tall = jelly.vs = jelly.va = jelly.vt = 0; jelly.down = 1; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.setOn(behind === 'trail'); trail.clear(); bubbles.clear(); universe.clear(); },
     setVisible(v) { car.visible = v; if (!v) { ent = null; trail.clear(); bubbles.clear(); universe.clear(); } },
     // It comes flying in from (x, z), small at first, turning in the air, and lands where it stands (out of the Christmas present).
     enter(x, z, sec = 2.2) { ent = { x, z, t: 0, dur: sec }; },
@@ -130,7 +154,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
     get heading() { return heading; }, get position() { return car.position; },
     // Move along: pos (Vector3 on the ground), facing (unit Vector3), v (m/s).
     update(dt, time, pos = null, facing = null, v = 0) {
-      const S = SPEC[model], r = rides[model], gas = clamp((v - speed) / Math.max(dt, .004) / 30, -1, 1); speed = v; const run = Math.abs(v);
+      const S = SPEC[model], r = rides[model], gas = clamp((v - speed) / Math.max(dt, .004) / 30, -1, 1); speed = v; gasNow = gas; const run = Math.abs(v);
       if (pos) { heading = Math.atan2(-facing.x, -facing.z); forward.copy(facing); at.copy(pos).setY(0); }
       else { forward.set(-Math.sin(heading), 0, -Math.cos(heading)); at.copy(car.position).setY(0); }
       // How fast it turns, and from that the lean, the front wheels and the dip of the nose.
@@ -145,7 +169,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
         else { r.head.rotation.y *= -1; car.updateMatrixWorld(true); r.grip.getWorldPosition(gripAt); r.grip.getWorldQuaternion(gripQ); carried.hold(gripAt.divideScalar(CARRY_S), gripQ, dt, time, -1); }
       }
       // Up in the air: the jump, and the power.
-      cheer = Math.max(0, cheer - dt); squash *= Math.exp(-dt * 7);
+      cheer = Math.max(0, cheer - dt); wobble(dt);
       if (jy > 0) { vy -= GRAVITY * dt; jy += vy * dt; if (jy <= 0) { const hard = -vy; jy = vy = 0; land(hard); } }
       if (power > 0) { power -= dt; if (power <= 0) { power = 0; if (behind !== 'trail') setTimeout(() => { if (power <= 0 && behind !== 'trail') trail.setOn(false); }, 1600); } }
       const high = fly; fly += ((power > .5 ? FLY + Math.sin(time * 3) * .3 : 0) - fly) * ease(power > .5 ? 2.6 : 3.4); if (high > .12 && fly <= .12 && power <= 0) { fly = 0; land(4); } spin = Math.max(0, spin - dt / 1.1);
@@ -155,9 +179,10 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
       const lift = jy + fly; car.position.copy(at); tilt.position.y = lift + (hoverOn ? hv : 0) * (.85 + Math.sin(time * 2.3) * .07);
       if (hopT > 0) { hopT = Math.max(0, hopT - dt); tilt.position.y += Math.sin(Math.PI * hopT / .55) * .45; }
       const nose = clamp(vy * .035, -.28, .28) * (jy > 0 ? 1 : 0) + (power > .5 ? .1 : 0), barrel = spin > 0 ? smooth(1 - spin) * Math.PI * 2 : 0;
-      tilt.rotation.set(pitch + nose, 0, roll + barrel); if (barrel) { const c = 1.1; tilt.position.y += c * (1 - Math.cos(barrel)); tilt.position.x = Math.sin(barrel) * c; } else tilt.position.x = 0;
+      const out = S.wheels || model === 'tractor' || model === 'pram' ? clamp(roll - jelly.side * .38, -.085, .085) : roll - jelly.side * .3; tilt.rotation.set(pitch + nose, 0, out + barrel); if (barrel) { const c = 1.1; tilt.position.y += c * (1 - Math.cos(barrel)); tilt.position.x = Math.sin(barrel) * c; } else tilt.position.x = 0;
       // The boombox's squish bounce (actors.js): squashed on the beat, a hop and a jelly wobble between, parked or driving; and the squash of a landing.
-      const sq = squash * Math.cos((1 - squash / .3) * 9); let sy = 1 - sq, sw = 1 + sq * .5; if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); sy *= g.y; sw *= g.w; tilt.position.y += g.hop * .32; } tilt.scale.set(sw, sy, sw); tilt.position.z = 0;
+      let sy = 1 + jelly.tall, sw = 1 - jelly.tall * .5; if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); sy *= g.y; sw *= g.w; tilt.position.y += g.hop * .32; } tilt.scale.set(sw, sy, sw); tilt.position.z = 0;
+      jelly.down += ((lift < .04 ? 1 : 0) - jelly.down) * ease(14); if (!barrel && hv < .01) { if (!r) planted(hinges); else if (r.hover && r.hinges) planted(r.hinges); else if (r.wheels) planted(r.wheels.map(w => w.g), true); }
       if (ent) {
         ent.t += dt; const k = clamp(ent.t / ent.dur), e1 = smooth(k), s = .1 + .9 * smooth(clamp(k * 1.5));
         P.set((ent.x - at.x) * (1 - e1), 0, (ent.z - at.z) * (1 - e1)); const wx = P.x + at.x, wz = P.z + at.z; P.applyQuaternion(q.clone().invert()); tilt.position.x += P.x; tilt.position.z = P.z; tilt.position.y += Math.sin(Math.PI * Math.pow(k, .8)) * 3 + (1 - e1) * 1.2;

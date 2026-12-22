@@ -405,7 +405,23 @@ const PARTS = {
       if (r.lumps > 1) loose.push(`${id} (${r.lumps})`); if (r.nan || r.n < 5) bad.push(id);
     }
     check(loose.length === 0, 'no ride has a part floating loose' + (loose.length ? ': ' + loose.join(', ') : '')); check(bad.length === 0, 'every ride is whole, with no broken shapes' + (bad.length ? ': ' + bad.join(', ') : ''));
-    await S(() => { const s = window.sofiaby; s.engine.setDrawing(true); s.vehicle.setModel('car'); s.vehicle.place(0, 9, 1.57); s.vehicle.setBehind('bubbles'); });
+    await S(() => window.sofiaby.engine.setDrawing(true));
+    // The hard ones are a little jelly: they lean out and slant in a turn, grow in a jump, go flat as they land, and come to rest; the wheels stay on the road.
+    const soft = await S(() => {
+      const s = window.sofiaby, V = s.vehicle, T = s.engine.T, out = [], pos = new T.Vector3(), face = new T.Vector3(), w = new T.Vector3(), dt = 1 / 60; let t = 0;
+      for (const id of ['car', 'taxi', 'firetruck', 'tractor', 'pram', 'rocket', 'sleigh']) {
+        V.setModel(id); V.place(0, 0, 0); let h = 0, x = 0, z = 0, side = 0, long = 0, flat = 0, off = 0; const r = V.rides[id], wheels = id === 'car' || id === 'taxi' ? V.wheelsOf() : r?.hinges || r?.wheels?.map(q => q.g) || [];
+        const go = (v, turn) => { h += turn * dt; x -= Math.sin(h) * v * dt; z -= Math.cos(h) * v * dt; V.update(dt, t += dt, pos.set(x, 0, z), face.set(-Math.sin(h), 0, -Math.cos(h)), v); };
+        for (let i = 0; i < 20; i++) go(9, 0); V.car.updateMatrixWorld(true); const rest = wheels.map(q => q.getWorldPosition(w).y);
+        for (let i = 0; i < 90; i++) { go(9, 1.4); side = Math.max(side, Math.abs(V.jelly.side)); if (i > 40) { V.car.updateMatrixWorld(true); wheels.forEach((q, k) => { off = Math.max(off, Math.abs(q.getWorldPosition(w).y - rest[k])); }); } }
+        V.leap(8); for (let i = 0; i < 110; i++) { go(9, 0); long = Math.max(long, V.jelly.tall); flat = Math.min(flat, V.jelly.tall); }
+        for (let i = 0; i < 240; i++) go(0, 0); out.push({ id, side, long, flat, off, still: Math.max(Math.abs(V.jelly.side), Math.abs(V.jelly.along), Math.abs(V.jelly.tall)) });
+      }
+      V.setModel('car'); s.enterPlace(s.HOME); return out;
+    });
+    check(soft.every(r => r.side > .05 && r.side < .2 && r.long > .05 && r.flat < -.05), 'the hard rides slant in a turn, stretch in a jump and go flat as they land (' + soft.map(r => `${r.id} ${r.side.toFixed(2)}`).join(', ') + ')');
+    check(soft.every(r => r.still < .003), 'and they wobble to rest'); check(soft.every(r => r.off < .03), `their wheels stay on the road in the turn (at most ${(Math.max(...soft.map(r => r.off)) * 100).toFixed(1)} cm off)`);
+    await S(() => { const s = window.sofiaby; s.vehicle.setModel('car'); s.vehicle.place(0, 9, 1.57); s.vehicle.setBehind('bubbles'); });
     const has = name => S(name => { const m = window.sofiaby.engine.scene.getObjectByName(name); return m.visible ? m.geometry.instanceCount : 0; }, name);
     for (let i = 0; i < 40 && await has('Såpebobler') <= 3; i++) await page.waitForTimeout(250); await shot('12-bubbles');
     check(await has('Såpebobler') > 3, 'soap bubbles come out behind the car');
@@ -413,6 +429,25 @@ const PARTS = {
     check(await has('Planeter') >= 3 && await has('Såpebobler') === 0, 'the universe: planets round the car, and the bubbles are gone');
     await S(() => window.sofiaby.vehicle.setVisible(false)); check(await has('Planeter') === 0, 'nothing is left in the air when the car is put away');
     check(await S(() => !document.getElementById('party')), 'the round friend icons are gone from the screen');
+  } },
+  // The light in the rooms: contact shadows under the furniture and not on the open floor, no shadows from walls and lamps, the lamp in the evening.
+  indoors: { async run({ S, shot, check }) {
+    const rooms = await S(async () => {
+      const s = window.sofiaby, I = s.engine.indoors, out = []; s.SAVE.t = .35;
+      for (const r of new Set(s.rooms)) {
+        s.enterPlace(r); await new Promise(f => setTimeout(f, 120)); let dark = 0, open = 1, tall = 0;
+        for (let x = -6; x <= 6; x += 1) for (let z = -3.6; z <= 3.6; z += .9) { const k = I.shadowAt(x, z); dark = Math.max(dark, k); open = Math.min(open, k); }
+        s.engine.scene.getObjectByName(r.id).traverse(o => { if (o.isMesh && o.castShadow && !o.userData.weld) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld), picture = b.max.z - b.min.z < .1 && b.max.y - b.min.y < 1; if (b.max.y > 3.4 && !picture) tall++; } });
+        out.push({ id: r.id, dark, open, tall, on: I.group.visible, spots: I.spotted });
+      }
+      return out;
+    });
+    check(rooms.length > 9 && rooms.every(r => r.on && r.dark > .3 && r.open < .06), `every room has shadows under its furniture and an open floor between (${rooms.map(r => r.dark.toFixed(2)).join(' ')})`);
+    check(rooms.every(r => r.tall === 0), 'walls and ceiling lamps throw no shadow into the room'); check(rooms.every(r => r.spots > 0), 'whoever is in the room stands on the floor too');
+    const light = t => S(async t => { const s = window.sofiaby; s.SAVE.t = t; s.enterPlace(s.HOUSE); await new Promise(f => setTimeout(f, 400)); return { on: s.engine.indoors.lampOn(s.engine.look.last), sun: s.engine.look.sun.position.toArray().map(v => +v.toFixed(2)).join() }; }, t);
+    const noon = await light(.4); await shot('14-room-day'); const late = await light(.95); await shot('14-room-evening');
+    check(noon.on === 0 && late.on === 1 && noon.sun === late.sun, 'the lamp is lit in the evening, and the light in the room keeps its side');
+    check(await S(async () => { const s = window.sofiaby; s.enterPlace(s.HOME); await new Promise(f => setTimeout(f, 200)); return !s.engine.indoors.group.visible; }), 'outside the light of the rooms is off');
   } },
   // The drive: she steers, jumps and flies
   drive: { async run({ page, S, shot, check, errors, begin }) {

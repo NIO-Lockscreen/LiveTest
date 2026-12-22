@@ -11,19 +11,16 @@
 //  The barn: a cow, a horse, hens and their eggs, hay to jump in and the ladder to the hayloft.
 //  Dalgård ishall: the cloakroom and café, with hot chocolate, skates, lockers, trophies and the ice machine.
 //  The rocket base: the control room, with the big red button, screens, a globe, a space suit, a telescope and the planet game (FLY).
-import { clamp, pick, rnd, wait } from './util.js';
+import { clamp, pick, rnd, wait, hexMix } from './util.js';
 
 const ease = k => k * k * (3 - 2 * k);
 const tween = (ms, fn) => new Promise(res => { const t0 = performance.now(); const step = now => { const k = clamp((now - t0) / ms); fn(ease(k), k); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
 
 // The room: floor, back and side walls, a door out on the left (on its hinge), skirting, and windows that show the sky. Returns what the
 // engine needs (spawn, bounds, camera) and an update for the windows.
-function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1' } = {}) {
+function room(ctx, { floor = '#c99a6b', tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1', straw = false, paper = null, gloss = null, strips = 0, lampCol = trim } = {}) {
   const { T, kit, group } = ctx, W = 14, D = 9;
-  kit.box(W, .1, D, kit.mat(floor, { rough: .8 }), 0, -.1, 0, group);
-  const ln = lines || new T.Color(floor).multiplyScalar(.88).getStyle();
-  if (tiles) { for (let x = -W / 2 + 1; x < W / 2; x += 1) kit.box(.02, .012, D, ln, x, 0, 0, group); for (let z = -D / 2 + 1; z < D / 2; z += 1) kit.box(W, .012, .02, ln, 0, 0, z, group); }
-  else for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, ln, x, 0, 0, group);
+  layFloor(ctx, floor, { kind: tiles ? 'tiles' : straw ? 'straw' : 'planks', rough: tiles ? .45 : .72, plinth: hexMix(trim, '#6b4a33', .55) });
   kit.box(W, 4, .2, wall, 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, side, -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, side, W / 2, 0, -D * .225, group);
   kit.box(.2, 1.1, 1.95, side, -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, side, -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, side, W / 2, 0, D * .275, group);
   if (stripe) { kit.box(W, .35, .04, stripe, 0, 1.2, -D / 2 + .12, group); for (const s of [-1, 1]) kit.box(.04, .35, D * .55, stripe, s * (W / 2 - .12), 1.2, -D * .225, group); }
@@ -34,24 +31,23 @@ function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6
   // A cornice along the top of the walls, skirting along the sides, a mat at the door, and a lamp hanging from above.
   kit.box(W, .14, .18, trim, 0, 3.86, -D / 2 + .1, group); for (const sx of [-1, 1]) { kit.box(.18, .14, D * .55, trim, sx * (W / 2 - .1), 3.86, -D * .225, group); kit.box(.12, .22, D * .55, trim, sx * (W / 2 - .12), 0, -D * .225, group); }
   kit.mesh(kit.G.box, kit.mat('#8a5a3b', { rough: 1 }), -6.1, .015, 3, 1, .02, 1.3, group, false);
-  const lamp = new T.Group(); lamp.position.set(0, 0, -.6); group.add(lamp);
-  kit.cyl(.015, .9, '#4a5257', 0, 3.1, 0, lamp); kit.mesh(new T.ConeGeometry(.5, .38, 18, 1, true), new T.MeshStandardMaterial({ color: trim, roughness: .6, side: T.DoubleSide }), 0, 3.0, 0, 1, 1, 1, lamp);
-  kit.ball(.14, kit.mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.86, 0, lamp);
+  hangLamp(ctx, 0, -.6, lampCol);
   ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
   ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
-  // Windows in the back wall, showing the sky of the hour.
-  const skies = [];
+  // Windows in the back wall, with the view outside (indoors.js).
   for (const [x, w = 2.2, h = 1.4] of windows) {
-    const g = new T.Group(); group.add(g); const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' }); skies.push(sky);
-    kit.box(w + .3, h + .3, .12, trim, x, 2.3 - h / 2 - .15, -D / 2 + .1, g); kit.mesh(new T.PlaneGeometry(w, h), sky, x, 2.3, -D / 2 + .18, 1, 1, 1, g, false); kit.box(.07, h, .1, trim, x, 2.3 - h / 2, -D / 2 + .2, g);
+    const g = new T.Group(); group.add(g); 
+    kit.box(w + .3, h + .3, .12, trim, x, 2.3 - h / 2 - .15, -D / 2 + .1, g); kit.mesh(new T.PlaneGeometry(w, h), ctx.engine.indoors.view, x, 2.3, -D / 2 + .18, 1, 1, 1, g, false); kit.box(.07, h, .1, trim, x, 2.3 - h / 2, -D / 2 + .2, g);
     kit.box(w + .5, .1, .2, trim, x, 2.3 - h / 2 - .2, -D / 2 + .2, g); // the sill
     for (const sx of [-1, 1]) kit.box(.28, h + .5, .06, curtain, x + sx * (w / 2 + .12), 2.3 - h / 2 - .15, -D / 2 + .22, g);
     ctx.prop(g, 'custom', { word: 'VINDU', x, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : pick(['☀️', '🐦', '☁️'])); } });
   }
   const info = {
     spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.1, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
+    // for the light of the room (indoors.js, look.js)
+    room: { tint: wall, floor, lamp: [0, -.6], windows: windows.map(([x, w = 2.2, h = 1.4]) => [x, 2.3, w, h]), gloss: gloss ?? (tiles ? .8 : straw ? 0 : .5), strips, paper },
   };
-  return { W, D, info, tick: () => { const L = ctx.engine.look.last; if (L) for (const s of skies) s.color.set(L.top); } };
+  return { W, D, info, tick: () => { } };
 }
 // Small furniture.
 function shelf(kit, parent, x, z, w, h, d, { col = '#a0683f', levels = 3, rot = 0 } = {}) {
@@ -88,7 +84,7 @@ let monsInside = null; // Mons at the till: made once
 export const KIWI_INSIDE = {
   id: 'kiwi_inne', name: 'KIWI', interior: true, outer: 'kiwi', hello: 'Ta handlelista og finn varene!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#e9e7e2', tiles: true, wall: '#fbfbf8', side: '#eef2ec', trim: '#5fae36', doorCol: '#5fae36' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#e9e7e2', tiles: true, strips: .16, wall: '#fbfbf8', side: '#eef2ec', trim: '#5fae36', doorCol: '#5fae36' }), D = R.D;
     // The green band and the logo on the back wall, and the words over each part of the shop.
     kit.box(14, .9, .06, '#5fae36', 0, 3.1, -D / 2 + .13, group); kit.kiwiSign(group, 3.4, 0, 3.55, -D / 2 + .17);
     kit.poster(group, 'BRØD', 1.3, .5, -4.8, 2.6, -D / 2 + .17, { bg: '#5fae36', fg: '#ffffff' }); kit.poster(group, 'MEIERI', 1.6, .5, 4.1, 2.6, -D / 2 + .17, { bg: '#5fae36', fg: '#ffffff' });
@@ -142,7 +138,7 @@ export const KIWI_INSIDE = {
 export const KINDERGARTEN_INSIDE = {
   id: 'barnehage_inne', name: 'BARNEHAGEN', interior: true, outer: 'barnehage', hello: 'Trykk på tingene. Tavla er for å skrive!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#f0d6a8', wall: '#fff3d6', side: '#ffe9bf', trim: '#ff8a5c', doorCol: '#7fc7ff', windows: [[-4.6, 1.8, 1.3], [4.6, 1.8, 1.3]] }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#f0d6a8', wall: '#fff3d6', side: '#ffe9bf', trim: '#ff8a5c', doorCol: '#7fc7ff', windows: [[-4.6, 1.8, 1.3], [4.6, 1.8, 1.3]], paper: ['dots', '#ffc36b'] }), D = R.D;
     // The blackboard: write words with Fido's game.
     const board = new T.Group(); group.add(board);
     kit.box(3.4, 1.8, .1, '#a0683f', 0, 1.1, -D / 2 + .13, board); kit.mesh(new T.PlaneGeometry(3.2, 1.6), new T.MeshStandardMaterial({ map: kit.textTexture('A B C', { bg: '#2f5a46', fg: '#ffffff', w: 512, h: 256, size: 110 }), roughness: .9 }), 0, 2, -D / 2 + .19, 1, 1, 1, board, false);
@@ -179,7 +175,7 @@ export const KINDERGARTEN_INSIDE = {
     ctx.thing({ id: 'easel', x: 2.4, z: 3.8, r: 1.6, h: 1.9, sign: 'MALING', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
     const hang = url => { pic.map?.dispose(); pic.map = url ? paintingTexture(T, url) : kit.textTexture('MAL!', { w: 512, h: 384, size: 96, bg: '#ffffff', fg: '#d9c9a6' }); pic.needsUpdate = true; };
     hang(SAVE.paintings?.[0]); GAME.onPainting = hang;
-    const rug = kit.mesh(kit.G.disc, kit.mat('#7fd26b', { rough: 1 }), 0, .015, 1.8, 1.6, 1.1, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#7fd26b', 0, 1.8, 1.6, 1.1);
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
     return { ...R.info, update: R.tick };
   },
@@ -189,7 +185,7 @@ export const KINDERGARTEN_INSIDE = {
 export const LUDVIG_INSIDE = {
   id: 'ludvig_inne', name: 'HOS LUDVIG', interior: true, outer: 'ludvig', hello: 'Rommet til Ludvig! Trykk på tingene.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e3f0fb', side: '#d6e8f7', trim: '#ffffff', doorCol: '#3b3530', windows: [[-1.6]] }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e3f0fb', side: '#d6e8f7', trim: '#ffffff', doorCol: '#3b3530', windows: [[-1.6]], paper: ['stripes', '#8fbfe8'] }), D = R.D;
     kit.poster(group, 'LUDVIG', 1.8, .55, 1.8, 2.9, -D / 2 + .16, { bg: '#2f7fd6', fg: '#ffd34d' });
     // The sofa.
     const sofa = new T.Group(); sofa.position.set(-4.4, 0, -3.3); group.add(sofa);
@@ -207,7 +203,7 @@ export const LUDVIG_INSIDE = {
     ctx.wall(3.8, -4.5, 6, -1.1);
     ctx.prop(bed, 'custom', { word: 'SENG', x: 4.9, z: -.6, h: 1.3, r: 1.8, use: async () => { const s = ctx.sofia; ctx.engine.setInput(false); s.pos.set(4.9, 0, -2.2); s.heading = Math.PI; for (let i = 0; i < 4; i++) { s.act('hop', .5); sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .4 }); await wait(500); } s.pos.set(4.9, 0, -.6); ctx.engine.setInput(true); } });
     // Lego on the rug, a football, a guitar against the wall.
-    const rug = kit.mesh(kit.G.disc, kit.mat('#f2c94c', { rough: 1 }), 0, .015, 1.3, 2.2, 1.4, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#f2c94c', 0, 1.3, 2.2, 1.4);
     const lego = new T.Group(); lego.position.set(-.8, 0, .9); group.add(lego);
     for (let i = 0; i < 12; i++) { const b = kit.box(.28, .16, .18, COLS[i % 8], (i % 4) * .3 - .45, Math.floor(i / 4) * .16, (i % 3) * .05, lego); for (let k = 0; k < 2; k++) kit.cyl(.04, .04, COLS[i % 8], (i % 4) * .3 - .51 + k * .14, Math.floor(i / 4) * .16 + .16, (i % 3) * .05, lego); void b; }
     ctx.prop(lego, 'toy', { word: 'LEGO', h: .8, r: 1.4, anim: 'hop', icon: '🧱' });
@@ -216,7 +212,7 @@ export const LUDVIG_INSIDE = {
     ctx.prop(gtr, 'music', { word: 'GITAR', x: 5.9, z: .6, h: 1.6, r: 1.5 });
     // A toy car going round its track.
     const track = kit.mesh(new T.TorusGeometry(1, .12, 6, 32), kit.mat('#3a3a40'), -3.6, .04, 2.4, 1.2, 1, 1, group, false); track.rotation.x = Math.PI / 2;
-    const toyCar = new T.Group(); group.add(toyCar); kit.box(.4, .18, .25, '#e03b3b', 0, .08, 0, toyCar); kit.box(.22, .12, .22, '#9ccbe6', -.03, .26, 0, toyCar);
+    const toyCar = new T.Group(); toyCar.userData.roams = .3; group.add(toyCar); kit.box(.4, .18, .25, '#e03b3b', 0, .08, 0, toyCar); kit.box(.22, .12, .22, '#9ccbe6', -.03, .26, 0, toyCar);
     let carSpeed = 1;
     ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
     // A bookshelf (a book for the bag), a toy robot that walks and beeps, and a lamp by the bed.
@@ -258,7 +254,7 @@ export const LUDVIG_INSIDE = {
 export const WILLIAM_INSIDE = {
   id: 'william_inne', name: 'HOS WILLIAM', interior: true, outer: 'william', hello: 'Rommet til William! Trykk på tingene.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e6f4e1', side: '#d7ecd2', trim: '#ffffff', doorCol: '#2f7fd6', windows: [[-1.6]], curtain: '#ff9a4a' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e6f4e1', side: '#d7ecd2', trim: '#ffffff', doorCol: '#2f7fd6', windows: [[-1.6]], curtain: '#ff9a4a', paper: ['stars', '#7fc47a'] }), D = R.D;
     kit.poster(group, 'WILLIAM', 2.2, .55, 1.9, 2.9, -D / 2 + .16, { bg: '#e8711f', fg: '#ffffff' });
     // His bed: jump on it.
     const bed = new T.Group(); bed.position.set(4.9, 0, -2.7); group.add(bed);
@@ -283,7 +279,7 @@ export const WILLIAM_INSIDE = {
       for (const sx of [-.11, .11]) kit.box(.08, .24, .1, c, sx, 0, .04, d);
       kit.ball(.02, '#1c1c22', .08, .67, -.47, d); kit.ball(.02, '#1c1c22', -.08, .67, -.47, d);
     });
-    const rug = kit.mesh(kit.G.disc, kit.mat('#9a9186', { rough: 1 }), -1.2, .015, 1.4, 2.6, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#9a9186', -1.2, 1.4, 2.6, 1.5);
     kit.path(group, [[-3.2, 1.4], [.8, 1.4]], { w: .5, color: '#f4f0e0', y: .025 }); // the racing track on the rug
     ctx.prop(dinos, 'custom', { word: 'DINOSAURER', h: .9, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); dinos.children.forEach((d, i) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .8 }), i * 150)); babble('raaah', .45); fx.emote(p, '🦖'); } });
     // A drum, and a bean bag to sit in.
@@ -300,7 +296,7 @@ export const WILLIAM_INSIDE = {
     // A train going round its track, a night lamp that puts stars on the wall, and a basket of balls.
     const track = kit.mesh(new T.TorusGeometry(1, .08, 6, 36), kit.mat('#8a5a3b'), 2.6, .03, 2.3, 1.5, .9, 1, group, false); track.rotation.x = Math.PI / 2;
     const train = new T.Group(); group.add(train); const cars = [];
-    for (let i = 0; i < 3; i++) { const c = new T.Group(); train.add(c); kit.box(.34, .2, .2, i ? ['#41a7f4', '#ffd23a'][i - 1] : '#e5373a', 0, .06, 0, c); if (!i) { kit.cyl(.05, .14, '#2b2b2b', .1, .26, 0, c); kit.box(.12, .14, .2, '#e5373a', -.1, .26, 0, c); } cars.push(c); }
+    for (let i = 0; i < 3; i++) { const c = new T.Group(); c.userData.roams = .26; train.add(c); kit.box(.34, .2, .2, i ? ['#41a7f4', '#ffd23a'][i - 1] : '#e5373a', 0, .06, 0, c); if (!i) { kit.cyl(.05, .14, '#2b2b2b', .1, .26, 0, c); kit.box(.12, .14, .2, '#e5373a', -.1, .26, 0, c); } cars.push(c); }
     let trainSpeed = .7, ta = 0;
     ctx.prop(track, 'custom', { word: 'TOG', x: 2.6, z: 2.3, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); trainSpeed = 2.6; babble('tut tut', 1.3); setTimeout(() => { trainSpeed = .7; }, 2000); } });
     const nl = new T.Group(); nl.position.set(3.2, 0, -4); group.add(nl);
@@ -338,7 +334,7 @@ export const WILLIAM_INSIDE = {
 export const VILDE_INSIDE = {
   id: 'vilde_inne', name: 'HOS VILDE', interior: true, outer: 'vilde', hello: 'Rommet til Vilde! Trykk på tingene.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d8b48a', wall: '#fde6ef', side: '#f9d6e3', trim: '#ffffff', doorCol: '#ffffff', windows: [[-1.6], [3.4, 1.6]], curtain: '#ff8ac0' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d8b48a', wall: '#fde6ef', side: '#f9d6e3', trim: '#ffffff', doorCol: '#ffffff', windows: [[-1.6], [3.4, 1.6]], curtain: '#ff8ac0', paper: ['hearts', '#f58cb8'] }), D = R.D;
     kit.poster(group, 'VILDE', 1.8, .55, 1, 2.9, -D / 2 + .16, { bg: '#ff8ac0', fg: '#ffffff' });
     // Her bed, with a pink duvet and hearts: jump on it.
     const bed = new T.Group(); bed.position.set(5.1, 0, -2.7); group.add(bed);
@@ -385,7 +381,7 @@ export const VILDE_INSIDE = {
     const mirror = new T.Group(); mirror.position.set(6.6, 0, .8); mirror.rotation.y = -Math.PI / 2; group.add(mirror);
     kit.box(1, 1.8, .08, '#ffffff', 0, .3, 0, mirror); kit.box(.8, 1.6, .02, kit.mat('#cfe7f5', { rough: .05, metal: .6 }), 0, .4, .05, mirror);
     ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 5.8, z: .8, h: 2.2, r: 1.5, use: (p, fx) => { ctx.sofia.act('spin', 1); sfx.sparkle(); fx.emote({ x: ctx.sofia.pos.x, z: ctx.sofia.pos.z, h: 2.1 }, pick(['✨', '👑', '🎀'])); } });
-    const rug = kit.mesh(kit.G.disc, kit.mat('#ffd0e6', { rough: 1 }), 1.8, .015, 1.4, 1.8, 1.2, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#ffd0e6', 1.8, 1.4, 1.8, 1.2);
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
     // The dress-up chest: a crown, then a pink tiara, then nothing, on Sofia's head (taken off when she leaves the room).
     const chest = new T.Group(); chest.position.set(4.6, 0, 2.9); group.add(chest);
@@ -497,7 +493,7 @@ function horse(kit, T) {
 export const BARN_INSIDE = {
   id: 'laave', name: 'LÅVEN', interior: true, outer: 'gard', hello: 'Dyra i låven! Trykk på dem.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d9c48a', lines: '#c9b27a', wall: '#b9784e', side: '#a8693f', trim: '#7a4a2c', doorCol: '#7a2a22' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c79f5c', straw: true, wall: '#b9784e', side: '#a8693f', trim: '#7a4a2c', doorCol: '#7a2a22' }), D = R.D;
     for (let x = -6.6; x < 7; x += .7) kit.box(.05, 4, .03, '#a5683f', x, 0, -D / 2 + .12, group);
     // Two stalls along the back: the cow and the horse.
     for (const x of [-3.2, 0, 3.2]) kit.box(.15, 1.3, 2.2, '#8a5a3b', x, 0, -3.3, group);
@@ -528,7 +524,7 @@ export const BARN_INSIDE = {
 export const RINK_INSIDE = {
   id: 'ishall_inne', name: 'ISHALLEN', interior: true, outer: 'ishall', hello: 'Varm kakao, skøyter og pokaler!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#5b6770', lines: '#4e5962', wall: '#e8eef2', side: '#dbe4ea', trim: '#2f5f8a', doorCol: '#2f5f8a', stripe: '#2f5f8a' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#5b6770', tiles: true, strips: .22, wall: '#e8eef2', side: '#dbe4ea', trim: '#2f5f8a', doorCol: '#2f5f8a', stripe: '#2f5f8a' }), D = R.D;
     // A big window onto the ice.
     const win = new T.Group(); group.add(win); kit.box(5.4, 2, .1, '#2f5f8a', 0, 1.3, -D / 2 + .12, win); kit.box(5, 1.7, .05, kit.mat('#f2fbff', { emissive: '#cfeaf7' }), 0, 1.45, -D / 2 + .18, win);
     for (let x = -2; x <= 2; x += 2) kit.box(.04, 1.7, .03, '#c62828', x, 1.45, -D / 2 + .21, win);
@@ -568,7 +564,7 @@ export const RINK_INSIDE = {
 export const CONTROL_INSIDE = {
   id: 'kontroll', name: 'KONTROLLROMMET', interior: true, outer: 'rakettbasen', hello: 'Trykk på den røde knappen!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#3b4656', lines: '#334050', wall: '#dfe6ee', side: '#cfd8e2', trim: '#3b6fd6', doorCol: '#3b6fd6' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#3b4656', tiles: true, strips: .2, wall: '#dfe6ee', side: '#cfd8e2', trim: '#3b6fd6', doorCol: '#3b6fd6' }), D = R.D;
     // The big screen: stars and the earth; it counts down when the red button is pressed.
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 256; const st = new T.CanvasTexture(sc); st.colorSpace = T.SRGBColorSpace;
     let count = '';
@@ -630,7 +626,7 @@ const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'uni
 export const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', lines: '#a3a7ab', tiles: true, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#8d9399', stripe: '#ffd34d' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', tiles: true, strips: .2, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#8d9399', stripe: '#ffd34d' }), D = R.D;
     const s = ctx.sofia;
     // The turntable with the car on it.
     const TT = { x: 0, z: .5 }, table = new T.Group(); table.position.set(TT.x, 0, TT.z); group.add(table);

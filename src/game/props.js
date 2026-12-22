@@ -23,8 +23,24 @@ export function createKit(T) {
     o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = shadow; o.receiveShadow = true;
     if (parent) parent.add(o); return o;
   }
-  const box = (w, h, d, m, x, y, z, p) => mesh(G.box, m, x, y + h / 2, z, w, h, d, p);
-  const cyl = (r, h, m, x, y, z, p, geo = G.cyl) => mesh(geo, m, x, y + h / 2, z, r, h, r, p);
+  // Inside, the edges of a box are rounded off a little (soft), so furniture catches the light along them instead of ending in a hard line. It costs
+  // no more corners than a plain box: each flat side gives its own direction to its corners, and the light runs smoothly over the edge between two.
+  let soft = false; const softBoxes = new Map();
+  function softBox(w, h, d) {
+    const r = Math.min(.05, Math.min(w, h, d) * .3), b = [w, h, d].map(k => Math.round(r / k * 500) / 500), key = b.join('|'); if (softBoxes.has(key)) return softBoxes.get(key);
+    const pos = [], nor = [], idx = [], V = (a, s) => a * 8 + (s[0] > 0 ? 4 : 0) + (s[1] > 0 ? 2 : 0) + (s[2] > 0 ? 1 : 0), S = [-1, 1];
+    for (let a = 0; a < 3; a++) for (const x of S) for (const y of S) for (const z of S) { [x, y, z].forEach((s, i) => { pos.push(s * (i === a ? .5 : .5 - b[i])); nor.push(i === a ? s : 0); }); }
+    const tri = (i, j, k) => { const p = [i, j, k].map(n => pos.slice(n * 3, n * 3 + 3)), u = p[1].map((v, n) => v - p[0][n]), v = p[2].map((q, n) => q - p[0][n]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; idx.push(...(n[0] * p[0][0] + n[1] * p[0][1] + n[2] * p[0][2] > 0 ? [i, j, k] : [i, k, j])); };
+    const quad = (i, j, k, l) => { tri(i, j, k); tri(i, k, l); }, at = (a, sa, u, su, v, sv) => { const s = [0, 0, 0]; s[a] = sa; s[u] = su; s[v] = sv; return s; };
+    for (let a = 0; a < 3; a++) {
+      const u = (a + 1) % 3, v = (a + 2) % 3; for (const s of S) quad(V(a, at(a, s, u, -1, v, -1)), V(a, at(a, s, u, 1, v, -1)), V(a, at(a, s, u, 1, v, 1)), V(a, at(a, s, u, -1, v, 1)));
+      for (const su of S) for (const sv of S) quad(V(u, at(a, -1, u, su, v, sv)), V(u, at(a, 1, u, su, v, sv)), V(v, at(a, 1, u, su, v, sv)), V(v, at(a, -1, u, su, v, sv)));
+    }
+    for (const x of S) for (const y of S) for (const z of S) tri(V(0, [x, y, z]), V(1, [x, y, z]), V(2, [x, y, z]));
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Array(48).fill(0), 2)); g.setIndex(idx); softBoxes.set(key, g); return g;
+  }
+  const box = (w, h, d, m, x, y, z, p) => mesh(soft && Math.min(w, h, d) >= .05 && Math.max(w, h, d) < 3.6 && !m.map ? softBox(w, h, d) : G.box, m, x, y + h / 2, z, w, h, d, p);
+  let cylHi = null; const cyl = (r, h, m, x, y, z, p, geo = G.cyl) => mesh(soft && r > .3 && geo === G.cyl ? cylHi ||= new T.CylinderGeometry(1, 1, 1, 44) : geo, m, x, y + h / 2, z, r, h, r, p);
   const ball = (r, m, x, y, z, p) => mesh(G.sph, m, x, y, z, r, r, r, p);
 
   // ---- Winter (season.js, 22 December 2026) ----
@@ -360,6 +376,6 @@ export function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+  return { T, setSoft(on) { soft = on; }, get soft() { return cylHi ? [...softBoxes.values(), cylHi] : [...softBoxes.values()]; }, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
     kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }

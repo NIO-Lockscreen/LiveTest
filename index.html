@@ -470,17 +470,22 @@ function glow(T,colour,size=1){
 
 // The sky round the rides, for the shine in paint, chrome and glass: a bright horizon, blue above, grass below and two big soft windows of
 // light. Made once, from the renderer (rideEnv), and then given to every glossy material by polish().
-let env=null;const shiny=new Set();
-function rideEnv(T,renderer){
- if(env)return env;const s=new T.Scene(),g=new T.SphereGeometry(10,24,16),p=g.attributes.position,col=new Float32Array(p.count*3),c=new T.Color(),top=new T.Color('#4f9be8'),hor=new T.Color('#f4fbff'),low=new T.Color('#5d7a4a');
+let env=null,room=null,inside=false;const shiny=new Set();
+function shineOf(T,renderer,a,b,c0){
+ const s=new T.Scene(),g=new T.SphereGeometry(10,24,16),p=g.attributes.position,col=new Float32Array(p.count*3),c=new T.Color(),top=new T.Color(a),hor=new T.Color(b),low=new T.Color(c0);
  for(let i=0;i<p.count;i++){const y=p.getY(i)/10;c.copy(hor);if(y>0)c.lerp(top,Math.min(1,y*1.6));else c.lerp(low,Math.min(1,-y*6));c.toArray(col,i*3);}
  g.setAttribute('color',new T.BufferAttribute(col,3));s.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));
  for(const [x,y,z,w,h] of [[-6,6,-3,4,3],[5,7,4,5,2.5],[0,8,-6,6,2]]){const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(5,5,5),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m);}
- const maker=new T.PMREMGenerator(renderer);env=maker.fromScene(s,.02).texture;maker.dispose();return env;
+ const maker=new T.PMREMGenerator(renderer),t=maker.fromScene(s,.02).texture;maker.dispose();return t;
+}
+function rideEnv(T,renderer){return env||=shineOf(T,renderer,'#4f9be8','#f4fbff','#5d7a4a');}
+// In the garage there is a room round the car, not a sky over grass: the paint mirrors light walls and a grey floor.
+function shineRoom(T,renderer,on){
+ if(!env||on===inside)return;inside=on;if(on)room||=shineOf(T,renderer,'#d9d5cf','#fffaf2','#8b8886');for(const m of shiny)m.envMap=on?room:env;
 }
 function polish(T,root){
  root.traverse(o=>{for(const m of [].concat(o.material||[])){if(!env||!m.isMeshStandardMaterial||m.envMap||m.transparent&&m.opacity<.05)continue;const gloss=1-m.roughness+m.metalness*.5;if(gloss<.38)continue;
-  m.envMap=env;m.userData.shine=Math.min(.95,.08+gloss*.55);m.envMapIntensity=m.userData.shine;shiny.add(m);m.needsUpdate=true;}});return root;
+  m.envMap=inside?room:env;m.userData.shine=Math.min(.95,.08+gloss*.55);m.envMapIntensity=m.userData.shine;shiny.add(m);m.needsUpdate=true;}});return root;
 }
 // The shine follows the light of the day (0 night .. 1 day).
 let shone=1;
@@ -514,8 +519,8 @@ function saddleUp(T,group,name){
  const seat=new T.Group();seat.position.set(0,ty+.08,zc);root.add(seat);return seat;
 }
 
-return{roundBox,drawn,glow,rideEnv,polish,shineLevel,BLANKETS,saddleUp};})();
-const {roundBox,drawn,glow,rideEnv,polish,shineLevel,BLANKETS,saddleUp}=__m_models_ride_kit_js;
+return{roundBox,drawn,glow,rideEnv,shineRoom,polish,shineLevel,BLANKETS,saddleUp};})();
+const {roundBox,drawn,glow,rideEnv,shineRoom,polish,shineLevel,BLANKETS,saddleUp}=__m_models_ride_kit_js;
 // ---- models/car-model.js
 const __m_models_car_model_js=(function(){
 // Original, lightweight ET5 sedan mesh. Proportions and details reference NIO's
@@ -3093,18 +3098,18 @@ function dayLook(t) {
 
 // The sky: a dome round the camera, drawn before everything else (it used to be a gradient behind a see-through canvas, laid out anew by the
 // browser in every frame). Outdoors the colours follow the height over the horizon, with a glow and a disc where the sun is, soft drifting
-// clouds, and at night stars, the moon and northern lights. Indoors only the gradient, from the top of the screen down.
+// clouds, and at night stars, the moon and northern lights. Indoors a plain backdrop in the room's own colour, brightest behind the room.
 function createSky(T) {
   const mat = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
-    uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, moonD: { value: new T.Vector3(-.45, .42, -.79).normalize() }, night: { value: 0 }, cloud: { value: .6 }, t: { value: 0 }, flat_: { value: 0 }, resY: { value: 1 } },
+    uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, moonD: { value: new T.Vector3(-.45, .42, -.79).normalize() }, night: { value: 0 }, cloud: { value: .6 }, t: { value: 0 }, flat_: { value: 0 }, res: { value: new T.Vector2(1, 1) } },
     vertexShader: 'varying vec3 d; void main(){ d = (modelMatrix * vec4(position, 0.)).xyz; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(d, 1.); gl_Position.z = gl_Position.w * .9999; }',
     fragmentShader: `
-      uniform vec3 top, hor, sunC, sunD, moonD; uniform float night, cloud, t, flat_, resY; varying vec3 d;
+      uniform vec3 top, hor, sunC, sunD, moonD; uniform vec2 res; uniform float night, cloud, t, flat_; varying vec3 d;
       float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
       void main(){
-        if (flat_ > .5) { float k = smoothstep(.45, 1., gl_FragCoord.y / resY); gl_FragColor = vec4(mix(hor, top, k), 1.); }
+        if (flat_ > .5) { vec2 q = gl_FragCoord.xy / res - vec2(.5, .52); gl_FragColor = vec4(mix(hor, top, smoothstep(.12, .78, length(q))), 1.); }
         else {
           vec3 v = normalize(d); float h = v.y;
           vec3 c = mix(hor, top, smoothstep(-.04, .34, h));
@@ -3144,17 +3149,29 @@ function createLook({ T, renderer, scene }) {
   const lamp = new T.PointLight('#ffd7a0', 0, 18, 1.4); lamp.position.set(0, 4.2, 1); scene.add(lamp);
   scene.fog = new T.Fog('#d9f0ff', 40, 110);
   const sky = createSky(T); scene.add(sky.dome);
-  let interior = false, winter = false, last = null, seen = -1, size = null;
+  let interior = false, winter = false, last = null, seen = -1, tint = '#f6e7d2', bounce = '#c99a6b', finest = true;
+  // Inside, the light has nothing to do with the sun: it comes from above and a little from the front, always from the same side, so the
+  // shadows are short and stand still, and the shadow map covers just the room. (The sun comes in through the windows: indoors.js.)
+  const INDOOR = new T.Vector3(.36, 1, .5).normalize(), ROOM = 8.6;
+  const lampOn = h => clamp((h - 17.4) / 1.8);
   const STEP = .6 * Math.PI / 180, UP = new T.Vector3(0, 1, 0), right = new T.Vector3(), up = new T.Vector3(), centre = new T.Vector3(), dir = new T.Vector3(), white = new T.Color('#eaf2ff');
   // The colours of the hour. They change so slowly that they are only worked out anew when the clock has moved a little (or the place changed).
   function colours(t) {
     const L = last = dayLook(t), w = winter && !interior;
-    sun.color.set(L.sun); sun.intensity = interior ? L.sunI * .55 : L.sunI * (w ? .92 : 1);
-    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = interior ? Math.max(.75, L.hemiI) : L.hemiI;
+    if (interior) {
+      const k = lampOn(L.h), n = L.night;
+      sun.color.set(hexMix('#fff4e4', '#ffc58f', k)); sun.intensity = lerp(1.75, 1.2, k);
+      hemi.color.set(hexMix('#fffaf2', '#b79ac8', k)); hemi.groundColor.set(hexMix(hexMix(bounce, '#ffffff', .35), '#5a4058', k * .8)); hemi.intensity = lerp(1.75, .95 - n * .2, k);
+      lamp.intensity = lerp(2, 12, k);
+      sky.u.hor.value.set(hexMix(hexMix(tint, '#ffffff', .45), '#75598a', k * .85)); sky.u.top.value.set(hexMix(hexMix(tint, '#a98d86', .3), '#2a2348', k * .9)); sky.u.flat_.value = 1;
+      base.copy(INDOOR); return;
+    }
+    sun.color.set(L.sun); sun.intensity = L.sunI * (w ? .92 : 1);
+    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiI;
     if (w) hemi.groundColor.lerp(white, .45 * (1 - L.night)); // the snow throws light back up
-    lamp.intensity = interior ? lerp(6, 26, clamp(L.night * 1.4 + (L.h > 18 ? .3 : 0))) : 0;
+    lamp.intensity = 0;
     scene.fog.color.set(L.horizon); sky.u.top.value.set(L.top); sky.u.hor.value.set(L.horizon); sky.u.sunC.value.set(L.sun); sky.u.night.value = clamp((L.night - .1) / .8);
-    sky.u.flat_.value = interior ? 1 : 0; sky.u.cloud.value = winter ? .75 : .5;
+    sky.u.flat_.value = 0; sky.u.cloud.value = winter ? .75 : .5;
     const az = Math.PI * clamp((L.h - 6) / 16), el = L.elev * Math.PI / 180;
     // At night the "sun" is the moon, high in the south.
     // The sun moves in small steps, not a little every frame: a shadow map that turns all the time makes the edges of the shadows shimmer.
@@ -3166,6 +3183,7 @@ function createLook({ T, renderer, scene }) {
   function update(t, focus, yaw = 0, time = 0) {
     if (Math.abs(t - seen) > .0004) { seen = t; colours(t); }
     const L = last; dir.copy(base); if (yaw) dir.applyAxisAngle(UP, yaw);
+    if (interior) { sun.position.copy(dir).multiplyScalar(20); sun.target.position.set(0, 0, 0); renderer.getDrawingBufferSize(sky.u.res.value); return L; }
     // The shadow box follows Sofia (or the drive's car) in whole shadow-map pixels, across the sun's view: so the shadows stand still as
     // she walks, instead of crawling and flickering at their edges.
     right.crossVectors(UP, dir).normalize(); up.crossVectors(dir, right);
@@ -3174,15 +3192,19 @@ function createLook({ T, renderer, scene }) {
     sun.position.copy(centre).addScaledVector(dir, 40);
     sun.target.position.copy(centre);
     sky.u.sunD.value.copy(dir); sky.u.t.value = time % 3600;
-    if (interior) sky.u.resY.value = renderer.getDrawingBufferSize(size ||= new T.Vector2()).y;
     return L;
   }
   return {
     hemi, sun, lamp, sky, update, get last() { return last; }, get winter() { return winter; },
-    setInterior(on) { interior = on; seen = -1; scene.fog.near = on ? 60 : 40; scene.fog.far = on ? 200 : 110; },
+    // room: { tint: the colour round the doll's house, floor: the colour the floor throws back up, lamp: [x, z] }
+    setInterior(on, room = {}) {
+      interior = on; seen = -1; scene.fog.near = on ? 60 : 40; scene.fog.far = on ? 200 : 110; tint = room.tint || '#f6e7d2'; bounce = room.floor || '#c99a6b'; lamp.position.set(room.lamp?.[0] ?? 0, 3.3, room.lamp?.[1] ?? 1);
+      sc.left = sc.bottom = on ? -ROOM : -16; sc.right = sc.top = on ? ROOM : 16; sc.near = on ? 6 : 1; sc.far = on ? 34 : 80; sc.updateProjectionMatrix(); this.setShadow(finest);
+    },
     setWinter(on) { winter = !!on; seen = -1; },
-    // A coarser shadow map for a slower machine (engine.js steps the quality down by itself).
-    setShadow(px) { if (sun.shadow.mapSize.x === px) return; sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; },
+    // A coarser shadow map for a slower machine (engine.js steps the quality down by itself). Inside, the map is small on purpose: its edges
+    // are three points wide, and wide points give the soft shadows of a room.
+    setShadow(fine) { finest = fine; const px = interior ? 640 : fine ? 2048 : 1024; if (sun.shadow.mapSize.x === px) return; sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   };
 }
 
@@ -3311,8 +3333,24 @@ function createKit(T) {
     o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = shadow; o.receiveShadow = true;
     if (parent) parent.add(o); return o;
   }
-  const box = (w, h, d, m, x, y, z, p) => mesh(G.box, m, x, y + h / 2, z, w, h, d, p);
-  const cyl = (r, h, m, x, y, z, p, geo = G.cyl) => mesh(geo, m, x, y + h / 2, z, r, h, r, p);
+  // Inside, the edges of a box are rounded off a little (soft), so furniture catches the light along them instead of ending in a hard line. It costs
+  // no more corners than a plain box: each flat side gives its own direction to its corners, and the light runs smoothly over the edge between two.
+  let soft = false; const softBoxes = new Map();
+  function softBox(w, h, d) {
+    const r = Math.min(.05, Math.min(w, h, d) * .3), b = [w, h, d].map(k => Math.round(r / k * 500) / 500), key = b.join('|'); if (softBoxes.has(key)) return softBoxes.get(key);
+    const pos = [], nor = [], idx = [], V = (a, s) => a * 8 + (s[0] > 0 ? 4 : 0) + (s[1] > 0 ? 2 : 0) + (s[2] > 0 ? 1 : 0), S = [-1, 1];
+    for (let a = 0; a < 3; a++) for (const x of S) for (const y of S) for (const z of S) { [x, y, z].forEach((s, i) => { pos.push(s * (i === a ? .5 : .5 - b[i])); nor.push(i === a ? s : 0); }); }
+    const tri = (i, j, k) => { const p = [i, j, k].map(n => pos.slice(n * 3, n * 3 + 3)), u = p[1].map((v, n) => v - p[0][n]), v = p[2].map((q, n) => q - p[0][n]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; idx.push(...(n[0] * p[0][0] + n[1] * p[0][1] + n[2] * p[0][2] > 0 ? [i, j, k] : [i, k, j])); };
+    const quad = (i, j, k, l) => { tri(i, j, k); tri(i, k, l); }, at = (a, sa, u, su, v, sv) => { const s = [0, 0, 0]; s[a] = sa; s[u] = su; s[v] = sv; return s; };
+    for (let a = 0; a < 3; a++) {
+      const u = (a + 1) % 3, v = (a + 2) % 3; for (const s of S) quad(V(a, at(a, s, u, -1, v, -1)), V(a, at(a, s, u, 1, v, -1)), V(a, at(a, s, u, 1, v, 1)), V(a, at(a, s, u, -1, v, 1)));
+      for (const su of S) for (const sv of S) quad(V(u, at(a, -1, u, su, v, sv)), V(u, at(a, 1, u, su, v, sv)), V(v, at(a, 1, u, su, v, sv)), V(v, at(a, -1, u, su, v, sv)));
+    }
+    for (const x of S) for (const y of S) for (const z of S) tri(V(0, [x, y, z]), V(1, [x, y, z]), V(2, [x, y, z]));
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Array(48).fill(0), 2)); g.setIndex(idx); softBoxes.set(key, g); return g;
+  }
+  const box = (w, h, d, m, x, y, z, p) => mesh(soft && Math.min(w, h, d) >= .05 && Math.max(w, h, d) < 3.6 && !m.map ? softBox(w, h, d) : G.box, m, x, y + h / 2, z, w, h, d, p);
+  let cylHi = null; const cyl = (r, h, m, x, y, z, p, geo = G.cyl) => mesh(soft && r > .3 && geo === G.cyl ? cylHi ||= new T.CylinderGeometry(1, 1, 1, 44) : geo, m, x, y + h / 2, z, r, h, r, p);
   const ball = (r, m, x, y, z, p) => mesh(G.sph, m, x, y, z, r, r, r, p);
 
   // ---- Winter (season.js, 22 December 2026) ----
@@ -3648,12 +3686,279 @@ function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+  return { T, setSoft(on) { soft = on; }, get soft() { return cylHi ? [...softBoxes.values(), cylHi] : [...softBoxes.values()]; }, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
     kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }
 
 return{createKit};})();
 const {createKit}=__m_game_props_js;
+// ---- game/indoors.js
+const __m_game_indoors_js=(function(){
+// Light and shadow inside (22 December 2026). A room is a doll's house without a ceiling, and the sun of the town used to shine straight into it:
+// the side wall threw a grey triangle over the room, the lamp a loose blob on the wall, and the furniture stood on the floor without touching it.
+//
+// Now a room has a light of its own, the same in every room:
+//  - the light comes from above and a little from the front, always from the same side, with soft shadows (look.js); walls and lamps throw none;
+//  - contact shadows: as she comes in, the room is drawn once from under the floor and once from behind each wall, and what is near the surface
+//    darkens it, blurred. So everything that stands on the floor or hangs on a wall is settled there, for the price of one picture on each;
+//  - the sun of the hour falls through the windows on the floor, and at night the moon; the windows and the lamp are mirrored in the floor;
+//  - in the evening the lamp gives a warm pool of light, and the corners are dim.
+// All of it is four see-through skins, over the floor and the three walls, so it costs four draw calls and no work for each piece of furniture.
+
+
+const W = 14, D = 9, IN = 6.9, BACK = -4.4, TOP = 4; // the room of interiors.js and home.js: its size, and where the walls' surfaces are
+const EDGE = .25; // how far the baked pictures reach outside the surface, so the walls themselves darken the corners
+
+// ---------- Floors and rugs: pictures drawn once ----------
+const pictures = new Map();
+function picture(key, w, h, draw) { if (!pictures.has(key)) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); pictures.set(key, c); } return pictures.get(key); }
+const shade = (hex, k) => k < 0 ? hexMix(hex, '#2a1a10', -k) : hexMix(hex, '#ffffff', k);
+
+// A floor of 14 by 9 metres: planks (each board its own tone, grain, knots and end joints), tiles, or straw over boards.
+function floorTexture(T, colour, kind = 'planks') {
+  const S = 100, c = picture(['floor', colour, kind].join('|'), W * S, D * S, (q, w, h) => {
+    const r = seeded(41);
+    if (kind === 'tiles') {
+      q.fillStyle = shade(colour, -.2); q.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += S) for (let y = 0; y < h; y += S) { q.fillStyle = shade(colour, (r() - .5) * .07); q.beginPath(); q.roundRect(x + 1.5, y + 1.5, S - 3, S - 3, 5); q.fill(); const g = q.createLinearGradient(x, y, x + S, y + S); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,50,70,.05)'); q.fillStyle = g; q.fill(); }
+      return;
+    }
+    const B = 50; // a board is half a metre wide
+    for (let x = 0; x < w; x += B) {
+      let y = -r() * 300;
+      while (y < h) {
+        const len = 230 + r() * 260, tone = (r() - .5) * .2; q.save(); q.beginPath(); q.rect(x, y, B, len); q.clip();
+        q.fillStyle = shade(colour, tone); q.fillRect(x, y, B, len);
+        for (let i = 0; i < 9; i++) { const gx = x + r() * B, dx = (r() - .5) * 10; q.strokeStyle = `rgba(70,38,18,${.035 + r() * .07})`; q.lineWidth = .8 + r() * 1.8; q.beginPath(); q.moveTo(gx, y); q.bezierCurveTo(gx + dx, y + len * .3, gx - dx, y + len * .7, gx + dx * .5, y + len); q.stroke(); }
+        if (r() < .4) { const kx = x + 12 + r() * (B - 24), ky = y + 30 + r() * (len - 60); for (const [a, k] of [[8, .07], [5, .1], [2.4, .22]]) { q.fillStyle = `rgba(70,36,16,${k})`; q.beginPath(); q.ellipse(kx, ky, a * .7, a, 0, 0, 7); q.fill(); } }
+        q.fillStyle = 'rgba(255,240,215,.16)'; q.fillRect(x + 1.5, y, 1.4, len); q.fillStyle = 'rgba(50,26,12,.34)'; q.fillRect(x, y, 1.6, len); q.fillRect(x, y, B, 1.6); q.restore(); y += len;
+      }
+    }
+    if (kind === 'straw') for (let i = 0; i < 5200; i++) { const x = r() * w, y = r() * h, a = r() * 7, l = 8 + r() * 22; q.strokeStyle = ['rgba(250,214,104,.6)', 'rgba(196,146,52,.55)', 'rgba(234,190,84,.65)'][i % 3]; q.lineWidth = 1.4 + r() * 1.4; q.beginPath(); q.moveTo(x, y); q.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); q.stroke(); }
+  });
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// The floor itself: its picture on top of a slab, on a plinth, so the doll's house stands on something.
+function layFloor(ctx, colour, { kind = 'planks', rough = .75, plinth = '#8a6a4c' } = {}) {
+  const { T, kit, group } = ctx, m = new T.MeshStandardMaterial({ map: floorTexture(T, colour, kind), roughness: rough });
+  const f = kit.mesh(new T.PlaneGeometry(W, D), m, 0, 0, 0, 1, 1, 1, group, false); f.rotation.x = -Math.PI / 2; f.userData.surface = true;
+  const slab = kit.box(W, .1, D, kit.mat(shade(colour, -.25)), 0, -.11, 0, group), base = kit.box(W + .5, .26, D + .5, plinth, 0, -.37, 0, group); for (const o of [slab, base]) o.castShadow = false;
+  return f;
+}
+// A round rug with a border, rings and woven threads. Lies flat, like the disc it replaces.
+function layRug(ctx, colour, x, z, rx, rz, { ring = '#ffffff', seed = 3 } = {}) {
+  const { T, kit, group } = ctx, c = picture(['rug', colour, ring, seed].join('|'), 512, 512, q => {
+    const r = seeded(seed), disc = (k, col) => { q.fillStyle = col; q.beginPath(); q.arc(256, 256, 256 * k, 0, 7); q.fill(); };
+    for (let i = 0; i < 150; i++) { const a = i / 150 * Math.PI * 2; q.strokeStyle = shade(colour, .35 + r() * .2); q.lineWidth = 4; q.beginPath(); q.moveTo(256 + Math.cos(a) * 236, 256 + Math.sin(a) * 236); q.lineTo(256 + Math.cos(a + .012) * (249 + r() * 6), 256 + Math.sin(a + .012) * (249 + r() * 6)); q.stroke(); } // the fringe
+    disc(.945, shade(colour, -.24)); disc(.9, colour); disc(.8, hexMix(colour, ring, .62)); disc(.755, colour); disc(.46, hexMix(colour, ring, .4)); disc(.42, shade(colour, .1));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, px = 256 + Math.cos(a) * 155, py = 256 + Math.sin(a) * 155; q.fillStyle = hexMix(colour, ring, .72); for (let k = 0; k < 5; k++) { const b = k / 5 * Math.PI * 2 + a; q.beginPath(); q.arc(px + Math.cos(b) * 10, py + Math.sin(b) * 10, 7.5, 0, 7); q.fill(); } q.fillStyle = shade(colour, -.15); q.beginPath(); q.arc(px, py, 5.5, 0, 7); q.fill(); }
+    q.globalCompositeOperation = 'source-atop'; for (let k = 8; k < 250; k += 5) { q.strokeStyle = `rgba(${k % 2 ? '255,255,255' : '40,20,30'},.07)`; q.lineWidth = 2; q.beginPath(); q.arc(256, 256, k, 0, 7); q.stroke(); }
+  });
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  const m = kit.mesh(new T.CircleGeometry(1, 48), new T.MeshStandardMaterial({ map: t, roughness: 1, alphaTest: .5 }), x, .02, z, rx, rz, 1, group, false); m.rotation.x = -Math.PI / 2; m.userData.rug = true; return m;
+}
+// A lamp from the ceiling: a cord, a domed shade that glows, a bulb. (Its light on the floor is in the skins.)
+function hangLamp(ctx, x, z, colour, y = 2.75) {
+  const { T, kit, group } = ctx, g = new T.Group(); g.position.set(x, 0, z); g.userData.live = true; group.add(g);
+  const dome = new T.LatheGeometry([[.07, .4], [.12, .39], [.26, .31], [.4, .16], [.48, 0], [.45, 0], [.37, .15], [.24, .28], [.1, .35]].map(([a, b]) => new T.Vector2(a, b)), 28), m = new T.MeshStandardMaterial({ color: colour, roughness: .45, emissive: colour, emissiveIntensity: 0, side: T.DoubleSide });
+  kit.cyl(.014, .75, '#4a5257', 0, y + .4, 0, g); kit.cyl(.06, .1, '#4a5257', 0, y + .38, 0, g); const s = kit.mesh(dome, m, 0, y, 0, 1, 1, 1, g);
+  const bulb = new T.MeshBasicMaterial({ color: '#fff4d4' }); kit.ball(.13, bulb, 0, y + .04, 0, g);
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: kit.glowTex(), color: '#ffc877', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); halo.position.set(0, y - .05, 0); halo.scale.set(2.3, 1.9, 1); halo.raycast = () => { }; g.add(halo);
+  g.traverse(o => { o.castShadow = false; }); s.receiveShadow = false; ctx.group.userData.lamp = { x, y, z, shade: m, halo: halo.material }; return g;
+}
+
+function createIndoors({ T, renderer, scene, kit }) {
+  const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+  // What the skins share. win: up to two windows in the back wall (x, y of the middle, width, height; no width: no window). ray: how far to the side
+  // and into the room a sunbeam goes for each metre it falls. strips: ceiling tubes that are mirrored in a tiled floor.
+  const U = { win: { value: [new T.Vector4(), new T.Vector4()] }, ray: { value: new T.Vector2(0, 1) }, beam: { value: V3() }, sky: { value: V3() }, lamp: { value: V3(0, 2.7, -.6) }, on: { value: 0 }, warm: { value: V3(1, .72, .38) }, gloss: { value: .5 }, strips: { value: 0 }, accent: { value: new T.Color('#ffffff') }, pattern: { value: 0 }, t: { value: 0 } };
+  const COMMON = `
+    precision highp float;
+    uniform sampler2D ao; uniform vec4 win[2]; uniform vec2 ray; uniform vec3 beam, sky, lamp, warm, accent; uniform float on, gloss, strips, pattern, t; varying vec3 p;
+    float box(float x, float h, float s){ return smoothstep(h + s, h - s, abs(x)); }
+    const vec3 INK = vec3(.17, .10, .10);
+    void show(float dark, vec3 add){ gl_FragColor = vec4(add + INK * dark, dark); }`;
+  const skin = frag => new T.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    uniforms: { ...U, ao: { value: null } }, vertexShader: 'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: COMMON + frag,
+  });
+  const floorMat = skin(`
+    void main(){
+      vec4 a = texture2D(ao, vec2((p.x + ${(W / 2 + EDGE).toFixed(2)}) / ${(W + EDGE * 2).toFixed(2)}, (p.z + ${(D / 2 + EDGE).toFixed(2)}) / ${(D + EDGE * 2).toFixed(2)}));
+      float corner = .26 * exp(-(p.z - ${BACK.toFixed(2)}) * 1.5) + .22 * exp(-(${IN.toFixed(2)} - abs(p.x)) * 1.7) * smoothstep(4.5, -1., p.z);
+      float r = length(p.xz - lamp.xz), hard = 1. - a.b, dark = 1. - (1. - a.r) * (1. - corner);
+      vec3 add = vec3(0.), d = p - cameraPosition; float s = (${BACK.toFixed(2)} - p.z) / min(d.z, -.01), q = -d.y * s, fall = (p.z - ${BACK.toFixed(2)}) / ray.y;
+      for (int i = 0; i < 2; i++) if (win[i].z > 0.) {
+        vec4 w = win[i]; float x = p.x - ray.x * fall - w.x, soft = .05 + .07 * fall;
+        add += beam * box(x, w.z * .5 - .05, soft) * box(fall - w.y, w.w * .5 - .05, soft) * mix(.3, 1., smoothstep(.015, .03 + soft, abs(x))) * (1. - a.r * .85); // the sun on the floor, with the bar of the window in it
+        float mx = p.x + d.x * s - w.x, ms = .05 + .16 * s * 2.;
+        add += sky * gloss * hard * box(mx, w.z * .5, ms) * box(q - w.y, w.w * .5, ms) * (1. - a.r * .8); // the window mirrored in the floor
+      }
+      if (strips > 0.) { vec2 c = p.xz + d.xz * (${TOP.toFixed(1)} / max(-d.y, .01)); add += vec3(.95, .98, 1.) * strips * hard * (1. - a.r) * box(abs(c.x) - 3.4, 2.3, .3) * (box(c.y + 2.4, .16, .2) + box(c.y - .6, .16, .2)); }
+      add += warm * on * (.2 * exp(-r * r * .16) + .1 * exp(-r * r * .03)) * (1. - a.r * .7);
+      vec2 l = p.xz + d.xz * (lamp.y / max(-d.y, .01)) - lamp.xz; add += warm * hard * gloss * (.12 + on * .5) * exp(-dot(l, l) * 3.2) * (1. - a.r);
+      dark = 1. - (1. - dark) * (1. - on * .3 * smoothstep(2.4, 8.5, r));
+      show(dark, add);
+    }`);
+  // A wall: h runs along it. from, to: its ends. corners: which end meets another wall. The wallpaper is a light pattern in the room's own colour.
+  const wallMat = (axis, from, to, corners) => skin(`
+    float motif(vec2 c){
+      if (pattern < 1.5) return smoothstep(-.12, .12, sin(c.x * 9.)) * .7; // stripes
+      vec2 g = c / .62; g.x += mod(floor(g.y), 2.) * .5; vec2 f = fract(g) - .5; float e = fwidth(g.y) * 1.2;
+      if (pattern < 2.5) return smoothstep(.13 + e, .13 - e, length(f)); // dots
+      if (pattern < 3.5) { float an = atan(f.x, f.y), k = cos(floor(.5 + an / 1.2566) * 1.2566 - an) * length(f); return smoothstep(.13 + e, .13 - e, k * mix(1., .62, smoothstep(.0, .2, abs(fract(an / 1.2566) - .5) * .4))); } // stars
+      f.y += .03; f.x = abs(f.x); float hrt = length(f - vec2(.062, .04)) - .078; hrt = min(hrt, max(f.x + abs(f.y + .02) * .9 - .13, f.y - .05)); return smoothstep(e, -e, hrt); // hearts
+    }
+    void main(){
+      float h = p.${axis}; vec4 a = texture2D(ao, vec2((h - (${(from - EDGE).toFixed(2)})) / ${(to - from + EDGE * 2).toFixed(2)}, (p.y + ${EDGE.toFixed(2)}) / ${(TOP + EDGE * 2).toFixed(2)}));
+      float corner = .15 * exp(-p.y * 1.7) + .07 * exp(-(3.86 - p.y) * 3.) + ${corners.map(c => `.2 * exp(-abs(h - (${c.toFixed(2)})) * 1.5)`).join(' + ')};
+      float dark = 1. - (1. - a.r * .8) * (1. - corner); vec3 l = p - lamp; float r2 = dot(l, l); vec3 add = vec3(.105, .092, .07) * (1. - on) * (1. - dark) + warm * on * (.16 * exp(-r2 * .055) + .07 * exp(-r2 * .015));
+      dark = 1. - (1. - dark) * (1. - on * .22 * smoothstep(10., 60., r2));
+      if (pattern > .5) { float k = motif(vec2(h, p.y)) * .24 * smoothstep(.3, .4, p.y); add = add * (1. - k) + accent * k * (1. - dark) * mix(1., .72, on); dark = 1. - (1. - dark) * (1. - k); }
+      show(dark, add);
+    }`);
+  const group = new T.Group(); group.name = 'romlys'; group.visible = false; scene.add(group);
+  const sheet = (w, h, m, x, y, z, rx, ry) => { const o = new T.Mesh(new T.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); o.renderOrder = -2; o.raycast = () => { }; group.add(o); return o; };
+  const backMat = wallMat('x', -IN, IN, [-IN, IN]), leftMat = wallMat('z', BACK, .45, [BACK]), rightMat = wallMat('z', BACK, .45, [BACK]), SIDE = .45 - BACK;
+  sheet(W, D, floorMat, 0, .026, 0, -Math.PI / 2, 0); sheet(IN * 2 - .012, 3.86, backMat, 0, 1.93, BACK + .004, 0, 0); sheet(SIDE, 3.86, leftMat, -IN + .004, 1.93, BACK + SIDE / 2, 0, Math.PI / 2); sheet(SIDE, 3.86, rightMat, IN - .004, 1.93, BACK + SIDE / 2, 0, -Math.PI / 2);
+
+  // The sunbeams in the air: three thin sheets of light from each window down to the floor, and dust that drifts in them.
+  const sheets = [], corner = []; for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { sheets.push(a, b, 0); corner.push(i, (k - 1) * .36); }
+  const beamGeo = new T.BufferGeometry(); beamGeo.setAttribute('position', new T.Float32BufferAttribute(sheets, 3)); beamGeo.setAttribute('which', new T.Float32BufferAttribute(corner, 2));
+  const PLACE = 'uniform vec4 win[2]; uniform vec2 ray; vec3 along(vec4 w, float x, float y, float k){ return vec3(w.x + x * w.z * .47 + ray.x * y * k, y * (1. - k), -4.36 + ray.y * y * k); }';
+  const air = new T.Mesh(beamGeo, new T.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, fog: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: U,
+    vertexShader: PLACE + 'attribute vec2 which; varying vec2 k; void main(){ vec4 w = which.x < .5 ? win[0] : win[1]; k = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(along(w, position.x, w.y + which.y * w.w, position.y), 1.); if (w.z <= 0.) gl_Position = vec4(2., 2., 2., 1.); }',
+    fragmentShader: 'uniform vec3 beam; varying vec2 k; void main(){ float a = smoothstep(1., .72, abs(k.x)) * smoothstep(0., .12, k.y) * (1. - k.y) * .3; gl_FragColor = vec4(beam * a, 1.); }',
+  })); air.frustumCulled = false; air.renderOrder = 4; air.raycast = () => { }; group.add(air);
+  const rnd = seeded(8), motes = []; for (let i = 0; i < 44; i++) motes.push(rnd() * 2 - 1, rnd(), rnd());
+  const dustGeo = new T.BufferGeometry(); dustGeo.setAttribute('position', new T.Float32BufferAttribute(motes, 3));
+  const dust = new T.Points(dustGeo, new T.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: T.AdditiveBlending, uniforms: U,
+    vertexShader: PLACE + 'uniform float t; varying float a; void main(){ vec4 w = win[1].z > 0. && fract(position.z * 7.) > .5 ? win[1] : win[0]; float k = fract(position.y + t * .012 * (1. + position.z)); vec3 q = along(w, position.x + sin(t * .23 + position.z * 40.) * .12, w.y + (position.z - .5) * w.w * .9, k); q.y += sin(t * .4 + position.z * 60.) * .08; a = sin(k * 3.1416) * (.5 + .5 * sin(t * 1.3 + position.z * 90.)); vec4 v = viewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * v; gl_PointSize = 62. / -v.z; if (w.z <= 0.) gl_Position = vec4(2., 2., 2., 1.); }',
+    fragmentShader: 'uniform vec3 beam; varying float a; void main(){ float r = length(gl_PointCoord - .5); gl_FragColor = vec4((beam * 1.5 + .06) * a * smoothstep(.5, .1, r), 1.); }',
+  })); dust.frustumCulled = false; dust.renderOrder = 4; dust.raycast = () => { }; group.add(dust);
+  // A soft spot under everyone who walks about (and the toys that drive), so they are settled on the floor too.
+  const SPOTS = 14, spotMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 q; void main(){ float r = length(q); gl_FragColor = vec4(.13, .07, .08, .5 * smoothstep(1., .1, r)); }' });
+  const spots = new T.InstancedMesh(new T.CircleGeometry(1, 20), spotMat, SPOTS); spots.frustumCulled = false; spots.renderOrder = -1; spots.raycast = () => { }; spots.count = 0; group.add(spots); const M = new T.Matrix4(), at = V3();
+  // The shadow of the whole doll's house on the table it stands on.
+  const under = new T.Mesh(new T.PlaneGeometry(W + 9, D + 9), new T.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 q; void main(){ vec2 e = max(abs(q) - vec2(${(W / 2).toFixed(1)}, ${(D / 2).toFixed(1)}), 0.); gl_FragColor = vec4(.12, .07, .12, .42 * exp(-length(e) * 1.15)); }` }));
+  under.position.y = -.37; under.rotation.x = -Math.PI / 2; under.renderOrder = -3; under.raycast = () => { }; group.add(under);
+
+  // ---------- The view from the windows ----------
+  // A hill, spruces and the sky of the hour; snow falls outside in the winter, and at night there are stars and a moon.
+  const viewU = { top: { value: V3() }, hor: { value: V3() }, night: { value: 0 }, snow: { value: 0 }, t: U.t };
+  const view = new T.ShaderMaterial({
+    toneMapped: false, fog: false, uniforms: viewU, vertexShader: 'varying vec2 u; varying vec3 p; void main(){ u = uv; p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: `
+      uniform vec3 top, hor; uniform float night, snow, t; varying vec2 u; varying vec3 p;
+      float h1(vec2 q){ q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
+      float tree(float x, float y, float n, float base, float hgt){ float c = floor(x * n), f = fract(x * n) - .5, k = h1(vec2(c, n)), H = hgt * (.55 + .6 * k), v = (y - base) / H; float w = .46 * (1. - v) * (.72 + .28 * fract(1. - v * 3.)); return step(0., v) * step(v, 1.) * smoothstep(.03, -.03, abs(f) - w); }
+      void main(){
+        vec2 q = vec2(p.x + cameraPosition.x * .16, u.y); // the view moves a little as she walks
+        vec3 c = mix(hor, top, smoothstep(.2, 1.05, u.y));
+        if (night > .1) { vec2 g = q * vec2(9., 13.); c += step(.93, h1(floor(g))) * smoothstep(.16, .03, length(fract(g) - .5)) * night * .9; float m = length(vec2(q.x - .62, (u.y - .74) * 1.4)); c = mix(c, vec3(1., .97, .84), smoothstep(.15, .135, m) * night) + vec3(.4, .42, .6) * exp(-m * 6.) * night * .5; }
+        vec3 far = mix(mix(vec3(.55, .72, .62), vec3(.86, .91, .97), snow), hor, .45), land = mix(vec3(.45, .68, .34), vec3(.95, .97, 1.), snow), fir = mix(vec3(.16, .38, .24), vec3(.3, .45, .42), snow * .5); float dim = mix(1., .3, night);
+        float hill = .3 + .09 * sin(q.x * 1.7 + 1.) + .04 * sin(q.x * 4.1), near = .15 + .05 * sin(q.x * 2.3 + 2.);
+        c = mix(c, far * dim, smoothstep(.01, -.01, u.y - hill)); float f = tree(q.x + .3, u.y, 2.6, near - .03, .46); c = mix(c, mix(fir, vec3(.96), snow * .55 * step(.55, fract((u.y - near) * 9.))) * dim, f); c = mix(c, land * dim, smoothstep(.01, -.01, u.y - near));
+        if (snow > .5) for (int i = 0; i < 2; i++) { float s = 5. + float(i) * 4.; vec2 g = vec2(q.x * s * .7 + sin(t * .6 + float(i)) * .25, u.y * s + t * (.55 + .25 * float(i))), id = floor(g); vec2 o = vec2(h1(id), h1(id + 7.)) * .6 - .3; c += smoothstep(.13, .05, length(fract(g) - .5 - o)) * .65 * dim; }
+        c += .07 * smoothstep(.06, .0, abs(fract((u.x + u.y * .35) * 1.0) - .55) - .05); // a glint in the glass
+        gl_FragColor = vec4(c, 1.);
+      }`,
+  });
+  kit.shared.add(view); // it outlives the room
+
+  // ---------- The contact shadows ----------
+  const RT = (w, h) => new T.WebGLRenderTarget(w, h, { depthBuffer: true, generateMipmaps: false }), PX = 34; // pixels to the metre: they are blurred anyway
+  const nearMat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { from: { value: new T.Vector4() }, reach: { value: 1 }, k: { value: 1 } }, vertexShader: 'uniform vec4 from; varying float h; void main(){ vec4 w = modelMatrix * vec4(position, 1.); h = dot(w, from); gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'uniform float reach, k; varying float h; void main(){ gl_FragColor = vec4(k * pow(clamp(1. - h / reach, 0., 1.), 1.7), 0., 0., 1.); }' });
+  const rugMat = new T.ShaderMaterial({ side: T.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, vertexShader: 'void main(){ gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0., 0., 1., 1.); }' });
+  // Blurred twice over: close (what touches the surface) and wide (what is over it), then smoothed.
+  const blurMat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map: { value: null }, size: { value: new T.Vector2() }, last: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `
+    uniform sampler2D map; uniform vec2 size; uniform float last; varying vec2 u;
+    void main(){
+      if (last > .5) { vec4 s = vec4(0.); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s += texture2D(map, u + vec2(x, y) * 1.3 / size); gl_FragColor = s / 9.; return; }
+      float a = 0., b = 0.; for (int i = 0; i < 40; i++) { float r = sqrt((float(i) + .5) / 40.), an = float(i) * 2.39996; vec2 o = vec2(cos(an), sin(an)) * r / size; a += texture2D(map, u + o * ${(PX * .16).toFixed(1)}).r; b += texture2D(map, u + o * ${(PX * .62).toFixed(1)}).r; }
+      gl_FragColor = vec4(1. - (1. - .74 * a / 40.) * (1. - .66 * b / 40.), 0., texture2D(map, u).b, 1.);
+    }` });
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), blurMat), flat = new T.Scene(), stage = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, .001, 3), lens = new T.Camera(); quad.frustumCulled = false; flat.add(quad);
+  const FACES = [
+    { mat: floorMat, w: W + EDGE * 2, h: D + EDGE * 2, eye: V3(0, -.06, 0), to: V3(0, 1, 0), up: V3(0, 0, 1), plane: new T.Vector4(0, 1, 0, 0), reach: 1.25, flipX: 1 },
+    { mat: backMat, w: IN * 2 + EDGE * 2, h: TOP + EDGE * 2, eye: V3(0, TOP / 2, BACK - .06), to: V3(0, TOP / 2, 1), up: V3(0, 1, 0), plane: new T.Vector4(0, 0, 1, -BACK), reach: .9, flipX: -1 },
+    { mat: leftMat, w: SIDE + EDGE * 2, h: TOP + EDGE * 2, eye: V3(-IN - .06, TOP / 2, BACK + SIDE / 2), to: V3(1, TOP / 2, BACK + SIDE / 2), up: V3(0, 1, 0), plane: new T.Vector4(1, 0, 0, IN), reach: .9, flipX: 1 },
+    { mat: rightMat, w: SIDE + EDGE * 2, h: TOP + EDGE * 2, eye: V3(IN + .06, TOP / 2, BACK + SIDE / 2), to: V3(-1, TOP / 2, BACK + SIDE / 2), up: V3(0, 1, 0), plane: new T.Vector4(-1, 0, 0, IN), reach: .9, flipX: -1 },
+  ];
+  let raw = null;
+  function bake(list) {
+    const was = renderer.getRenderTarget(), auto = renderer.autoClear, sh = renderer.shadowMap.enabled, cc = renderer.getClearColor(new T.Color()).clone(), ca = renderer.getClearAlpha(); renderer.shadowMap.enabled = false; renderer.setClearColor('#000000', 1);
+    for (const f of FACES) {
+      const w = Math.round(f.w * PX), h = Math.round(f.h * PX); f.out ||= RT(w, h); f.mat.uniforms.ao.value = f.out.texture;
+      if (!raw || raw.width !== w || raw.height !== h) { raw?.dispose(); raw = RT(w, h); }
+      cam.left = -f.w / 2 * f.flipX; cam.right = f.w / 2 * f.flipX; cam.top = f.h / 2; cam.bottom = -f.h / 2; cam.position.copy(f.eye); cam.up.copy(f.up); cam.lookAt(f.to); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+      nearMat.uniforms.from.value.copy(f.plane); nearMat.uniforms.reach.value = f.reach; const n = f.plane, rugs = []; stage.children.length = 0;
+      for (const { o, b } of list) {
+        // how near the surface it comes, and how far out it reaches: paint on the wall, a rug or a skirting board throws no shadow
+        const lo = (n.x > 0 ? b.min.x : n.x < 0 ? -b.max.x : 0) + (n.y > 0 ? b.min.y : 0) + (n.z > 0 ? b.min.z : 0) + n.w, hi = (n.x > 0 ? b.max.x : n.x < 0 ? -b.min.x : 0) + (n.y > 0 ? b.max.y : 0) + (n.z > 0 ? b.max.z : 0) + n.w;
+        if (n.y > 0 && o.userData.rug) { const m = new T.Mesh(o.geometry, rugMat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.frustumCulled = false; m.renderOrder = 9; rugs.push(m); continue; }
+        if (lo > f.reach || hi < .07) continue; const m = new T.Mesh(o.geometry, nearMat), k = clamp((hi - Math.max(lo, 0)) / .45, .3, 1); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.frustumCulled = false;
+        m.onBeforeRender = () => { nearMat.uniforms.k.value = k; nearMat.uniformsNeedUpdate = true; }; stage.add(m);
+      }
+      for (const m of rugs) stage.add(m);
+      renderer.autoClear = true; renderer.setRenderTarget(raw); renderer.render(stage, cam);
+      const mid = f.mid ||= RT(w, h); blurMat.uniforms.size.value.set(w, h); blurMat.uniforms.map.value = raw.texture; blurMat.uniforms.last.value = 0; renderer.setRenderTarget(mid); renderer.render(flat, lens);
+      blurMat.uniforms.map.value = mid.texture; blurMat.uniforms.last.value = 1; renderer.setRenderTarget(f.out); renderer.render(flat, lens);
+    }
+    stage.children.length = 0; renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.shadowMap.enabled = sh; renderer.setClearColor(cc, ca);
+  }
+
+  let lampNow = null, roamers = [];
+  const PATTERNS = { stripes: 1, dots: 2, stars: 3, hearts: 4 };
+  const api = {
+    group, view,
+    // A room has been built (engine.js, before its shapes are welded). o: what it says about itself (info.room): windows [[x, y, w, h]], gloss, strips, paper [pattern, colour].
+    enter(root, o = {}) {
+      root.updateMatrixWorld(true); const list = [], box3 = new T.Box3();
+      roamers = []; root.traverse(m => {
+        if (m.userData.roams) roamers.push(m);
+        if (!m.isMesh || m.isInstancedMesh || !m.geometry.attributes.position) return; for (let q = m; q && q !== root; q = q.parent) if (!q.visible) return;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const b = box3.clone().copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        // Walls, what hangs on them and what hangs from the ceiling throw no shadow of their own: there is no ceiling, and the light would come through it.
+        const cx = (b.min.x + b.max.x) / 2; if (b.max.y > 2.9 || Math.abs(cx) > 6.78 || b.max.z < BACK + .12) m.castShadow = false;
+        let roams = false; for (let q = m; q && q !== root; q = q.parent) if (q.userData.roams) roams = true;
+        if (!m.userData.surface && !roams && !(m.material.transparent && m.material.opacity < .3)) list.push({ o: m, b });
+      });
+      (o.windows || []).concat([[0, 0, 0, 0], [0, 0, 0, 0]]).slice(0, 2).forEach((w, i) => U.win.value[i].set(...w));
+      U.gloss.value = o.gloss ?? .5; U.strips.value = o.strips || 0; U.pattern.value = o.paper ? PATTERNS[o.paper[0]] : 0; U.accent.value.set(o.paper?.[1] || '#ffffff').convertLinearToSRGB();
+      lampNow = root.userData.lamp; if (lampNow) U.lamp.value.set(lampNow.x, lampNow.y, lampNow.z);
+      bake(list); group.visible = true;
+    },
+    leave() { group.visible = false; lampNow = null; },
+    // The hour: where the sun comes in and in what colour, and how much the lamp gives. L: look.last.
+    update(L, time, winter) {
+      if (!group.visible) return; const day = 1 - clamp(L.night * 1.6), on = api.lampOn(L); U.t.value = time % 3600; U.on.value = on;
+      const noon = clamp((L.h - 8) / 10), low = Math.abs(noon - .5) * 2; U.ray.value.set(lerp(-.62, .62, noon), lerp(1.05, 1.75, low * low)); C.set(L.sun).convertLinearToSRGB();
+      // At night the moon looks in: a pale blue patch on the floor.
+      if (L.night > .6) { U.ray.value.set(-.35, 1.25); U.beam.value.set(.2, .27, .46).multiplyScalar(.55 * L.night); } else U.beam.value.set(C.r, C.g * .93, C.b * .62).multiplyScalar(.27 * day);
+      C.set(L.top).convertLinearToSRGB(); viewU.top.value.set(C.r, C.g, C.b); const c2 = C2.set(L.horizon).convertLinearToSRGB(); viewU.hor.value.set(c2.r, c2.g, c2.b); viewU.night.value = clamp((L.night - .2) / .7); viewU.snow.value = winter ? 1 : 0;
+      U.sky.value.set((C.r + c2.r) / 2, (C.g + c2.g) / 2, (C.b + c2.b) / 2).multiplyScalar(.34);
+      if (lampNow) { lampNow.shade.emissiveIntensity = .08 + on * .75; lampNow.halo.opacity = on * .55; }
+    },
+    lampOn: L => clamp((L.h - 17.4) / 1.8),
+    // How dark the contact shadow is at a place on the floor, 0 to 1 (for the tests).
+    shadowAt(x, z) { const f = FACES[0], px = new Uint8Array(4); if (!f.out) return 0; renderer.readRenderTargetPixels(f.out, Math.round((x / f.w + .5) * f.out.width), Math.round((z / f.h + .5) * f.out.height), 1, 1, px); return px[0] / 255; },
+    get spotted() { return spots.count; },
+    // Who is on the floor now: [x, z, size, how high up]
+    spots(list) {
+      if (!group.visible) return; let n = 0; const put = (x, z, r, y) => { if (n >= SPOTS) return; const k = r * (1 + y * .25), f = Math.max(0, 1 - y * .55); if (f <= .05) return; M.makeRotationX(-Math.PI / 2); M.scale(at.set(k * f, k * f, 1)); M.setPosition(x, .028 + n * .0004, z); spots.setMatrixAt(n++, M); };
+      for (const [x, z, r, y] of list) put(x, z, r, y); for (const o of roamers) if (o.visible) { o.getWorldPosition(at); put(at.x, at.z, o.userData.roams, 0); }
+      spots.count = n; spots.instanceMatrix.needsUpdate = true;
+    },
+  };
+  const C = new T.Color(), C2 = new T.Color();
+  return api;
+}
+
+return{floorTexture,layFloor,layRug,hangLamp,createIndoors};})();
+const {floorTexture,layFloor,layRug,hangLamp,createIndoors}=__m_game_indoors_js;
 // ---- game/tractor.js
 const __m_game_tractor_js=(function(){
 
@@ -4059,7 +4364,7 @@ function createEngine({ canvas }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(42, 1, .3, 240);
   const look = createLook({ T, renderer, scene });
-  const kit = createKit(T), fx = createFx(T, scene), snowfall = createSnowfall(T, scene), buffer = new T.Vector2(); let smokes = [], smokeT = 0;
+  const kit = createKit(T), indoors = createIndoors({ T, renderer, scene, kit }), fx = createFx(T, scene), snowfall = createSnowfall(T, scene), buffer = new T.Vector2(); let smokes = [], smokeT = 0;
   const sofia = new Actor(T, 'sofia'); scene.add(sofia.group);
   const party = createParty(T, scene);
   const actors = {};
@@ -4088,7 +4393,7 @@ function createEngine({ canvas }) {
     try { levelInfo?.leave?.(); } catch (e) { console.warn(e); }
     if (levelGroup) {
       scene.remove(levelGroup);
-      const keepGeo = new Set([...Object.values(kit.G), kit.prism]), glow = kit.glowTex();
+      const keepGeo = new Set([...Object.values(kit.G), kit.prism, ...kit.soft]), glow = kit.glowTex();
       levelGroup.traverse(o => {
         if (o.geometry && !keepGeo.has(o.geometry)) o.geometry.dispose();
         for (const m of [].concat(o.material || [])) { if (kit.shared.has(m) || isWeldMat(m)) continue; for (const k of ['map', 'emissiveMap']) if (m[k] && m[k] !== glow) m[k].dispose(); m.dispose(); }
@@ -4098,12 +4403,12 @@ function createEngine({ canvas }) {
     }
     levelWeld = null;
     for (const n of npcs) scene.remove(n.actor.group);
-    fx.clear(); smokes = [];
+    fx.clear(); smokes = []; indoors.leave();
     sunYaw = 0; colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
   function load(def, opts = {}) {
     clear();
-    const winter = !def.interior && isWinter(); kit.season(winter, isChristmas()); look.setWinter(winter);
+    const winter = !def.interior && isWinter(); kit.season(winter, isChristmas()); kit.setSoft(!!def.interior); look.setWinter(winter);
     levelGroup = new T.Group(); levelGroup.name = def.id; scene.add(levelGroup);
     const ctx = {
       T, kit, group: levelGroup, scene, sofia, engine: api,
@@ -4118,10 +4423,11 @@ function createEngine({ canvas }) {
     // What stands still in the place is drawn as one (batch.js). What slides or is moved child by child is left as it is.
     for (const it of interactables) if (it.slide) it.slide.userData.live = true;
     smokes = []; if (winter) { levelGroup.updateMatrixWorld(true); levelGroup.traverse(o => { if (o.name === 'skorstein') smokes.push(o.getWorldPosition(new T.Vector3())); }); }
+    if (def.interior) indoors.enter(levelGroup, levelInfo.room); // the light of the room, before its shapes are welded
     levelWeld = weld(T, levelGroup, { mix: m => kit.shared.has(m) });
     bounds = levelInfo.bounds || bounds;
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
-    look.setInterior(!!def.interior);
+    look.setInterior(!!def.interior, levelInfo.room); shineRoom(T, renderer, !!def.interior);
     const sp = opts.spawn || (opts.at && levelInfo[opts.at]) || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
     sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null; route = []; focus = null; lead.set(0, 0, 0);
     party.reset(sofia.pos, sofia.heading);
@@ -4402,7 +4708,7 @@ function createEngine({ canvas }) {
   let slowT = 0, fastT = 0, quality = 0, rises = 0; const fullDpr = renderer.getPixelRatio();
   function setQuality(q) {
     const shadows = q < 2, was = renderer.shadowMap.enabled; quality = q; slowT = fastT = 0;
-    renderer.setPixelRatio(q === 0 ? fullDpr : Math.min(fullDpr, q === 3 ? 1 : 1.25)); look.setShadow(q ? 1024 : 2048);
+    renderer.setPixelRatio(q === 0 ? fullDpr : Math.min(fullDpr, q === 3 ? 1 : 1.25)); look.setShadow(q === 0);
     if (shadows !== was) { renderer.shadowMap.enabled = shadows; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
     resize();
   }
@@ -4412,7 +4718,7 @@ function createEngine({ canvas }) {
     else if (fastT > 25 && quality > 0 && rises < 1) { rises++; setQuality(quality - 1); }
   }
   let time = 0, last = performance.now(), dayT = 0, nearList = [], nearKey = '';
-  const lead = new T.Vector3(), tmpV = new T.Vector3();
+  const lead = new T.Vector3(), tmpV = new T.Vector3(), spotList = [];
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
@@ -4481,6 +4787,7 @@ function createEngine({ canvas }) {
     stepGlows(time); stepPointer(time);
     if (camOverride) camOverride(camera, dt, time); else { stepDolly(dt); placeCamera(Math.min(1, dt * 4)); }
     const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw, time);
+    indoors.update(L, time, isWinter()); if (level?.interior) { spotList.length = 0; for (const a of [sofia, ...party.members, ...npcs.map(n => n.actor)]) if (a.group.visible) spotList.push([a.pos.x, a.pos.z, a.id === 'sofia' || isPerson(a.id) ? .46 : .5, Math.max(0, a.pos.y + a.inner.position.y)]); indoors.spots(spotList); }
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night); kit.blink(time);
     // The snow in the air, the smoke from the chimneys in winter, and all the small things that fly about.
     const outdoors = !!level && !level.interior, resY = renderer.getDrawingBufferSize(buffer).y; snowfall.step(time, camera, outdoors && kit.winter && drawing, resY, 1 - L.night * .35);
@@ -4491,7 +4798,7 @@ function createEngine({ canvas }) {
   requestAnimationFrame(frame);
 
   const api = {
-    T, renderer, scene, camera, look, kit, fx, sofia, party, actor, actors, load,
+    T, renderer, scene, camera, look, kit, indoors, fx, sofia, party, actor, actors, load,
     get level() { return level; }, get info() { return levelInfo; }, get npcs() { return npcs; }, get things() { return interactables; }, get near() { return nearList; }, get time() { return time; },
     walkTo, stop, screen, resolve, blocked,
     get walking() { return !!target; }, get running() { return !!target && running; },
@@ -6055,8 +6362,7 @@ const HOUSE = {
   build(ctx) {
     const { T, kit, group } = ctx;
     const W = 14, D = 9;
-    kit.box(W, .1, D, kit.mat('#c99a6b', { rough: .8 }), 0, -.1, 0, group);
-    for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, '#b5875a', x, 0, 0, group);
+    layFloor(ctx, '#c99a6b');
     kit.box(W, 4, .2, '#f6e7d2', 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, '#f3dcc6', -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, '#f3dcc6', W / 2, 0, -D * .225, group);
     // The front of the side walls is low (a doll's house); on the left a door out, on its hinge.
     kit.box(.2, 1.1, 1.95, '#f3dcc6', -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, '#f3dcc6', -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, '#f3dcc6', W / 2, 0, D * .275, group);
@@ -6065,12 +6371,10 @@ const HOUSE = {
     kit.box(1.1, 2.2, .1, '#8a5a3b', .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor); kit.box(.7, .5, .02, '#a87452', .55, 1.3, .06, exitDoor);
     kit.box(W, .3, .25, '#fbf7ee', 0, 0, -D / 2 + .12, group);
     ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
-    // The window, showing the sky outside (its colour follows the day).
-    const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' });
+    // The window, with the view outside (indoors.js).
     const winG = new T.Group(); group.add(winG);
-    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, winG); kit.mesh(new T.PlaneGeometry(2.3, 1.5), sky, 0, 2.3, -D / 2 + .18, 1, 1, 1, winG, false);
+    kit.box(2.6, 1.8, .12, '#fbf7ee', 0, 1.4, -D / 2 + .1, winG); kit.mesh(new T.PlaneGeometry(2.3, 1.5), ctx.engine.indoors.view, 0, 2.3, -D / 2 + .18, 1, 1, 1, winG, false);
     kit.box(.08, 1.5, .1, '#fbf7ee', 0, 1.55, -D / 2 + .2, winG);
-    const moon = kit.mesh(kit.G.sph, new T.MeshBasicMaterial({ color: '#fff6cc' }), .6, 2.6, -D / 2 + .2, .16, .16, .02, winG, false);
     ctx.prop(winG, 'custom', { word: 'VINDU', x: 0, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.engine.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : ctx.engine.look.last?.h >= 18 ? '🌇' : pick(['☀️', '🐦', '☁️'])); } });
     // The bed, back left: a frame, mattress, a pink duvet, a pillow and her teddy.
     const bed = new T.Group(); bed.position.set(-4.6, 0, -2.9); group.add(bed);
@@ -6085,7 +6389,7 @@ const HOUSE = {
     // At Christmas: a tree with lights and presents by the left wall, between the bed and the door.
     if (isChristmas()) { const tr = kit.christmasTree(group, -5.85, .65, { s: .56, snow: false }); ctx.prop(tr.group, 'jul', { word: 'JULETRE', x: -5.85, z: .65, h: 2.9, r: 2, star: tr.star }); ctx.collide(-5.85, .65, .85); }
     // The bathroom corner, back right: a basin, a mirror and a cup with the toothbrush.
-    kit.box(2.8, .05, 2.4, '#d8eef5', 4.9, 0, -3.1, group);
+    kit.box(2.8, .02, 2.4, '#d8eef5', 5.4, 0, -3.1, group);
     const basin = new T.Group(); group.add(basin);
     kit.box(1.4, .9, .8, '#fbf7ee', 4.9, 0, -4, basin); kit.box(1.1, .12, .6, '#e6f3f7', 4.9, .9, -4, basin);
     kit.cyl(.12, .3, '#7fd1c7', 5.4, 1, -4, basin); kit.cyl(.025, .45, '#f48fb1', 5.38, 1.1, -4, basin); kit.cyl(.03, .35, '#ffd34d', 5.45, 1.1, -3.98, basin);
@@ -6122,7 +6426,7 @@ const HOUSE = {
     ctx.thing({ id: 'table', x: TX, z: TZ + .3, r: 2.3, h: 1.3, sign: 'BORD', emoji: '🍽️', label: 'SPISE', cls: 'sun', obj: table, anim: false, gesture: false, glow: 1.4, action: () => GAME.meal() });
     ctx.thing({ id: 'peg', x: peg.bag.position.x + .2, z: peg.bag.position.z + .3, r: 1.5, h: 1.2, sign: 'PEG', emoji: '🎒', label: 'PEG', cls: 'pink', obj: peg.bag, gesture: false, glow: .7, action: () => GAME.peg() });
     // A rug, a plant, a toy shelf with balls, a ceiling lamp.
-    const rug = kit.mesh(kit.G.disc, kit.mat('#b98cf0', { rough: 1 }), -1.6, .015, .8, 2, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#b98cf0', -1.6, .8, 2, 1.5);
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.9, use: () => { const s = ctx.engine.sofia; s.act('spin', 1); sfx.whoosh(); } });
     // (The plant stands by the right wall, out of the way of the door.)
     const plant = new T.Group(); plant.position.set(6.2, 0, -1.1); group.add(plant);
@@ -6173,8 +6477,7 @@ const HOUSE = {
     kit.ball(.012, '#3a3f45', 0, .034, -.215, phone);
     GAME.phoneGlow = on => { screen.emissiveIntensity = on ? 1.2 : 0; };
     ctx.thing({ id: 'phone', x: -.4, z: -2.9, r: 1.6, h: 1.5, sign: 'MOBIL', emoji: '📱', label: 'RINGE', cls: 'sky', obj: phone, anim: 'wobble', action: () => GAME.phone() });
-    const lampG = new T.Group(); group.add(lampG);
-    kit.cyl(.02, 1, '#4a5257', -1.6, 3, .8, lampG); kit.mesh(new T.ConeGeometry(.45, .4, 16, 1, true), kit.mat('#ffd34d'), -1.6, 2.85, .8, 1, 1, 1, lampG);
+    hangLamp(ctx, .75, .1, '#ffd34d'); // between the rug and the table, clear of the view of the bed and the dream over it
     // The boombox (a reward, at 12 stars): on the floor under the window, hot pink, with two speakers that pump to the beat, a cassette deck,
     // buttons, a handle, an aerial and a row of lights that jump with the music. It is not there until she has it.
     const bb = new T.Group(); bb.position.set(.8, 0, -3.65); group.add(bb);
@@ -6202,9 +6505,9 @@ const HOUSE = {
     });
     return {
       spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.2, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
+      room: { tint: '#f6e7d2', floor: '#c99a6b', lamp: [.75, .1], windows: [[0, 2.3, 2.3, 1.5]], gloss: .5, paper: ['dots', '#f7b7a0'] },
       bedPos: { x: -4.6, z: -2.6 }, duvet, pillowZ: -4.05, sinkPos: { x: 4.9, z: -3 }, tablePos: { x: TX, z: TZ }, table, seats, chairs, tableTop: TOP, peg,
       update(dt, time) {
-        const L = ctx.engine.look.last; if (L) { sky.color.set(L.top); moon.visible = L.night > .5; }
         drawChart();
         // The boombox: there once she has it (a hop as it appears), pumping with the beat while it plays, with notes flying out.
         if (has('boombox') !== bbShown) { bbShown = has('boombox'); bb.visible = bbShown; if (bbShown) { ctx.engine.poke(bb, 'hop'); sfx.sparkle(); } }
@@ -6430,12 +6733,9 @@ const tween = (ms, fn) => new Promise(res => { const t0 = performance.now(); con
 
 // The room: floor, back and side walls, a door out on the left (on its hinge), skirting, and windows that show the sky. Returns what the
 // engine needs (spawn, bounds, camera) and an update for the windows.
-function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1' } = {}) {
+function room(ctx, { floor = '#c99a6b', tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1', straw = false, paper = null, gloss = null, strips = 0, lampCol = trim } = {}) {
   const { T, kit, group } = ctx, W = 14, D = 9;
-  kit.box(W, .1, D, kit.mat(floor, { rough: .8 }), 0, -.1, 0, group);
-  const ln = lines || new T.Color(floor).multiplyScalar(.88).getStyle();
-  if (tiles) { for (let x = -W / 2 + 1; x < W / 2; x += 1) kit.box(.02, .012, D, ln, x, 0, 0, group); for (let z = -D / 2 + 1; z < D / 2; z += 1) kit.box(W, .012, .02, ln, 0, 0, z, group); }
-  else for (let x = -W / 2 + .4; x < W / 2; x += .8) kit.box(.02, .012, D, ln, x, 0, 0, group);
+  layFloor(ctx, floor, { kind: tiles ? 'tiles' : straw ? 'straw' : 'planks', rough: tiles ? .45 : .72, plinth: hexMix(trim, '#6b4a33', .55) });
   kit.box(W, 4, .2, wall, 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, side, -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, side, W / 2, 0, -D * .225, group);
   kit.box(.2, 1.1, 1.95, side, -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, side, -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, side, W / 2, 0, D * .275, group);
   if (stripe) { kit.box(W, .35, .04, stripe, 0, 1.2, -D / 2 + .12, group); for (const s of [-1, 1]) kit.box(.04, .35, D * .55, stripe, s * (W / 2 - .12), 1.2, -D * .225, group); }
@@ -6446,24 +6746,23 @@ function room(ctx, { floor = '#c99a6b', lines = null, tiles = false, wall = '#f6
   // A cornice along the top of the walls, skirting along the sides, a mat at the door, and a lamp hanging from above.
   kit.box(W, .14, .18, trim, 0, 3.86, -D / 2 + .1, group); for (const sx of [-1, 1]) { kit.box(.18, .14, D * .55, trim, sx * (W / 2 - .1), 3.86, -D * .225, group); kit.box(.12, .22, D * .55, trim, sx * (W / 2 - .12), 0, -D * .225, group); }
   kit.mesh(kit.G.box, kit.mat('#8a5a3b', { rough: 1 }), -6.1, .015, 3, 1, .02, 1.3, group, false);
-  const lamp = new T.Group(); lamp.position.set(0, 0, -.6); group.add(lamp);
-  kit.cyl(.015, .9, '#4a5257', 0, 3.1, 0, lamp); kit.mesh(new T.ConeGeometry(.5, .38, 18, 1, true), new T.MeshStandardMaterial({ color: trim, roughness: .6, side: T.DoubleSide }), 0, 3.0, 0, 1, 1, 1, lamp);
-  kit.ball(.14, kit.mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.86, 0, lamp);
+  hangLamp(ctx, 0, -.6, lampCol);
   ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
   ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
-  // Windows in the back wall, showing the sky of the hour.
-  const skies = [];
+  // Windows in the back wall, with the view outside (indoors.js).
   for (const [x, w = 2.2, h = 1.4] of windows) {
-    const g = new T.Group(); group.add(g); const sky = new T.MeshBasicMaterial({ color: '#9fd4ff' }); skies.push(sky);
-    kit.box(w + .3, h + .3, .12, trim, x, 2.3 - h / 2 - .15, -D / 2 + .1, g); kit.mesh(new T.PlaneGeometry(w, h), sky, x, 2.3, -D / 2 + .18, 1, 1, 1, g, false); kit.box(.07, h, .1, trim, x, 2.3 - h / 2, -D / 2 + .2, g);
+    const g = new T.Group(); group.add(g); 
+    kit.box(w + .3, h + .3, .12, trim, x, 2.3 - h / 2 - .15, -D / 2 + .1, g); kit.mesh(new T.PlaneGeometry(w, h), ctx.engine.indoors.view, x, 2.3, -D / 2 + .18, 1, 1, 1, g, false); kit.box(.07, h, .1, trim, x, 2.3 - h / 2, -D / 2 + .2, g);
     kit.box(w + .5, .1, .2, trim, x, 2.3 - h / 2 - .2, -D / 2 + .2, g); // the sill
     for (const sx of [-1, 1]) kit.box(.28, h + .5, .06, curtain, x + sx * (w / 2 + .12), 2.3 - h / 2 - .15, -D / 2 + .22, g);
     ctx.prop(g, 'custom', { word: 'VINDU', x, z: -D / 2 + 1, h: 2.6, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.tap(); fx.emote(p, GAME.isNight() ? '🌙' : pick(['☀️', '🐦', '☁️'])); } });
   }
   const info = {
     spawn: { x: -5.4, z: 3, heading: Math.PI }, bounds: { x0: -6.6, x1: 6.6, z0: -4.1, z1: 4.4 }, camera: { dist: 11.5, height: 10.5, clamp: { x0: -2.2, x1: 2.2, z0: -.5, z1: 1.1 } },
+    // for the light of the room (indoors.js, look.js)
+    room: { tint: wall, floor, lamp: [0, -.6], windows: windows.map(([x, w = 2.2, h = 1.4]) => [x, 2.3, w, h]), gloss: gloss ?? (tiles ? .8 : straw ? 0 : .5), strips, paper },
   };
-  return { W, D, info, tick: () => { const L = ctx.engine.look.last; if (L) for (const s of skies) s.color.set(L.top); } };
+  return { W, D, info, tick: () => { } };
 }
 // Small furniture.
 function shelf(kit, parent, x, z, w, h, d, { col = '#a0683f', levels = 3, rot = 0 } = {}) {
@@ -6500,7 +6799,7 @@ let monsInside = null; // Mons at the till: made once
 const KIWI_INSIDE = {
   id: 'kiwi_inne', name: 'KIWI', interior: true, outer: 'kiwi', hello: 'Ta handlelista og finn varene!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#e9e7e2', tiles: true, wall: '#fbfbf8', side: '#eef2ec', trim: '#5fae36', doorCol: '#5fae36' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#e9e7e2', tiles: true, strips: .16, wall: '#fbfbf8', side: '#eef2ec', trim: '#5fae36', doorCol: '#5fae36' }), D = R.D;
     // The green band and the logo on the back wall, and the words over each part of the shop.
     kit.box(14, .9, .06, '#5fae36', 0, 3.1, -D / 2 + .13, group); kit.kiwiSign(group, 3.4, 0, 3.55, -D / 2 + .17);
     kit.poster(group, 'BRØD', 1.3, .5, -4.8, 2.6, -D / 2 + .17, { bg: '#5fae36', fg: '#ffffff' }); kit.poster(group, 'MEIERI', 1.6, .5, 4.1, 2.6, -D / 2 + .17, { bg: '#5fae36', fg: '#ffffff' });
@@ -6554,7 +6853,7 @@ const KIWI_INSIDE = {
 const KINDERGARTEN_INSIDE = {
   id: 'barnehage_inne', name: 'BARNEHAGEN', interior: true, outer: 'barnehage', hello: 'Trykk på tingene. Tavla er for å skrive!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#f0d6a8', wall: '#fff3d6', side: '#ffe9bf', trim: '#ff8a5c', doorCol: '#7fc7ff', windows: [[-4.6, 1.8, 1.3], [4.6, 1.8, 1.3]] }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#f0d6a8', wall: '#fff3d6', side: '#ffe9bf', trim: '#ff8a5c', doorCol: '#7fc7ff', windows: [[-4.6, 1.8, 1.3], [4.6, 1.8, 1.3]], paper: ['dots', '#ffc36b'] }), D = R.D;
     // The blackboard: write words with Fido's game.
     const board = new T.Group(); group.add(board);
     kit.box(3.4, 1.8, .1, '#a0683f', 0, 1.1, -D / 2 + .13, board); kit.mesh(new T.PlaneGeometry(3.2, 1.6), new T.MeshStandardMaterial({ map: kit.textTexture('A B C', { bg: '#2f5a46', fg: '#ffffff', w: 512, h: 256, size: 110 }), roughness: .9 }), 0, 2, -D / 2 + .19, 1, 1, 1, board, false);
@@ -6591,7 +6890,7 @@ const KINDERGARTEN_INSIDE = {
     ctx.thing({ id: 'easel', x: 2.4, z: 3.8, r: 1.6, h: 1.9, sign: 'MALING', emoji: '🎨', label: 'MALE', cls: 'pink', obj: easel, anim: 'wobble', action: () => GAME.paint() });
     const hang = url => { pic.map?.dispose(); pic.map = url ? paintingTexture(T, url) : kit.textTexture('MAL!', { w: 512, h: 384, size: 96, bg: '#ffffff', fg: '#d9c9a6' }); pic.needsUpdate = true; };
     hang(SAVE.paintings?.[0]); GAME.onPainting = hang;
-    const rug = kit.mesh(kit.G.disc, kit.mat('#7fd26b', { rough: 1 }), 0, .015, 1.8, 1.6, 1.1, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#7fd26b', 0, 1.8, 1.6, 1.1);
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
     return { ...R.info, update: R.tick };
   },
@@ -6601,7 +6900,7 @@ const KINDERGARTEN_INSIDE = {
 const LUDVIG_INSIDE = {
   id: 'ludvig_inne', name: 'HOS LUDVIG', interior: true, outer: 'ludvig', hello: 'Rommet til Ludvig! Trykk på tingene.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e3f0fb', side: '#d6e8f7', trim: '#ffffff', doorCol: '#3b3530', windows: [[-1.6]] }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e3f0fb', side: '#d6e8f7', trim: '#ffffff', doorCol: '#3b3530', windows: [[-1.6]], paper: ['stripes', '#8fbfe8'] }), D = R.D;
     kit.poster(group, 'LUDVIG', 1.8, .55, 1.8, 2.9, -D / 2 + .16, { bg: '#2f7fd6', fg: '#ffd34d' });
     // The sofa.
     const sofa = new T.Group(); sofa.position.set(-4.4, 0, -3.3); group.add(sofa);
@@ -6619,7 +6918,7 @@ const LUDVIG_INSIDE = {
     ctx.wall(3.8, -4.5, 6, -1.1);
     ctx.prop(bed, 'custom', { word: 'SENG', x: 4.9, z: -.6, h: 1.3, r: 1.8, use: async () => { const s = ctx.sofia; ctx.engine.setInput(false); s.pos.set(4.9, 0, -2.2); s.heading = Math.PI; for (let i = 0; i < 4; i++) { s.act('hop', .5); sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .4 }); await wait(500); } s.pos.set(4.9, 0, -.6); ctx.engine.setInput(true); } });
     // Lego on the rug, a football, a guitar against the wall.
-    const rug = kit.mesh(kit.G.disc, kit.mat('#f2c94c', { rough: 1 }), 0, .015, 1.3, 2.2, 1.4, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#f2c94c', 0, 1.3, 2.2, 1.4);
     const lego = new T.Group(); lego.position.set(-.8, 0, .9); group.add(lego);
     for (let i = 0; i < 12; i++) { const b = kit.box(.28, .16, .18, COLS[i % 8], (i % 4) * .3 - .45, Math.floor(i / 4) * .16, (i % 3) * .05, lego); for (let k = 0; k < 2; k++) kit.cyl(.04, .04, COLS[i % 8], (i % 4) * .3 - .51 + k * .14, Math.floor(i / 4) * .16 + .16, (i % 3) * .05, lego); void b; }
     ctx.prop(lego, 'toy', { word: 'LEGO', h: .8, r: 1.4, anim: 'hop', icon: '🧱' });
@@ -6628,7 +6927,7 @@ const LUDVIG_INSIDE = {
     ctx.prop(gtr, 'music', { word: 'GITAR', x: 5.9, z: .6, h: 1.6, r: 1.5 });
     // A toy car going round its track.
     const track = kit.mesh(new T.TorusGeometry(1, .12, 6, 32), kit.mat('#3a3a40'), -3.6, .04, 2.4, 1.2, 1, 1, group, false); track.rotation.x = Math.PI / 2;
-    const toyCar = new T.Group(); group.add(toyCar); kit.box(.4, .18, .25, '#e03b3b', 0, .08, 0, toyCar); kit.box(.22, .12, .22, '#9ccbe6', -.03, .26, 0, toyCar);
+    const toyCar = new T.Group(); toyCar.userData.roams = .3; group.add(toyCar); kit.box(.4, .18, .25, '#e03b3b', 0, .08, 0, toyCar); kit.box(.22, .12, .22, '#9ccbe6', -.03, .26, 0, toyCar);
     let carSpeed = 1;
     ctx.prop(track, 'custom', { word: 'BILBANE', x: -3.6, z: 2.4, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); carSpeed = 4; sfx.boing(); setTimeout(() => { carSpeed = 1; }, 1800); } });
     // A bookshelf (a book for the bag), a toy robot that walks and beeps, and a lamp by the bed.
@@ -6670,7 +6969,7 @@ const LUDVIG_INSIDE = {
 const WILLIAM_INSIDE = {
   id: 'william_inne', name: 'HOS WILLIAM', interior: true, outer: 'william', hello: 'Rommet til William! Trykk på tingene.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e6f4e1', side: '#d7ecd2', trim: '#ffffff', doorCol: '#2f7fd6', windows: [[-1.6]], curtain: '#ff9a4a' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c9a27a', wall: '#e6f4e1', side: '#d7ecd2', trim: '#ffffff', doorCol: '#2f7fd6', windows: [[-1.6]], curtain: '#ff9a4a', paper: ['stars', '#7fc47a'] }), D = R.D;
     kit.poster(group, 'WILLIAM', 2.2, .55, 1.9, 2.9, -D / 2 + .16, { bg: '#e8711f', fg: '#ffffff' });
     // His bed: jump on it.
     const bed = new T.Group(); bed.position.set(4.9, 0, -2.7); group.add(bed);
@@ -6695,7 +6994,7 @@ const WILLIAM_INSIDE = {
       for (const sx of [-.11, .11]) kit.box(.08, .24, .1, c, sx, 0, .04, d);
       kit.ball(.02, '#1c1c22', .08, .67, -.47, d); kit.ball(.02, '#1c1c22', -.08, .67, -.47, d);
     });
-    const rug = kit.mesh(kit.G.disc, kit.mat('#9a9186', { rough: 1 }), -1.2, .015, 1.4, 2.6, 1.5, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#9a9186', -1.2, 1.4, 2.6, 1.5);
     kit.path(group, [[-3.2, 1.4], [.8, 1.4]], { w: .5, color: '#f4f0e0', y: .025 }); // the racing track on the rug
     ctx.prop(dinos, 'custom', { word: 'DINOSAURER', h: .9, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); dinos.children.forEach((d, i) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .8 }), i * 150)); babble('raaah', .45); fx.emote(p, '🦖'); } });
     // A drum, and a bean bag to sit in.
@@ -6712,7 +7011,7 @@ const WILLIAM_INSIDE = {
     // A train going round its track, a night lamp that puts stars on the wall, and a basket of balls.
     const track = kit.mesh(new T.TorusGeometry(1, .08, 6, 36), kit.mat('#8a5a3b'), 2.6, .03, 2.3, 1.5, .9, 1, group, false); track.rotation.x = Math.PI / 2;
     const train = new T.Group(); group.add(train); const cars = [];
-    for (let i = 0; i < 3; i++) { const c = new T.Group(); train.add(c); kit.box(.34, .2, .2, i ? ['#41a7f4', '#ffd23a'][i - 1] : '#e5373a', 0, .06, 0, c); if (!i) { kit.cyl(.05, .14, '#2b2b2b', .1, .26, 0, c); kit.box(.12, .14, .2, '#e5373a', -.1, .26, 0, c); } cars.push(c); }
+    for (let i = 0; i < 3; i++) { const c = new T.Group(); c.userData.roams = .26; train.add(c); kit.box(.34, .2, .2, i ? ['#41a7f4', '#ffd23a'][i - 1] : '#e5373a', 0, .06, 0, c); if (!i) { kit.cyl(.05, .14, '#2b2b2b', .1, .26, 0, c); kit.box(.12, .14, .2, '#e5373a', -.1, .26, 0, c); } cars.push(c); }
     let trainSpeed = .7, ta = 0;
     ctx.prop(track, 'custom', { word: 'TOG', x: 2.6, z: 2.3, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); trainSpeed = 2.6; babble('tut tut', 1.3); setTimeout(() => { trainSpeed = .7; }, 2000); } });
     const nl = new T.Group(); nl.position.set(3.2, 0, -4); group.add(nl);
@@ -6750,7 +7049,7 @@ const WILLIAM_INSIDE = {
 const VILDE_INSIDE = {
   id: 'vilde_inne', name: 'HOS VILDE', interior: true, outer: 'vilde', hello: 'Rommet til Vilde! Trykk på tingene.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d8b48a', wall: '#fde6ef', side: '#f9d6e3', trim: '#ffffff', doorCol: '#ffffff', windows: [[-1.6], [3.4, 1.6]], curtain: '#ff8ac0' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d8b48a', wall: '#fde6ef', side: '#f9d6e3', trim: '#ffffff', doorCol: '#ffffff', windows: [[-1.6], [3.4, 1.6]], curtain: '#ff8ac0', paper: ['hearts', '#f58cb8'] }), D = R.D;
     kit.poster(group, 'VILDE', 1.8, .55, 1, 2.9, -D / 2 + .16, { bg: '#ff8ac0', fg: '#ffffff' });
     // Her bed, with a pink duvet and hearts: jump on it.
     const bed = new T.Group(); bed.position.set(5.1, 0, -2.7); group.add(bed);
@@ -6797,7 +7096,7 @@ const VILDE_INSIDE = {
     const mirror = new T.Group(); mirror.position.set(6.6, 0, .8); mirror.rotation.y = -Math.PI / 2; group.add(mirror);
     kit.box(1, 1.8, .08, '#ffffff', 0, .3, 0, mirror); kit.box(.8, 1.6, .02, kit.mat('#cfe7f5', { rough: .05, metal: .6 }), 0, .4, .05, mirror);
     ctx.prop(mirror, 'custom', { word: 'SPEIL', x: 5.8, z: .8, h: 2.2, r: 1.5, use: (p, fx) => { ctx.sofia.act('spin', 1); sfx.sparkle(); fx.emote({ x: ctx.sofia.pos.x, z: ctx.sofia.pos.z, h: 2.1 }, pick(['✨', '👑', '🎀'])); } });
-    const rug = kit.mesh(kit.G.disc, kit.mat('#ffd0e6', { rough: 1 }), 1.8, .015, 1.4, 1.8, 1.2, 1, group, false); rug.rotation.x = -Math.PI / 2;
+    const rug = layRug(ctx, '#ffd0e6', 1.8, 1.4, 1.8, 1.2);
     ctx.prop(rug, 'custom', { word: 'TEPPE', h: .3, r: 1.6, use: () => { ctx.sofia.act('dance', 1.6); sfx.sparkle(); } });
     // The dress-up chest: a crown, then a pink tiara, then nothing, on Sofia's head (taken off when she leaves the room).
     const chest = new T.Group(); chest.position.set(4.6, 0, 2.9); group.add(chest);
@@ -6909,7 +7208,7 @@ function horse(kit, T) {
 const BARN_INSIDE = {
   id: 'laave', name: 'LÅVEN', interior: true, outer: 'gard', hello: 'Dyra i låven! Trykk på dem.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#d9c48a', lines: '#c9b27a', wall: '#b9784e', side: '#a8693f', trim: '#7a4a2c', doorCol: '#7a2a22' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#c79f5c', straw: true, wall: '#b9784e', side: '#a8693f', trim: '#7a4a2c', doorCol: '#7a2a22' }), D = R.D;
     for (let x = -6.6; x < 7; x += .7) kit.box(.05, 4, .03, '#a5683f', x, 0, -D / 2 + .12, group);
     // Two stalls along the back: the cow and the horse.
     for (const x of [-3.2, 0, 3.2]) kit.box(.15, 1.3, 2.2, '#8a5a3b', x, 0, -3.3, group);
@@ -6940,7 +7239,7 @@ const BARN_INSIDE = {
 const RINK_INSIDE = {
   id: 'ishall_inne', name: 'ISHALLEN', interior: true, outer: 'ishall', hello: 'Varm kakao, skøyter og pokaler!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#5b6770', lines: '#4e5962', wall: '#e8eef2', side: '#dbe4ea', trim: '#2f5f8a', doorCol: '#2f5f8a', stripe: '#2f5f8a' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#5b6770', tiles: true, strips: .22, wall: '#e8eef2', side: '#dbe4ea', trim: '#2f5f8a', doorCol: '#2f5f8a', stripe: '#2f5f8a' }), D = R.D;
     // A big window onto the ice.
     const win = new T.Group(); group.add(win); kit.box(5.4, 2, .1, '#2f5f8a', 0, 1.3, -D / 2 + .12, win); kit.box(5, 1.7, .05, kit.mat('#f2fbff', { emissive: '#cfeaf7' }), 0, 1.45, -D / 2 + .18, win);
     for (let x = -2; x <= 2; x += 2) kit.box(.04, 1.7, .03, '#c62828', x, 1.45, -D / 2 + .21, win);
@@ -6980,7 +7279,7 @@ const RINK_INSIDE = {
 const CONTROL_INSIDE = {
   id: 'kontroll', name: 'KONTROLLROMMET', interior: true, outer: 'rakettbasen', hello: 'Trykk på den røde knappen!',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#3b4656', lines: '#334050', wall: '#dfe6ee', side: '#cfd8e2', trim: '#3b6fd6', doorCol: '#3b6fd6' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#3b4656', tiles: true, strips: .2, wall: '#dfe6ee', side: '#cfd8e2', trim: '#3b6fd6', doorCol: '#3b6fd6' }), D = R.D;
     // The big screen: stars and the earth; it counts down when the red button is pressed.
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 256; const st = new T.CanvasTexture(sc); st.colorSpace = T.SRGBColorSpace;
     let count = '';
@@ -7042,7 +7341,7 @@ const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'uni
 const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', lines: '#a3a7ab', tiles: true, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#8d9399', stripe: '#ffd34d' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', tiles: true, strips: .2, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#8d9399', stripe: '#ffd34d' }), D = R.D;
     const s = ctx.sofia;
     // The turntable with the car on it.
     const TT = { x: 0, z: .5 }, table = new T.Group(); table.position.set(TT.x, 0, TT.z); group.add(table);
@@ -7854,10 +8153,16 @@ const __m_game_vehicle_js=(function(){
 // Since 22 December 2026 a ride is built the first time it is used (all twelve used to be built at the start and carried along, hidden), its
 // shapes are welded into a few meshes (batch.js), and they all share how they move: they lean into the turns, dip when they brake, steer with
 // the front wheels, land with a squash, throw up dust or snow, light the road at night, and can jump and fly (leap, power).
+//
+// The hard ones are made of jelly, a little (jelly, below): in a turn the body leans out and its top lags behind, when it brakes the top goes on,
+// in a jump it grows long, and when it lands it goes flat; and each time it swings back too far and wobbles until it is still. The wheels stay
+// on the road meanwhile, and hang down in the air. The whole body is slanted (a shear) and squeezed, so windows, lamps and Sofia go with it.
 
 // size: the shadow's width and length. sit: how Sofia sits, in a seat or astride the saddle. lean: how far it leans over in a turn. rear: where
 // the dust comes from. gift: what it throws when it uses its power.
 const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2 }; // how high a ride is, where the planets of the universe trail circle
+// How soft: how far the top goes to the side in a full turn, for each metre of height. (The animals bend by themselves.)
+const JELLY = { car: .15, taxi: .15, firetruck: .105, tractor: .1, pram: .12, rocket: .12, sleigh: .12, balloon: .1 };
 const SPEC = {
   car: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '⚡', wheels: true, lights: true }, taxi: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '🪙', wheels: true, lights: true },
   firetruck: { size: [2.5, 5.8], lean: .035, rear: 1.9, gift: '💧', wheels: true, lights: true }, tractor: { size: [2.5, 4.6], lean: .04, rear: 1, gift: '🌽', lights: true, sit: 1.6 },
@@ -7938,10 +8243,27 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
   function paintBeacons() { rides.firetruck?.beacons?.(skin === 'kiwi' ? 'kiwi' : rainbow ? 'rainbow' : car.userData.colour); }
   const trail = createRainbowTrail({ T, scene }), bubbles = createBubbles({ T, scene }), universe = createUniverse({ T, scene }); let behind = 'none';
   const forward = new T.Vector3(0, 0, -1), q = new T.Quaternion(), e = new T.Euler(), at = new T.Vector3(), P = new T.Vector3(), D = new T.Vector3();
-  let heading = 0, speed = 0, turn = 0, roll = 0, pitch = 0, lastH = 0, jy = 0, vy = 0, fly = 0, power = 0, powerDur = 1, squash = 0, dust = 0, night = 0, cheer = 0, spin = 0, giftT = 0, ent = null;
+  let heading = 0, speed = 0, turn = 0, roll = 0, pitch = 0, lastH = 0, jy = 0, vy = 0, fly = 0, power = 0, powerDur = 1, dust = 0, night = 0, cheer = 0, spin = 0, giftT = 0, ent = null;
   // In the air: jumped (leap), or carried by its power.
   const GRAVITY = 17, FLY = 3.6;
-  function land(hard) { squash = Math.min(.3, .1 + hard * .02); const w = isWinter(); fx.emit('puff', at.x, .2, at.z, { n: 18, at: .9, spread: 3.2, v: [0, 1.2, 0], life: .8, size: 1, grow: 1.6, drag: 2, colour: w ? '#ffffff' : '#d8ccb0', alpha: .7 }); api.onLand?.(hard); }
+  // The jelly: three springs, to the side, along and up, each pulled towards where the body should be and let swing past it.
+  const jelly = { side: 0, along: 0, tall: 0, vs: 0, va: 0, vt: 0, down: 1 }, slant = new T.Matrix4();
+  function wobble(dt) {
+    const soft = JELLY[model] || .05, n = Math.ceil(dt / .01), h = dt / n, air = jy > 0, toSide = turn * soft, toLong = -gasNow * .055 * (soft / .15 + .3), toTall = air ? clamp(Math.abs(vy) * .015, 0, .13) : power > .5 ? .05 : 0;
+    for (let i = 0; i < n; i++) {
+      jelly.vs += ((toSide - jelly.side) * 210 - jelly.vs * 5.2) * h; jelly.side += jelly.vs * h; jelly.va += ((toLong - jelly.along) * 230 - jelly.va * 5.6) * h; jelly.along += jelly.va * h;
+      jelly.vt += ((toTall - jelly.tall) * 300 - jelly.vt * 7) * h; jelly.tall += jelly.vt * h;
+    }
+    const m = soft * 1.3; jelly.side = clamp(jelly.side, -m, m); jelly.along = clamp(jelly.along, -.14, .14); jelly.tall = clamp(jelly.tall, -.3, .24);
+  }
+  tilt.updateMatrix = function () { this.matrix.compose(this.position, this.quaternion, this.scale); slant.set(1, jelly.side, 0, 0, 0, 1, 0, 0, 0, jelly.along, 1, 0, 0, 0, 0, 1); this.matrix.multiply(slant); this.matrixWorldNeedsUpdate = true; };
+  // Each wheel moves against the lean of the body, so it stays on the road; in the air it hangs down.
+  function planted(list, base) {
+    const sr = Math.sin(tilt.rotation.z), sp = Math.sin(tilt.rotation.x), k = jelly.down;
+    for (const w of list) { const y0 = base ? (w.userData.y0 ??= w.position.y) : w.position.y; w.position.y = y0 + (-w.position.x * sr + w.position.z * sp) * k - .07 * (1 - k); }
+  }
+  let gasNow = 0;
+  function land(hard) { jelly.vt -= Math.min(4.4, 1.5 + hard * .27); const w = isWinter(); fx.emit('puff', at.x, .2, at.z, { n: 18, at: .9, spread: 3.2, v: [0, 1.2, 0], life: .8, size: 1, grow: 1.6, drag: 2, colour: w ? '#ffffff' : '#d8ccb0', alpha: .7 }); api.onLand?.(hard); }
   const api = {
     car, rides, fx, get model() { return model; }, get gift() { return SPEC[model].gift; }, ride,
     setModel(name) { name = MAKE[name] || name === 'taxi' ? name : 'car'; if (name !== model || !tilt.children.length) { model = name; hv = 0; showModel(); paintBeacons(); } },
@@ -7955,18 +8277,19 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
     // Blow n soap bubbles from a point (the pot at William's), whatever is behind the car.
     blow(x, y, z, n = 1) { for (let i = 0; i < n; i++) bubbles.blow(x, y, z, (Math.random() - .5) * 1.6, .6 + Math.random() * .8, .3 + Math.random() * 1.1, .8); },
     setNight(k) { night = k; },
-    honk() { hopT = .55; cheer = .4; rides[model]?.honk?.(); const g = SPEC[model].gift; fx.emit(model === 'trex' ? '🔥' : '🎵', at.x + forward.x * 2, 2.4, at.z + forward.z * 2, { n: 4, spread: 1, v: [forward.x * 2, 1.6, forward.z * 2], life: 1.2, size: .55, drag: .8 }); void g; },
-    hop() { hopT = .55; },
+    honk() { hopT = .55; cheer = .4; jelly.vt -= 1.8; jelly.vs += (Math.random() < .5 ? -1 : 1) * .5; rides[model]?.honk?.(); const g = SPEC[model].gift; fx.emit(model === 'trex' ? '🔥' : '🎵', at.x + forward.x * 2, 2.4, at.z + forward.z * 2, { n: 4, spread: 1, v: [forward.x * 2, 1.6, forward.z * 2], life: 1.2, size: .55, drag: .8 }); void g; },
+    hop() { hopT = .55; jelly.vt -= 1.6; },
     // A jump: v is how fast it leaves the ground (6 is a small hop, 10 a big one). Gives false while it is already in the air.
-    leap(v = 7) { if (jy > .05 || fly > .5) return false; vy = v; jy = .06; cheer = .8; return true; },
+    leap(v = 7) { if (jy > .05 || fly > .5) return false; vy = v; jy = .06; cheer = .8; jelly.vt += 1.4; return true; },
     // Its power: up it goes, with a roll in the air, and flies for a while with a rainbow and its own treats behind it.
     power(sec = 4) { power = powerDur = sec; spin = 1; cheer = sec; if (behind !== 'universe') trail.setOn(true); rides[model]?.honk?.(); },
     get powered() { return power > 0; }, get air() { return jy + fly; },
     burst(kind, o = {}) { fx.emit(kind, at.x, 1.3 + api.air, at.z, { n: 14, spread: 4, v: [forward.x * speed * .6, 3, forward.z * speed * .6], g: 9, life: 1.1, size: .5, ...o }); },
-    squash(k = .2) { squash = Math.max(squash, k); },
+    squash(k = .2) { jelly.vt -= k * 14; },
+    get jelly() { return jelly; }, get tilt() { return tilt; }, wheelsOf: () => hinges, // for tests
     get entering() { return !!ent; },
     turn(h) { heading = h; }, // on the turntable in the garage
-    place(x, z, h) { at.set(x, 0, z); car.position.copy(at); heading = lastH = h; turn = roll = pitch = jy = vy = fly = power = spin = speed = 0; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.setOn(behind === 'trail'); trail.clear(); bubbles.clear(); universe.clear(); },
+    place(x, z, h) { at.set(x, 0, z); car.position.copy(at); heading = lastH = h; turn = roll = pitch = jy = vy = fly = power = spin = speed = gasNow = 0; jelly.side = jelly.along = jelly.tall = jelly.vs = jelly.va = jelly.vt = 0; jelly.down = 1; car.rotation.set(0, h, 0); q.setFromEuler(e.set(0, h, 0)); car.quaternion.copy(q); trail.setOn(behind === 'trail'); trail.clear(); bubbles.clear(); universe.clear(); },
     setVisible(v) { car.visible = v; if (!v) { ent = null; trail.clear(); bubbles.clear(); universe.clear(); } },
     // It comes flying in from (x, z), small at first, turning in the air, and lands where it stands (out of the Christmas present).
     enter(x, z, sec = 2.2) { ent = { x, z, t: 0, dur: sec }; },
@@ -7979,7 +8302,7 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
     get heading() { return heading; }, get position() { return car.position; },
     // Move along: pos (Vector3 on the ground), facing (unit Vector3), v (m/s).
     update(dt, time, pos = null, facing = null, v = 0) {
-      const S = SPEC[model], r = rides[model], gas = clamp((v - speed) / Math.max(dt, .004) / 30, -1, 1); speed = v; const run = Math.abs(v);
+      const S = SPEC[model], r = rides[model], gas = clamp((v - speed) / Math.max(dt, .004) / 30, -1, 1); speed = v; gasNow = gas; const run = Math.abs(v);
       if (pos) { heading = Math.atan2(-facing.x, -facing.z); forward.copy(facing); at.copy(pos).setY(0); }
       else { forward.set(-Math.sin(heading), 0, -Math.cos(heading)); at.copy(car.position).setY(0); }
       // How fast it turns, and from that the lean, the front wheels and the dip of the nose.
@@ -7994,7 +8317,7 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
         else { r.head.rotation.y *= -1; car.updateMatrixWorld(true); r.grip.getWorldPosition(gripAt); r.grip.getWorldQuaternion(gripQ); carried.hold(gripAt.divideScalar(CARRY_S), gripQ, dt, time, -1); }
       }
       // Up in the air: the jump, and the power.
-      cheer = Math.max(0, cheer - dt); squash *= Math.exp(-dt * 7);
+      cheer = Math.max(0, cheer - dt); wobble(dt);
       if (jy > 0) { vy -= GRAVITY * dt; jy += vy * dt; if (jy <= 0) { const hard = -vy; jy = vy = 0; land(hard); } }
       if (power > 0) { power -= dt; if (power <= 0) { power = 0; if (behind !== 'trail') setTimeout(() => { if (power <= 0 && behind !== 'trail') trail.setOn(false); }, 1600); } }
       const high = fly; fly += ((power > .5 ? FLY + Math.sin(time * 3) * .3 : 0) - fly) * ease(power > .5 ? 2.6 : 3.4); if (high > .12 && fly <= .12 && power <= 0) { fly = 0; land(4); } spin = Math.max(0, spin - dt / 1.1);
@@ -8004,9 +8327,10 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
       const lift = jy + fly; car.position.copy(at); tilt.position.y = lift + (hoverOn ? hv : 0) * (.85 + Math.sin(time * 2.3) * .07);
       if (hopT > 0) { hopT = Math.max(0, hopT - dt); tilt.position.y += Math.sin(Math.PI * hopT / .55) * .45; }
       const nose = clamp(vy * .035, -.28, .28) * (jy > 0 ? 1 : 0) + (power > .5 ? .1 : 0), barrel = spin > 0 ? smooth(1 - spin) * Math.PI * 2 : 0;
-      tilt.rotation.set(pitch + nose, 0, roll + barrel); if (barrel) { const c = 1.1; tilt.position.y += c * (1 - Math.cos(barrel)); tilt.position.x = Math.sin(barrel) * c; } else tilt.position.x = 0;
+      const out = S.wheels || model === 'tractor' || model === 'pram' ? clamp(roll - jelly.side * .38, -.085, .085) : roll - jelly.side * .3; tilt.rotation.set(pitch + nose, 0, out + barrel); if (barrel) { const c = 1.1; tilt.position.y += c * (1 - Math.cos(barrel)); tilt.position.x = Math.sin(barrel) * c; } else tilt.position.x = 0;
       // The boombox's squish bounce (actors.js): squashed on the beat, a hop and a jelly wobble between, parked or driving; and the squash of a landing.
-      const sq = squash * Math.cos((1 - squash / .3) * 9); let sy = 1 - sq, sw = 1 + sq * .5; if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); sy *= g.y; sw *= g.w; tilt.position.y += g.hop * .32; } tilt.scale.set(sw, sy, sw); tilt.position.z = 0;
+      let sy = 1 + jelly.tall, sw = 1 - jelly.tall * .5; if (GROOVE.on) { const g = grooveSquish(GROOVE.beat, .6); sy *= g.y; sw *= g.w; tilt.position.y += g.hop * .32; } tilt.scale.set(sw, sy, sw); tilt.position.z = 0;
+      jelly.down += ((lift < .04 ? 1 : 0) - jelly.down) * ease(14); if (!barrel && hv < .01) { if (!r) planted(hinges); else if (r.hover && r.hinges) planted(r.hinges); else if (r.wheels) planted(r.wheels.map(w => w.g), true); }
       if (ent) {
         ent.t += dt; const k = clamp(ent.t / ent.dur), e1 = smooth(k), s = .1 + .9 * smooth(clamp(k * 1.5));
         P.set((ent.x - at.x) * (1 - e1), 0, (ent.z - at.z) * (1 - e1)); const wx = P.x + at.x, wz = P.z + at.z; P.applyQuaternion(q.clone().invert()); tilt.position.x += P.x; tilt.position.z = P.z; tilt.position.y += Math.sin(Math.PI * Math.pow(k, .8)) * 3 + (1 - e1) * 1.2;
