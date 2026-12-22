@@ -282,7 +282,7 @@ export const WILLIAM = {
         if (!jump) return;
         jump.t += dt; const k = jump.t / HOP, i = Math.floor(k);
         for (const [a, dx] of jump.who) { a.pos.set(P.x + dx, 0, P.z); a.inner.position.y = .84 + Math.sin((k - i) * Math.PI) * 1.5; a.inner.scale.y *= k - i < .08 || k - i > .92 ? .85 : 1.04; }
-        if (i > (jump.count || 0) && i <= jump.n) { jump.count = i; sfx.boing(); ctx.engine.poke(tramp, 'squash', { amp: .25 }); if (jump.done) GAME.ui.emote(ctx.sofia, ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'][i - 1], 600); }
+        if (i > (jump.count || 0) && i <= jump.n) { jump.count = i; sfx.boing(); ctx.engine.poke(tramp, 'squash', { amp: .25 }); if (jump.done) { GAME.ui.emote(ctx.sofia, ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'][i - 1], 600); if (readHelp()) say(['en', 'to', 'tre', 'fire', 'fem', 'seks'][i - 1], { rate: 1.2 }); } }
         if (k >= jump.n) {
           for (const [a, dx] of jump.who) { a.inner.position.y = 0; a.pos.set(P.x - 1.6 + dx, 0, P.z + 2.7); a.heading = Math.PI; } // off, in front of it
           const d = jump.done; jump = null; d?.();

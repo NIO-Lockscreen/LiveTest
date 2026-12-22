@@ -23,22 +23,23 @@ export function shoppingGame({ friendName = 'PUSEN' } = {}) {
       const wrap = el('div', 'row'); wrap.style.cssText = 'gap:28px;align-items:flex-start'; api.body.appendChild(wrap);
       const paper = el('div', 'listpaper'); wrap.appendChild(paper);
       paper.appendChild(el('div', '', '<small style="font-size:20px;letter-spacing:1px">HANDLELISTE</small>'));
-      const lines = list.map(([w]) => { const d = el('div', '', w); paper.appendChild(d); return d; });
+      const lines = list.map(([w]) => { const d = el('div', '', w + (readHelp() ? '<small class="hr">🔊</small>' : '')); paper.appendChild(d); return d; }); // (a tap on a word reads it again)
       const right = el('div'); wrap.appendChild(right);
       const sh = el('div', 'shelf'); right.appendChild(sh);
       const basket = el('div', 'basket', '🧺'); right.appendChild(basket);
       api.msg('Les lista og finn varene!');
-      api.prompt('På lista står: ' + andList(list.map(([w]) => w)));
+      const left = () => 'På lista står: ' + andList(list.filter((_, i) => !lines[i].classList.contains('done')).map(([w]) => w));
+      api.prompt(left());
       lines.forEach((d, i) => { d.style.cursor = 'pointer'; d.onclick = () => api.say(list[i][0], { force: true }); });
       return new Promise(resolve => {
         let found = 0, mistakes = 0, busy = false;
         for (const item of shelf) {
-          const b = el('button', 'choice', item[1]); b.style.cssText = 'font-size:min(9vh,60px);min-width:0;min-height:0;width:min(14vw,104px);height:min(14vw,104px)'; sh.appendChild(b);
+          const b = el('button', 'choice', item[1]); b.classList.add('goods'); sh.appendChild(b);
           b.onclick = async () => {
             if (busy || b.disabled) return; sfx.pop();
             const i = list.indexOf(item);
             if (i >= 0) {
-              b.disabled = true; b.style.visibility = 'hidden'; lines[i].classList.add('done'); basket.append(item[1]); sfx.ladder(found); found++; api.right();
+              b.disabled = true; b.style.visibility = 'hidden'; lines[i].classList.add('done'); basket.append(item[1]); sfx.ladder(found); found++; api.right(); if (found < list.length) { api.say(item[0]); api.reprompt(left()); }
               if (found === list.length) { busy = true; for (const [w] of list) api.note(w, mistakes === 0); api.msg(mistakes === 0 ? 'Alt riktig! 🎉' : 'Alt i kurven!'); SAVE.pantry = [...(SAVE.pantry || []), ...list.map(x => x[0])].slice(-12); await wait(900); resolve(mistakes === 0 ? 2 : mistakes <= 2 ? 1 : 0); }
               return;
             }
@@ -49,7 +50,7 @@ export function shoppingGame({ friendName = 'PUSEN' } = {}) {
               for (const [w] of list) api.note(w, false);
               await wait(2600); resolve(0); return;
             }
-            api.msg(`${friendName}: «Står det på lista?»`); await api.think(); b.classList.remove('wrong'); api.msg(''); busy = false;
+            api.msg(`${friendName}: «Står det på lista?»`); await api.think(); b.classList.remove('wrong'); api.msg(''); api.again(); busy = false;
           };
         }
       });
@@ -57,6 +58,9 @@ export function shoppingGame({ friendName = 'PUSEN' } = {}) {
   };
 }
 
+// A fish with room for a word on its side (drawn swimming to the left; .flip turns the drawing, never the word).
+const FISH_PAINT = [['#ffb45c', '#f08a24'], ['#ff9a9a', '#e86464'], ['#ffe07a', '#e8b52e'], ['#9fe3c4', '#4fb98c'], ['#d3b8f5', '#a37fd8']];
+const fishSvg = ([a, b]) => `<svg class="fb" viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true"><path d="M176 50 L216 12 Q206 50 216 88 Z" fill="${b}"/><path d="M84 14 Q112 -8 142 16 Z M92 86 Q112 106 134 85 Z" fill="${b}"/><ellipse cx="100" cy="50" rx="96" ry="41" fill="${a}"/><path d="M8 62 Q100 112 190 62 Q160 91 100 91 Q40 91 8 62 Z" fill="${b}" opacity=".45"/><ellipse cx="26" cy="38" rx="7.5" ry="10" fill="#fff"/><ellipse cx="24" cy="39" rx="4" ry="6" fill="#3b2a20"/><path d="M8 60 Q16 67 26 63" fill="none" stroke="#3b2a20" stroke-width="3" stroke-linecap="round"/></svg>`;
 // Lianvannet: word fishing. A picture, and fish swimming with words on them; catch the fish whose word goes with the picture.
 // The other fish carry words that look like it (AND, SAND, LAND …).
 export function fishingGame() {
@@ -66,24 +70,25 @@ export function fishingGame() {
       const L = maxLen(api);
       const [W, E] = wordOfLength(L, w => w.length >= 3, SAVE.words);
       const nFish = L <= 3 ? 3 : L <= 4 ? 4 : 5;
-      const words = shuffle([W, ...similarWords(W, nFish - 1)]);
-      api.body.appendChild(el('div', 'bigpic', E));
+      const words = shuffle([W, ...similarWords(W, nFish - 1)]), paints = shuffle(FISH_PAINT);
+      const top = el('div', 'row'); api.body.appendChild(top); top.appendChild(el('div', 'bigpic', E));
       const pond = el('div', 'pond'); api.body.appendChild(pond);
       api.msg('Fang fisken med riktig ord!');
       api.prompt(W);
       const fish = words.map((w, i) => {
-        const f = el('button', 'fish', `<span class="f">🐟</span>${w}`); pond.appendChild(f);
-        return { w, f, x: rnd(.05, .7), y: (i + .5) / words.length, vx: (Math.random() < .5 ? -1 : 1) * rnd(.035, .06), ph: rnd(0, 6), gone: false };
+        const f = el('button', 'fish', fishSvg(paints[i]) + `<b>${w}</b>`); pond.appendChild(f);
+        return { w, f, x: rnd(.05, .95), y: words.length > 1 ? i / (words.length - 1) : .5, vx: (Math.random() < .5 ? -1 : 1) * rnd(.035, .055), ph: rnd(0, 6), gone: false };
       });
-      let alive = true;
+      let alive = true, last = 0;
       const swim = now => {
         if (!alive) return;
-        const W0 = pond.clientWidth, H0 = pond.clientHeight;
+        const W0 = pond.clientWidth, H0 = pond.clientHeight, dt = Math.min(.05, (now - (last || now)) / 1000); last = now; // (the same speed on a 60 and a 120 Hz screen)
         for (const o of fish) {
           if (o.gone) continue;
-          o.x += o.vx / 60; if (o.x < 0 || o.x > .78) { o.vx *= -1; o.x = clamp(o.x, 0, .78); }
-          o.f.classList.toggle('flip', o.vx < 0);
-          o.f.style.transform = `translate(${o.x * W0}px, ${o.y * H0 * .86 - 20 + Math.sin(now / 600 + o.ph) * 8}px)`;
+          o.x += o.vx * dt; if (o.x < 0 || o.x > 1) { o.vx *= -1; o.x = clamp(o.x, 0, 1); }
+          o.f.classList.toggle('flip', o.vx > 0); // drawn swimming to the left
+          const w = o.f.offsetWidth, h = o.f.offsetHeight;
+          o.f.style.transform = `translate(${o.x * (W0 - w)}px, ${6 + o.y * (H0 - h - 12) + Math.sin(now / 600 + o.ph) * 5}px)`;
         }
         requestAnimationFrame(swim);
       };
@@ -93,11 +98,12 @@ export function fishingGame() {
         const finish = async s => { busy = true; api.note(W, s === 2); await wait(1100); alive = false; resolve(s); };
         for (const o of fish) o.f.onclick = async () => {
           if (busy || o.gone) return; sfx.pop();
-          if (o.w === W) { o.gone = true; o.f.classList.add('caught'); sfx.splash(); setTimeout(() => sfx.right(), 250); api.right(); api.msg('Fanget! 🎉'); finish(misses === 0 ? 2 : 1); return; }
+          if (o.w === W) { o.gone = true; o.f.classList.add('caught'); o.f.style.transform = `translate(${(pond.clientWidth - o.f.offsetWidth) / 2}px, ${-o.f.offsetHeight - 30}px) scale(1.25)`; sfx.splash(); // up out of the water, to the picture
+          setTimeout(() => sfx.right(), 250); api.right(); api.msg('Fanget! 🎉'); finish(misses === 0 ? 2 : 1); return; }
           misses++; busy = true; o.f.classList.add('splash'); sfx.splash();
-          if (misses >= 2) { const r = fish.find(x => x.w === W); r.f.style.background = '#c9f5df'; api.msg('Denne fisken var riktig.'); await wait(1600); say(W.toLowerCase()); finish(0); return; }
+          if (misses >= 2) { const r = fish.find(x => x.w === W); r.f.classList.add('right'); api.msg('Denne fisken var riktig.'); await wait(1600); say(W.toLowerCase()); finish(0); return; }
           api.msg('Plask! Den fisken slapp. Les igjen.'); o.gone = true; o.f.style.opacity = .25;
-          await api.think(); api.msg(''); busy = false;
+          await api.think(); api.msg(''); if (readHelp()) top.appendChild(el('div', 'word pale', W)); api.again(); busy = false; // the word to look for, in pale letters
         };
       });
     },
@@ -145,6 +151,7 @@ export function hoppGame({ jump } = {}) {
       return pickTask(api, {
         options: options.map(o => ({ html: dots(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await jump?.(target[1]); },
+        hint: () => top.appendChild(el('div', 'word pale', String(target[1]))), // the figure, to count to
         reveal: async () => { api.msg(`Det sto ${target[0]}. Det er ${target[1]}.`); },
       });
     },
@@ -191,8 +198,13 @@ export function farmGame({ ui, pig } = {}) {
       api.msg('Velg mat, og velg dyret som skal få den.');
       return new Promise(resolve => {
         let selA = null, selF = null, misses = 0, busy = false;
-        const btnA = animals.map(a => { const b = el('button', 'choice', a.emoji); rowA.appendChild(b); b.onclick = () => { if (busy) return; sfx.pop(); selA = a; btnA.forEach(x => x.classList.remove('picked')); b.classList.add('picked'); check(); }; return b; });
-        const btnF = foods.map(w => { const b = el('button', 'choice', emojiOf(w)); b.style.fontSize = 'min(9vh,64px)'; rowF.appendChild(b); b.onclick = () => { if (busy) return; sfx.pop(); selF = w; btnF.forEach(x => x.classList.remove('picked')); b.classList.add('picked'); check(); }; return b; });
+        const btnA = animals.map(a => { const b = el('button', 'choice', a.emoji); rowA.appendChild(b); b.onclick = () => { if (busy) return; sfx.pop(); selA = a; btnA.forEach(x => x.classList.remove('picked')); b.classList.add('picked'); next(); check(); }; return b; });
+        const btnF = foods.map(w => { const b = el('button', 'choice', emojiOf(w)); b.style.fontSize = 'min(11vh,76px)'; rowF.appendChild(b); b.onclick = () => { if (busy) return; sfx.pop(); selF = w; btnF.forEach(x => x.classList.remove('picked')); b.classList.add('picked'); next(); check(); }; return b; });
+        // One is picked: the other row lights up, and the message asks for that one.
+        function next() {
+          rowA.classList.toggle('next', !!selF && !selA); rowF.classList.toggle('next', !!selA && !selF);
+          if (!selA !== !selF) api.msg(selF ? 'Hvem skal få den?' : 'Hvilken mat?');
+        }
         async function check() {
           if (!selA || !selF) return;
           busy = true;
@@ -206,7 +218,10 @@ export function farmGame({ ui, pig } = {}) {
           const bA = btnA[animals.indexOf(selA)], bF = btnF[foods.indexOf(selF)]; bA.classList.add('wrong'); bF.classList.add('wrong');
           if (misses >= 2) { api.msg('Se her!'); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); api.note(foodWord, false); await wait(2400); resolve(0); return; }
           api.msg(selA === A ? `${A.the}: «Nei takk, ikke den maten!»` : 'Det dyret ville ikke ha den. Les en gang til.');
-          await api.think(); bA.classList.remove('wrong', 'picked'); bF.classList.remove('wrong', 'picked'); selA = selF = null; api.msg(''); busy = false;
+          await api.think(); bA.classList.remove('wrong'); bF.classList.remove('wrong'); api.msg('');
+          // What was right stays picked; only the other one is to be found again.
+          if (selA !== A) { bA.classList.remove('picked'); selA = null; } if (selF !== foodWord) { bF.classList.remove('picked'); selF = null; }
+          rowA.classList.toggle('next', !!selF && !selA); rowF.classList.toggle('next', !!selA && !selF); api.again(); busy = false;
         }
       });
     },

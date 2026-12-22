@@ -267,6 +267,7 @@ const PARTS = {
     await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 15000 });
     check(await S(() => window.sofiaby.engine.sofia.seat != null), 'she sits down on her chair before the menu');
     check(!(await page.textContent('#panelBody')).includes('PEG'), 'the menu is food only (PEG is its own meal)');
+    check(await page.$$eval('#panelBody .card .e', es => es.length > 0 && es.every(e => e.textContent.trim())), 'with the reading help on, every dish has its picture');
     await page.click('#panelBody .card:nth-child(1)');
     for (let i = 0; i < 5; i++) { await page.waitForSelector('#actions button', { timeout: 8000 }); if (i === 2) { await page.click('#actions button'); await page.waitForTimeout(500); await shot('08-meal'); await page.waitForTimeout(1200); } else { await page.click('#actions button'); await page.waitForTimeout(1700); } }
     await page.waitForFunction(() => !window.sofiaby.meals.busy, null, { timeout: 15000 }).catch(() => { });
@@ -344,6 +345,44 @@ const PARTS = {
     await page.keyboard.press('Enter'); await page.waitForTimeout(400);
     check(await page.$$eval('#mgBody .slot.good', x => x.length) === word.length, `typing ${word} on the keyboard writes it`);
     await page.click('#mgClose'); await page.waitForTimeout(500);
+  } },
+  // The help a miss brings (with the reading help on): never before the first try; and the letters on the ice behave.
+  help: { async run({ page, S, shot, check }) {
+    const open = async (place, id) => { await S(([place, id]) => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === place)); s.GAME.play(id); }, [place, id]); await page.waitForSelector('#mgBody button', { timeout: 8000 }); await page.waitForTimeout(500); };
+    const rested = () => page.waitForFunction(() => !document.querySelector('#mg.mgwait'), null, { timeout: 12000 }), shut = async () => { await S(() => document.getElementById('mgClose').click()); await page.waitForTimeout(400); };
+    // Fishing: the fish swim the way they look; after a miss the word stands there to match.
+    await open('lianvannet', 'fiske');
+    const look = () => page.$$eval('#mgBody .fish', fs => fs.map(f => [f.getBoundingClientRect().x, f.classList.contains('flip')]));
+    const f0 = await look(); await page.waitForTimeout(600); const f1 = await look();
+    check(f0.every(([x, flip], i) => f1[i][1] !== flip || Math.abs(f1[i][0] - x) < .5 || (f1[i][0] > x) === flip), 'the fish swim nose first');
+    const none = await S(() => !document.querySelector('#mgBody .pale'));
+    const W = await S(() => { const pic = document.querySelector('#mgBody .bigpic').textContent.trim(), fs = [...document.querySelectorAll('#mgBody .fish')], is = f => window.sofiaby.emojiOf(f.textContent.trim()) === pic, right = fs.find(is).textContent.trim(); fs.find(f => !is(f)).click(); return right; });
+    await page.waitForSelector('#mgBody .pale', { timeout: 12000 }).catch(() => { });
+    check(none && await S(() => document.querySelector('#mgBody .pale')?.textContent) === W, 'after a wrong fish the word to look for stands by the picture'); await shot('03b-fishing-help'); await shut();
+    // Writing: the letters that were wrong stand in pale grey.
+    await open('barnehage', 'skriv');
+    const g0 = await page.$$eval('#mgBody .ghost', x => x.length), want = await S(() => { const B = document.getElementById('mgBody'), w = window.sofiaby.wordsFor(B.querySelector('.bigpic').textContent.trim()).find(x => x.length === 3), keys = [...B.querySelectorAll('.key:not(.wide)')], bad = keys.find(k => !w.includes(k.textContent)); keys.find(k => k.textContent === w[0]).click(); bad.click(); bad.click(); B.querySelector('.key.done').click(); return w; });
+    await page.waitForTimeout(200); await rested(); await page.waitForTimeout(200);
+    check(g0 === 0 && (await page.$$eval('#mgBody .ghost', gs => gs.map(g => g.dataset.g).join(''))) === want.slice(1), `after a miss the missing letters of ${want} stand in pale grey`);
+    await S(w => { const B = document.getElementById('mgBody'); for (const c of w.slice(1)) [...B.querySelectorAll('.key:not(.wide)')].find(k => k.textContent === c).click(); B.querySelector('.key.done').click(); }, want);
+    await page.waitForFunction(() => document.querySelector('#mgDots i')?.className === 'ok1', null, { timeout: 8000 }).catch(() => { });
+    check(await page.$eval('#mgDots i', d => d.className) === 'ok1', 'and the second try is worth one star'); await shut();
+    // The farm: the right animal stays picked when only the food was wrong. William: the figure after a miss.
+    await open('gard', 'gard');
+    await S(() => { const B = document.getElementById('mgBody'), food = B.querySelector('.sentence').textContent.split(' ').pop(); [...B.querySelectorAll('.row')[0].children].find(b => !window.sofiaby.wordsFor(b.textContent).includes(food)).click(); });
+    check(await S(() => document.querySelectorAll('#mgBody .row')[1].classList.contains('next')), 'with the food picked, the animals light up'); await shut();
+    await open('william', 'hopp');
+    const n = await S(() => { const B = document.getElementById('mgBody'), N = { EN: 1, TO: 2, TRE: 3, FIRE: 4, FEM: 5, SEKS: 6 }[B.querySelector('.word').textContent]; [...B.querySelectorAll('.choice')].find(b => b.querySelectorAll('span span').length !== N).click(); return N; });
+    await page.waitForSelector('#mgBody .pale', { timeout: 12000 }).catch(() => { }); check(await S(() => document.querySelector('#mgBody .pale')?.textContent) === String(n), 'William: the figure to count to after a miss'); await shut();
+    // Skating: a wrong letter shows the right one; a whole word is not tripped over; and a word finished on the way out brings no new letters.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ishall')); const e = s.engine; e.use(e.things.find(t => t.id === 'skates')); window.__k = e.info.skate; }); await page.waitForTimeout(600);
+    const at = pickB => S(p => { const k = window.__k, b = k.blocks.find(b => (b.ch === k.next) === p); window.sofiaby.engine.sofia.pos.set(b.x, 0, b.z); }, pickB);
+    await at(false); await page.waitForFunction(() => window.__k.falls === 1, null, { timeout: 8000 }).catch(() => { });
+    check(await S(() => { const k = window.__k; return k.falls === 1 && document.querySelector('.slot.ghost')?.dataset.g === k.next && k.blocks.filter(b => b.hint).map(b => b.ch).join() === k.next; }), 'a wrong letter on the ice: the right one stands in its place, and its block jumps');
+    for (let i = 0; i < 3; i++) { await page.waitForTimeout(i ? 0 : 1700); const left = await S(() => window.__k.blocks.length); await at(true); await page.waitForFunction(n => window.__k.blocks.length < n, left, { timeout: 15000 }).catch(() => { }); }
+    await S(() => { const s = window.sofiaby, k = window.__k; window.__falls = k.falls; const b = k.blocks[0]; if (b) s.engine.sofia.pos.set(b.x, 0, b.z); }); await page.waitForTimeout(250);
+    const calm = await S(() => window.__k.falls <= 1); await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME); }); await page.waitForTimeout(1500);
+    check(calm && await S(() => !window.__k.active && window.__k.blocks.length === 0 && !document.querySelector('body > .panel .slots')), 'the letters left over trip nobody, and leaving brings no new word');
   } },
   // The boombox, teeth and the night
   bed: { async run({ page, S, shot, check, errors, begin }) {

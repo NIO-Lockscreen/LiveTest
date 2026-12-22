@@ -198,7 +198,7 @@ ganger, blir den hennes og kan velges som «Kjør som» i garasjen (eller kjøpe
 Som i de andre spillene sitter Sofia ved bordet når hun spiser. Hjemme er det et rundt bord med fire stoler. Hennes stol står bakerst, så ansiktet
 hennes vises, og vennene som er med, tar de andre stolene (Ludvig, William og Vilde spiser det samme, kjæledyrene får en skål). Kameraet glir inn over bordet.
 
-- **SPISE** (bordet): hun setter seg, leser menyen (bare ord: PIZZA, BURGER, SUSHI, EGG) og får maten servert. Hvert trykk er én bit: hånden tar et
+- **SPISE** (bordet): hun setter seg, leser menyen (PIZZA, BURGER, SUSHI, EGG; med lesehjelpen på har hvert ord et bilde, ellers bare ord) og får maten servert. Hvert trykk er én bit: hånden tar et
   stykke (eller skjea med egg), fører det til munnen, og hun tygger. Fem biter, så «Takk for maten!».
 - **PEG** (sekken ved stolen hennes) er et eget måltid, ikke en måte å spise maten fra bordet på: hun setter seg, slangen går fra sekken rundt
   til knappen på magen, lampa på pumpa blinker gult til hun trykker START, så er den grønn og maten renner i slangen, og den piper når den er ferdig.
@@ -218,6 +218,10 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Svarene er bilder, eller ord som ligner** (ØRN/ØRE/ØYE, HUS/MUS), så første bokstav alene ikke holder.
 - **Tenkepause etter feil**: knappene hviler 1,6 sekunder (lenger for hver feil på rad) mens en venn tenker.
 - **2 ⭐ for riktig første gang, 1 ⭐ andre gang, ingen etter to feil**: da vises svaret, og en ny oppgave kommer.
+- **Hjelp etter en bom** (bare med lesehjelpen på, og aldri før første forsøk): oppgaven leses en gang til, og hun får noe å gå etter. I
+  ordfisket står ordet i lyse bokstaver ved bildet, på tavla og på isen står bokstavene som mangler i grått på plassene sine (og klossen med
+  riktig bokstav hopper), og hos William kommer tallet ved siden av tallordet. På bondegården blir det som var riktig, stående valgt. Så kan hun
+  lete etter bokstaver som ser like ut, også før hun kan stave. Andre forsøk er fortsatt verdt én stjerne.
 - **Lesehjelp** (på som standard, kan slås av for voksne, «Lesehjelp: les oppgavene og samtalene høyt»): hun kan ikke lese ennå, så iPadens
   norske stemme leser oppgaven høyt i alle ordspillene: handlelista på KIWI (og et trykk på et ord på lista leser det igjen), ordet til bildet i
   ordfisket, «Ludvig sier: HOPP!», «William sier: hopp tre!», «Plant en rød blomst», «Grisen vil ha eple», «Fly til den røde», brevet og
@@ -229,7 +233,8 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Skriving sjekkes først når hele ordet er skrevet** og hun trykker FERDIG ✓. Et ekte tastatur virker også (PC, eller iPad med tastatur): alle bokstaver A–Å, ⌫ for å viske ut og Enter for FERDIG. Det kan skrive bokstaver som ikke står på skjermen, så det gjør oppgaven vanskeligere, aldri lettere. Da blir riktige bokstaver grønne og feil røde, og hun får ett forsøk til på de røde. Ingen bokstav-for-bokstav-gjetting. Tastaturet vokser: først ordets bokstaver og noen få andre, så flere, så hele alfabetet.
 - **Tre ord per spill**: hvert ordspill er ferdig etter tre ord (brevet har to spørsmål).
 - **Ordene vokser med henne**: tre bokstaver først, så fire, fem og seks når hun får dem riktig første gang. Ord hun har bommet på, kommer oftere igjen.
-- På skøytebanen gjør feil bokstav at hun sklir og faller, og bokstaven glir unna.
+- På skøytebanen gjør feil bokstav at hun sklir og faller, og bokstaven glir unna (står den inntil vantet, glir den innover isen i stedet).
+- Fiskene i ordfisket er ordentlige fisker med ordet på siden, store nok for små fingre; den hun fanger, hopper opp til bildet. William teller høyt mens de hopper.
 
 ## Døgnet og tannpuss-streaken
 
@@ -292,6 +297,6 @@ Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) set
 - `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `indoors.js` (lys og skygger i rommene), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (kjøreturen), `vehicle.js` (bilen og alt den kan være), `fx.js` (alt smått som flyr rundt), `season.js` (vinter og jul), `batch.js` (slår sammen former så iPaden får færre å tegne), `main.js` (døgnet, streaken, venner, garasjen).
 - `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, at de harde gynger og står stille igjen med hjulene på veien, boblene og universet, skyggene og lampa i rommene, julegaven, alle stedene om sommeren, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, at de harde gynger og står stille igjen med hjulene på veien, boblene og universet, skyggene og lampa i rommene, julegaven, andeflokken hele veien fra KVAKK til andebilen og badeanda, hjelpen etter en bom i ordspillene, alle stedene om sommeren, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
 
 Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.

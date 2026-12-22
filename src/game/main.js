@@ -585,7 +585,7 @@ GAME.piano = seat => {
   engine.setFrame(.62, 4.2); // the camera looks a little nearer, so she shows above the keyboard
   const wrap = el('div', 'pianowrap'), top = el('div', 'pianotop'), keys = el('div', 'pianokeys'); wrap.append(top, keys); document.body.appendChild(wrap);
   top.appendChild(el('div', 'pianotitle', '🎹 PIANO'));
-  const songBtn = el('button', 'btn sun', '🎵 SANG'), close = el('button', 'x', '✕'); top.append(songBtn); wrap.appendChild(close);
+  const songBtn = el('button', 'btn sun', '🎵 SANG'), close = el('button', 'x', '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg>'); top.append(songBtn); wrap.appendChild(close);
   let song = -1, lastKey = null;
   const whites = PIANO_WHITE.map(([name, f, c], i) => { const k = el('div', 'pkey white', `<span class="dot" style="background:${c}"></span><span class="nm">${name}</span>`); k.dataset.i = i; k.dataset.f = f; keys.appendChild(k); return k; });
   for (const [after, f] of PIANO_BLACK) { const k = el('div', 'pkey black'); k.dataset.f = f; k.style.left = `calc(${(after + 1) * 100 / 8}% - 3.6%)`; keys.appendChild(k); }

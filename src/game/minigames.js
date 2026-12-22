@@ -6,6 +6,9 @@
 //    instructions and what the friend says, and each letter as she writes it; 🔊 at the top reads the task again. Still never the choices.
 //  - A wrong answer gives a "thinking pause": the buttons rest for a moment (1.6 s, longer for each wrong in a row) while a friend thinks.
 //    Fast tapping gets her nowhere.
+//  - With the reading help on, a miss also gives her something to go on for the second try: the task is read again, and the word she is
+//    looking for stands there in pale letters to match (writing, skating, fishing), or the number as a figure (William). Never before
+//    the first try, and the second try is worth one star, as always.
 //  - Right the first time: 2 stars. Right the second time: 1 star. Wrong twice: the answer is shown (and then read, to learn from),
 //    no star, and a new task comes. Trying everything costs more than thinking.
 //  - Writing has no letter-by-letter checking: she writes the whole word, then presses FERDIG ✓, and only then sees which letters were right.
@@ -32,6 +35,10 @@ export function createMinigames({ engine, ui }) {
       clear() { body.innerHTML = ''; msg.textContent = ''; prompt = ''; hear.classList.add('hidden'); },
       // The task to read (the word, the sentence): read aloud after the instruction (reading help), and again with 🔊.
       prompt(text) { prompt = text; hear.classList.remove('hidden'); if (readHelp()) setTimeout(() => { if (prompt === text) say(text, { rate: .85, queue: true }); }, 300); },
+      // The task changed under way (one thing on the list is found): what 🔊 reads from now on, without reading it now.
+      reprompt(text) { prompt = text; },
+      // After a miss: read the task once more (reading help).
+      again() { if (prompt && readHelp() && !state.closed) say(prompt, { rate: .8, queue: true }); },
       // Anything else to read aloud with the reading help on (a letter as she writes it).
       say(text, o = {}) { if (readHelp()) say(text, { rate: .9, ...o }); },
       // Lock the buttons for a moment after a wrong answer, with someone thinking in the corner.
@@ -86,7 +93,7 @@ export function createMinigames({ engine, ui }) {
       const done = el('div', '', `<div class="bigpic">${stars >= game.rounds * 1.5 ? '🏆' : stars > 0 ? '⭐' : '💪'}</div>`);
       done.appendChild(el('div', 'word', `${stars} ⭐`));
       const best = results.filter(r => r === 2).length;
-      api.msg(stars >= game.rounds * 1.5 ? 'Kjempebra lest!' : stars > 0 ? 'Bra jobbet!' : 'Godt øvd! Prøv igjen.');
+      api.msg(stars >= game.rounds * 1.5 ? (game.kind === 'write' ? 'Kjempebra skrevet!' : 'Kjempebra lest!') : stars > 0 ? 'Bra jobbet!' : 'Godt øvd! Prøv igjen.');
       body.appendChild(done);
       const b = el('button', 'btn sun', 'FERDIG 👍'); body.appendChild(b);
       sfx.fanfare(); ui.confetti(stars * 6 + 10);
@@ -111,8 +118,8 @@ export function choiceButtons(parent, options, { cls = 'choice', onPick }) {
   return { row, btns };
 }
 // A task where she picks one answer: two tries, a thinking pause between, and the answer shown after the second miss.
-// reveal(): show the right answer (it may read it now: she has had her two tries).
-export function pickTask(api, { options, isRight, cls, onRight, reveal, word }) {
+// reveal(): show the right answer (it may read it now: she has had her two tries). hint(): something to go on for the second try.
+export function pickTask(api, { options, isRight, cls, onRight, reveal, hint, word }) {
   return new Promise(resolve => {
     let misses = 0, done = false;
     const { btns } = choiceButtons(api.body, options, {
@@ -131,7 +138,7 @@ export function pickTask(api, { options, isRight, cls, onRight, reveal, word }) 
           await reveal?.(rb); await wait(2300); resolve(0); return;
         }
         api.msg('Hmm … les en gang til.');
-        await api.think(); b.classList.remove('wrong'); b.disabled = true; b.style.opacity = .35; api.msg('');
+        await api.think(); b.classList.remove('wrong'); b.disabled = true; b.style.opacity = .35; api.msg(''); if (readHelp()) hint?.(); api.again();
       },
     });
   });
