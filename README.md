@@ -38,7 +38,7 @@ kan få farten og hjelpen som valg (`rate`, `cap`, `reach`, `doneAfter`, `enough
   I bilen, drosjen, brannbilen og raketten er hun inni. Når bilen er parkert, er hun ute og går.
   Kjører hun som T-rex og Ludvig er med, bærer T-rexen ham i skjorta i venstre munnvik (der kameraet ser ham), med beina som spreller i lufta, og setter
   ham ned når de er framme.
-  Bytter hun bil i garasjen, får den nye sine egne farger igjen (rød traktor, oransje katt, rosa gris, grønn T-rex …); malingen fra hylla kan tas på etterpå.
+  Bytter hun bil i garasjen, får den nye sine egne farger igjen (rød traktor, brunstripet katt, rosa gris, grønn T-rex …); malingen fra hylla kan tas på etterpå.
 - **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Så mange hun vil kan bli med samtidig, gjerne hele byen (alle ni), overalt: til fots går de to og to etter henne med Stjerne bakerst, og når hun kjører, løper de på begge sider av bilen. Ved leggetid går Ludvig, William og Vilde hjem; da må hun hente dem eller ringe dem neste dag. Kjæledyrene blir. Trykk på en venn for å kose eller sende den hjem (de runde ansiktene nede til venstre er tatt bort: Sofia skjønte dem ikke. Hjertene vises i sekken under VENNER). Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
 - **Mobilen** 📱: en hvit mobil ligger på kommoden hjemme (RINGE). Kontaktene er vennene hun har møtt, med bilde og navn å lese. Hun ringer
   en: det ringer, vennen svarer på skjermen («Hei! Det er William!», «Jeg kommer!»), og litt etter kommer vennen inn døra og er med henne. Alle hun ringer, blir med, uansett
@@ -123,6 +123,11 @@ Sytten stykker: bil, taxi, brannbil, traktor, barnevogn, rakett, ballong, nissen
 svingene, dupper når de bremser, svinger på forhjulene, klemmes når de lander, virvler opp snø eller støv og lyser på veien når det er mørkt. Hver har sin egen godbit
 i SUPER (fisk, bein, gaver, flammer …). Alt på dem henger sammen: røyktesten måler at ingen del svever løst.
 Edderkoppen er svart fra den er ny.
+
+**Katten** er en langhåret, brunstripet skogkatt, laget etter et bilde: gråbrun pels med mørke striper, gyllen krage, hvit hake, grønne øyne, dusker i ørene og en
+buskete hale med mørk tupp. Det gjelder både den hun kjører og Pusen hjemme; Mons på KIWI er den samme katten i grått. Pelsen er noen tusen flate hårlokker som ligger
+langs kroppen, og stripene følger malingen, så en blå katt får mørkeblå striper. De små kattene har færre og bredere lokker (`locks` i `cat-model.js`). Filen er den
+samme som i Sofiatur. En katt som var lagret i den gamle oransje fargen, blir brun av seg selv.
 
 **KIWI-lakken** har logoen på begge sidene av alle sytten, der ingenting står foran: på dørene, på siden av dyra, på vingene til anda og badeanda, bak beina på
 edderkoppen og på et skilt på taket av traktoren (lasteren dekker panseret). Andebilen har i tillegg et KIWI-flagg som vaier i farta (`kiwi-paint.js`).
