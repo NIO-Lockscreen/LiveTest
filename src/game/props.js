@@ -155,19 +155,20 @@ export function createKit(T) {
   }
   // The streets by a place (22 December 2026; before, the drive lay on top of the road like a tongue, and stopped in the middle of it): the road past it,
   // the road she comes by from the south, and the drive in to where the car stands, which opens out into the road and into the yard with rounded corners.
-  // In winter the wheels have made tracks along the road, straight over it and round each corner; in summer there are white lines.
+  // In winter the wheels have made tracks: clear ones where she drives herself, straight over and in, and faint ones along the road and round one
+  // corner on each side (all four corners made a net of lines over half an upright screen). In summer there are white lines.
   // x, z: where the car stands. x0, x1: the sides of the drive, top: how far in it goes. yard: { z0, z1, x1 } a yard to the right of the drive, in one
   // with it. flare: how much it opens at the road. half, south: how far the roads go.
-  const asphalt = () => W ? '#b4bac0' : '#6f7378', RUT = '#a3b0bd', LINE = '#f4f0e0';
+  const asphalt = () => W ? '#b4bac0' : '#6f7378', RUT = '#a3b0bd', FAINT = '#acb5be', LINE = '#f4f0e0';
   function streets(parent, { x = -11.5, z = 5.2, x0 = x - 2.5, x1 = x + 2.5, top = 1.6, color = null, yard = null, flare = 2.3, round = 1.5, half = 70, south = 60, low = .015, y = .025 } = {}) {
     const N = 10, S = 16, HW = 3.5, R = 3, right = yard ? 1.5 : flare; // the road goes from z = 10 to 16
     slab(parent, [[x0 - flare - .1, N + .5], [x0 - flare - .1, N], [x0, N, flare], ...yard ? [[x0, yard.z0, 2.6], [yard.x1, yard.z0, 2.6], [yard.x1, yard.z1, 2.6], [x1, yard.z1, 1]] : [[x0, top, round], [x1, top, round]], [x1, N, right], [x1 + right + .1, N], [x1 + right + .1, N + .5]], { color: color ? snowed(color, .62) : asphalt(), y: low });
     slab(parent, [[-half, N], [half, N], [half, S], [x + HW, S, R], [x + HW, south], [x - HW, south], [x - HW, S, R], [-half, S]], { color: asphalt(), y });
     if (W) {
-      const bend = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; }), G = .95, out = [], turn = [];
-      for (const o of [11.05, 12.25, 13.75, 14.95]) out.push({ p: [[-half, o], [half, o]], w: .42 }); for (const s of [-1, 1]) out.push({ p: [[x + s * G, z - 1], [x + s * G, south]], w: .46 });
-      for (const s of [-1, 1]) for (const [from, near, far] of [[N - 2.6, 11.05, 12.25], [S + 3.4, 14.95, 13.75]]) turn.push({ p: bend([x + s * G, from], [x + s * G, near], [x + s * (G + 4.4), near]), w: .36 }, { p: bend([x - s * G, from], [x - s * G, far], [x - s * G + s * 6.4, far]), w: .36 });
-      lines(parent, turn, { color: RUT, y: y + .003 }); lines(parent, out, { color: RUT, y: y + .004 });
+      const bend = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; }), G = .95, out = [], faint = [];
+      for (const o of [10.95, 12.25, 13.75, 15.05]) faint.push({ p: [[-half, o], [half, o]], w: .36 }); for (const s of [-1, 1]) out.push({ p: [[x + s * G, z - 1], [x + s * G, south]], w: .46 });
+      for (const [s, from, near, far] of [[1, N - 2.6, 10.95, 12.25], [-1, S + 3.4, 15.05, 13.75]]) faint.push({ p: bend([x + s * G, from], [x + s * G, near], [x + s * (G + 4.4), near]), w: .36 }, { p: bend([x - s * G, from], [x - s * G, far], [x - s * G + s * 6.4, far]), w: .36 });
+      lines(parent, faint, { color: FAINT, y: y + .003 }); lines(parent, out, { color: RUT, y: y + .004 });
     } else {
       const out = [], w = .14, e = .3, mouth = [x0 - flare, x1 + right], arc = s => [[s * half, S - e], ...Array.from({ length: 13 }, (_, i) => { const t = i / 12 * Math.PI / 2; return [x + s * (HW + R - (R + e) * Math.sin(t)), S + R - (R + e) * Math.cos(t)]; }), [x + s * (HW - e), south]];
       out.push({ p: [[-half, N + e], [mouth[0], N + e]], w }, { p: [[mouth[1], N + e], [half, N + e]], w }, { p: [[mouth[0] + .3, N + e], [mouth[1], N + e]], w, dash: [.55, .55] }, { p: arc(-1), w }, { p: arc(1), w }, { p: [[x - HW - 1.6, S - e], [x + HW + 1.6, S - e]], w, dash: [.55, .55] });
