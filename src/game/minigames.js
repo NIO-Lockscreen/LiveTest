@@ -1,14 +1,12 @@
 // The word games' common frame: a panel over the world, a row of dots (one per task), stars, and the rules that make guessing pointless.
 //
 // The rules (so she has to read and write, not tap everything until something is right):
-//  - The answers are never read aloud. The voice may say the task, or the word to write, but never the choices.
-//    The reading help (a grown-ups' setting, on while she cannot read yet) reads the task aloud: the word or sentence to read, the
-//    instructions and what the friend says, and each letter as she writes it; 🔊 at the top reads the task again. Still never the choices.
+//  - She has to read it herself. The reading help (a grown-ups' setting, on by default) asks every question aloud ("Hva sier Ludvig? Les
+//    ordet!"), and 🔊 at the top asks again; but the word the answer hangs on is never said before she has answered, and neither are the
+//    choices. Where the word is what she is to write or find (writing, skating, fishing) it is said, as in a dictation: the picture shows
+//    it already, and the letters are hers to work out. Once she has answered, right or wrong twice, the word is read, to learn from.
 //  - A wrong answer gives a "thinking pause": the buttons rest for a moment (1.6 s, longer for each wrong in a row) while a friend thinks.
 //    Fast tapping gets her nowhere.
-//  - With the reading help on, a miss also gives her something to go on for the second try: the task is read again, and the word she is
-//    looking for stands there in pale letters to match (writing, skating, fishing), or the number as a figure (William). Never before
-//    the first try, and the second try is worth one star, as always.
 //  - Right the first time: 2 stars. Right the second time: 1 star. Wrong twice: the answer is shown (and then read, to learn from),
 //    no star, and a new task comes. Trying everything costs more than thinking.
 //  - Writing has no letter-by-letter checking: she writes the whole word, then presses FERDIG ✓, and only then sees which letters were right.
@@ -16,7 +14,7 @@
 //    The writing words are always three letters.
 import { $, el, wait, clamp } from './util.js';
 
-// The reading help: read aloud what she would read (a grown-ups' setting, on by default).
+// The reading help: the questions and what the friends say are read aloud (a grown-ups' setting, on by default). Never the word to read.
 export const readHelp = () => SAVE.settings.readAloud !== false;
 export function createMinigames({ engine, ui }) {
   const ovl = $('mg'), panel = ovl.querySelector('.panel'), body = $('mgBody'), msg = $('mgMsg'), dots = $('mgDots'), hear = $('mgHear');
@@ -33,11 +31,11 @@ export function createMinigames({ engine, ui }) {
       // A message under the task; read aloud with the reading help on.
       msg(text, cls = '') { msg.textContent = text; msg.className = cls; if (text && readHelp()) say(text, { rate: .92 }); },
       clear() { body.innerHTML = ''; msg.textContent = ''; prompt = ''; hear.classList.add('hidden'); },
-      // The task to read (the word, the sentence): read aloud after the instruction (reading help), and again with 🔊.
+      // The question, read aloud after the instruction (reading help), and again with 🔊. It must not hold the word she is to read.
       prompt(text) { prompt = text; hear.classList.remove('hidden'); if (readHelp()) setTimeout(() => { if (prompt === text) say(text, { rate: .85, queue: true }); }, 300); },
-      // The task changed under way (one thing on the list is found): what 🔊 reads from now on, without reading it now.
-      reprompt(text) { prompt = text; },
-      // After a miss: read the task once more (reading help).
+      // The same, and written under the task.
+      ask(text) { msg.textContent = text; msg.className = ''; this.prompt(text); },
+      // After a miss: ask once more (reading help).
       again() { if (prompt && readHelp() && !state.closed) say(prompt, { rate: .8, queue: true }); },
       // Anything else to read aloud with the reading help on (a letter as she writes it).
       say(text, o = {}) { if (readHelp()) say(text, { rate: .9, ...o }); },
@@ -118,8 +116,9 @@ export function choiceButtons(parent, options, { cls = 'choice', onPick }) {
   return { row, btns };
 }
 // A task where she picks one answer: two tries, a thinking pause between, and the answer shown after the second miss.
-// reveal(): show the right answer (it may read it now: she has had her two tries). hint(): something to go on for the second try.
-export function pickTask(api, { options, isRight, cls, onRight, reveal, hint, word }) {
+// reveal(): show the right answer (it may read it now: she has had her two tries). word: the word she read; said aloud once she has
+// answered, never before.
+export function pickTask(api, { options, isRight, cls, onRight, reveal, word }) {
   return new Promise(resolve => {
     let misses = 0, done = false;
     const { btns } = choiceButtons(api.body, options, {
@@ -127,7 +126,7 @@ export function pickTask(api, { options, isRight, cls, onRight, reveal, hint, wo
         if (done) return;
         if (isRight(o)) {
           done = true; api.right(); b.classList.add('right'); sfx.right();
-          if (word) api.note(word, misses === 0);
+          if (word) { api.note(word, misses === 0); api.say(word); }
           await onRight?.(o, b, misses);
           await wait(650); resolve(misses === 0 ? 2 : 1); return;
         }
@@ -138,7 +137,7 @@ export function pickTask(api, { options, isRight, cls, onRight, reveal, hint, wo
           await reveal?.(rb); await wait(2300); resolve(0); return;
         }
         api.msg('Hmm … les en gang til.');
-        await api.think(); b.classList.remove('wrong'); b.disabled = true; b.style.opacity = .35; api.msg(''); if (readHelp()) hint?.(); api.again();
+        await api.think(); b.classList.remove('wrong'); b.disabled = true; b.style.opacity = .35; api.msg('');
       },
     });
   });

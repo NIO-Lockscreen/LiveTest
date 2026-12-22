@@ -625,7 +625,7 @@ async function buy(id, who) {
   const u = UNLOCKS[id];
   if (!u.price) { sfx.wrong(); ui.talk(who, { text: '🔒 ' + u.how, ms: 2600 }); return false; }
   if (SAVE.stars < u.price) { sfx.wrong(); ui.talk(who, { text: `${u.name}: ${u.price} ⭐. Du har ${SAVE.stars} ⭐.`, ms: 2800 }); return false; }
-  const r = await ui.talk(who, { text: `${u.name}: ${u.price} ⭐`, choices: [{ label: '⭐ KJØP', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] });
+  const r = await ui.talk(who, { text: `${u.name}: ${u.price} ⭐`, speak: `Vil du kjøpe ${u.name} for ${u.price} stjerner?`, choices: [{ label: '⭐ KJØP', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] });
   if (r !== 'y') return false;
   SAVE.stars -= u.price; persist(); await unlock(id); hud(); return true;
 }
@@ -925,7 +925,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)'], ['readAloud', 'Lesehjelp: les oppgavene og samtalene høyt']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)'], ['readAloud', 'Lesehjelp: les spørsmålene og samtalene høyt']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
   const se = el('select'); for (const [v, t] of [['auto', 'Etter kalenderen'], ['vinter', 'Vinter'], ['sommer', 'Sommer']]) se.appendChild(new Option(t, v)); se.value = SAVE.settings.season || 'auto';
   row('Årstid (snø fra desember til februar)', se).onchange = () => { SAVE.settings.season = se.value; persist(); if (engine.level && engine.level.id !== 'veien' && !$('hud').classList.contains('hidden')) { const p = engine.sofia; enterPlace(engine.level, { x: p.pos.x, z: p.pos.z, heading: p.heading }); } };
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;

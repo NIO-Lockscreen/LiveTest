@@ -1,10 +1,8 @@
 // The writing games.
 //  - Skriv ordet (the kindergarten): a picture and its word said aloud; she writes it with a keyboard and presses FERDIG ✓.
 //    Only then does she see which letters were right (green) and wrong (red). The wrong ones are taken away and she gets one more go.
-//    With the reading help on, the right letters then stand in the empty places in pale grey, to find on the keyboard.
 //    The keyboard grows with her: first the word's letters and a few others, then more, then the whole alphabet.
-//  - Skøyteord (the ice rink): out on the ice, she skates to the letters of the word in order. A wrong letter makes her slip and fall
-//    (and then, with the reading help on, the letter she is looking for stands in pale grey in its place, and its block jumps for her).
+//  - Skøyteord (the ice rink): out on the ice, she skates to the letters of the word in order. A wrong letter makes her slip and fall.
 import { el, shuffle, wait, clamp, pick, rnd } from './util.js';
 
 export function writeGame({ teacher = '🐶' } = {}) {
@@ -49,9 +47,8 @@ export function writeGame({ teacher = '🐶' } = {}) {
           if (tries >= 2) { api.note(W, false); api.msg('Slik skrives det:'); slots.forEach((s, k) => { s.el.textContent = letters[k]; s.el.classList.remove('bad'); s.el.classList.add('good'); }); await wait(700); say(W.toLowerCase(), { rate: .8 }); await wait(2200); resolve(0); return; }
           api.msg(wrong === 1 ? 'Nesten! Én bokstav er feil.' : `${wrong} bokstaver er feil.`);
           await api.think(1800);
-          const help = readHelp();
-          slots.forEach((s, k) => { if (!s.locked) { s.ch = ''; s.el.textContent = ''; s.el.classList.remove('bad'); if (help) { s.el.dataset.g = letters[k]; s.el.classList.add('ghost'); } } });
-          api.msg(help ? 'Se på de grå bokstavene, og prøv igjen!' : 'Prøv de røde en gang til. 🔊 hjelper.'); api.again(); mark(); busy = false;
+          slots.forEach(s => { if (!s.locked) { s.ch = ''; s.el.textContent = ''; s.el.classList.remove('bad'); } });
+          api.msg('Prøv de røde en gang til. 🔊 hjelper.'); api.again(); mark(); busy = false;
         };
         // A real keyboard works too (a PC, or an iPad with a keyboard): every letter A–Å, ⌫ to rub out, Enter for FERDIG.
         // It may type letters that are not on the screen: that only makes it harder, never easier.
@@ -110,14 +107,14 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
   function update(dt, time) {
     if (!active) return;
     const s = engine.sofia;
-    for (const b of blocks) { b.m.rotation.y += dt * .6; b.m.position.y = .75 + (b.hint ? Math.abs(Math.sin(time * 4)) * .7 : Math.sin(time * 2 + b.x) * .08); if (b.vx || b.vz) { b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= .94; b.vz *= .94; if (Math.abs(b.vx) + Math.abs(b.vz) < .05) b.vx = b.vz = 0; b.x = clamp(b.x, rink.x - rink.w / 2 + 1, rink.x + rink.w / 2 - 1); b.z = clamp(b.z, rink.z - rink.d / 2 + 1, rink.z + rink.d / 2 - 1); b.g.position.set(b.x, 0, b.z); } }
+    for (const b of blocks) { b.m.rotation.y += dt * .6; b.m.position.y = .75 + Math.sin(time * 2 + b.x) * .08; if (b.vx || b.vz) { b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= .94; b.vz *= .94; if (Math.abs(b.vx) + Math.abs(b.vz) < .05) b.vx = b.vz = 0; b.x = clamp(b.x, rink.x - rink.w / 2 + 1, rink.x + rink.w / 2 - 1); b.z = clamp(b.z, rink.z - rink.d / 2 + 1, rink.z + rink.d / 2 - 1); b.g.position.set(b.x, 0, b.z); } }
     if (fallT > 0) { fallT -= dt; return; }
     if (idx >= word[0].length) return; // the word is whole: the letters left over trip nobody
     for (const b of [...blocks]) {
       const far = Math.hypot(s.pos.x - b.x, s.pos.z - b.z); if (b.met && far > 1.5) b.met = false;
       if (far > .9 || b.met) continue;
       if (b.ch === word[0][idx]) {
-        slotEls[idx].textContent = b.ch; slotEls[idx].classList.remove('on', 'ghost'); slotEls[idx].classList.add('good', 'filled'); sfx.ladder(idx); idx++; slotEls[idx]?.classList.add('on');
+        slotEls[idx].textContent = b.ch; slotEls[idx].classList.remove('on'); slotEls[idx].classList.add('good', 'filled'); sfx.ladder(idx); idx++; slotEls[idx]?.classList.add('on');
         if (readHelp()) say(idx >= word[0].length ? word[0] : b.ch, { rate: .85 }); // the letter she skated to (and the whole word at the end)
         group.remove(b.g); blocks.splice(blocks.indexOf(b), 1);
         if (idx >= word[0].length) { finishWord(); return; }
@@ -128,9 +125,8 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
         let dx = b.x - s.pos.x, dz = b.z - s.pos.z; if (Math.hypot(dx, dz) < .2) { dx = rink.x - b.x || 1; dz = rink.z - b.z; }
         const d = Math.hypot(dx, dz), turn = (at, v, mid, half) => Math.abs(at + v * 2.5 - mid) > half - 1 ? -v : v;
         b.vx = turn(b.x, dx / d, rink.x, rink.w / 2) * 7; b.vz = turn(b.z, dz / d, rink.z, rink.d / 2) * 7;
-        const help = readHelp(), text = `Oi! Det var ${b.ch}. ${help ? 'Se på den grå bokstaven!' : 'Hvilken bokstav kommer nå?'}`;
-        if (help) { const next = word[0][idx]; slotEls[idx].dataset.g = next; slotEls[idx].classList.add('ghost'); for (const o of blocks) o.hint = o.ch === next; }
-        ui.hint(text, 2400); if (help) say(text, { rate: .92 });
+        const text = `Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`; ui.hint(text, 2400);
+        if (readHelp()) { say(text, { rate: .92 }); say(word[0].toLowerCase(), { rate: .8, queue: true }); } // (and the word once more, to listen for it)
         return;
       }
     }

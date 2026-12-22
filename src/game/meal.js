@@ -98,11 +98,11 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
     busy = true; setBusy(true); engine.setInput(false); ui.setActions([]); ui.closeTalk();
     await toTable(info); closeUp(info);
     await wait(500);
-    // The menu: words only, so she reads it; with the reading help on (she cannot read yet) each word has its picture. There is no wrong answer here.
+    // The menu: words only, so she reads it; the question is asked aloud (ui.js).
     const choice = await new Promise(res => ui.panel('HVA VIL DU SPISE?', (body, close) => {
       body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Les menyen og velg!</div>'));
       const g = el('div', 'grid'); body.appendChild(g);
-      for (const d of DISHES) { const c = el('button', 'card', `${readHelp() ? `<span class="e" style="font-size:72px">${d.emoji}</span>` : ''}<span class="t" style="font-size:34px;padding:${readHelp() ? '4px 0 8px' : '18px 0'}">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
+      for (const d of DISHES) { const c = el('button', 'card', `<span class="t" style="font-size:34px;padding:18px 0">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
     }, () => res(null)));
     engine.setInput(false);
     if (!choice) { leaveTable(info); done(); return; }

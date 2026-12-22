@@ -3,7 +3,6 @@
 import { el, pick, shuffle, wait, clamp, rnd } from './util.js';
 
 const maxLen = api => clamp(api.level('read'), 3, 7);
-const andList = ws => ws.length < 2 ? ws.join('') : ws.slice(0, -1).join(', ') + ' og ' + ws.at(-1);
 const lenOk = (w, L) => w.length <= L && w.length >= Math.min(3, L);
 
 // KIWI: the shopping list. A note with 2–4 words (no pictures) and a shelf of groceries (pictures, no words).
@@ -23,14 +22,11 @@ export function shoppingGame({ friendName = 'PUSEN' } = {}) {
       const wrap = el('div', 'row'); wrap.style.cssText = 'gap:28px;align-items:flex-start'; api.body.appendChild(wrap);
       const paper = el('div', 'listpaper'); wrap.appendChild(paper);
       paper.appendChild(el('div', '', '<small style="font-size:20px;letter-spacing:1px">HANDLELISTE</small>'));
-      const lines = list.map(([w]) => { const d = el('div', '', w + (readHelp() ? '<small class="hr">🔊</small>' : '')); paper.appendChild(d); return d; }); // (a tap on a word reads it again)
+      const lines = list.map(([w]) => { const d = el('div', '', w); paper.appendChild(d); return d; });
       const right = el('div'); wrap.appendChild(right);
       const sh = el('div', 'shelf'); right.appendChild(sh);
       const basket = el('div', 'basket', '🧺'); right.appendChild(basket);
-      api.msg('Les lista og finn varene!');
-      const left = () => 'På lista står: ' + andList(list.filter((_, i) => !lines[i].classList.contains('done')).map(([w]) => w));
-      api.prompt(left());
-      lines.forEach((d, i) => { d.style.cursor = 'pointer'; d.onclick = () => api.say(list[i][0], { force: true }); });
+      api.ask('Hva står på lista? Les, og finn varene!');
       return new Promise(resolve => {
         let found = 0, mistakes = 0, busy = false;
         for (const item of shelf) {
@@ -39,18 +35,19 @@ export function shoppingGame({ friendName = 'PUSEN' } = {}) {
             if (busy || b.disabled) return; sfx.pop();
             const i = list.indexOf(item);
             if (i >= 0) {
-              b.disabled = true; b.style.visibility = 'hidden'; lines[i].classList.add('done'); basket.append(item[1]); sfx.ladder(found); found++; api.right(); if (found < list.length) { api.say(item[0]); api.reprompt(left()); }
+              b.disabled = true; b.style.visibility = 'hidden'; lines[i].classList.add('done'); basket.append(item[1]); sfx.ladder(found); found++; api.right(); api.say(item[0]); // (she has read it: now she hears it)
+             
               if (found === list.length) { busy = true; for (const [w] of list) api.note(w, mistakes === 0); api.msg(mistakes === 0 ? 'Alt riktig! 🎉' : 'Alt i kurven!'); SAVE.pantry = [...(SAVE.pantry || []), ...list.map(x => x[0])].slice(-12); await wait(900); resolve(mistakes === 0 ? 2 : mistakes <= 2 ? 1 : 0); }
               return;
             }
             mistakes++; busy = true; b.classList.add('wrong'); sfx.wrong();
             if (mistakes >= 3) {
-              api.msg('Se her: dette står på lista.');
+              api.msg('På lista sto det ' + list.map(([w]) => w).join(' og ') + '. Se her!');
               shelf.forEach((it, k) => { if (list.includes(it)) sh.children[k].classList.add('right'); });
               for (const [w] of list) api.note(w, false);
               await wait(2600); resolve(0); return;
             }
-            api.msg(`${friendName}: «Står det på lista?»`); await api.think(); b.classList.remove('wrong'); api.msg(''); api.again(); busy = false;
+            api.msg(`${friendName}: «Står det på lista?»`); await api.think(); b.classList.remove('wrong'); api.msg(''); busy = false;
           };
         }
       });
@@ -71,10 +68,10 @@ export function fishingGame() {
       const [W, E] = wordOfLength(L, w => w.length >= 3, SAVE.words);
       const nFish = L <= 3 ? 3 : L <= 4 ? 4 : 5;
       const words = shuffle([W, ...similarWords(W, nFish - 1)]), paints = shuffle(FISH_PAINT);
-      const top = el('div', 'row'); api.body.appendChild(top); top.appendChild(el('div', 'bigpic', E));
+      api.body.appendChild(el('div', 'bigpic', E));
       const pond = el('div', 'pond'); api.body.appendChild(pond);
       api.msg('Fang fisken med riktig ord!');
-      api.prompt(W);
+      api.prompt(`Hvor står det ${W}?`); // (the picture shows it already; which fish has it, she must read)
       const fish = words.map((w, i) => {
         const f = el('button', 'fish', fishSvg(paints[i]) + `<b>${w}</b>`); pond.appendChild(f);
         return { w, f, x: rnd(.05, .95), y: words.length > 1 ? i / (words.length - 1) : .5, vx: (Math.random() < .5 ? -1 : 1) * rnd(.035, .055), ph: rnd(0, 6), gone: false };
@@ -103,7 +100,7 @@ export function fishingGame() {
           misses++; busy = true; o.f.classList.add('splash'); sfx.splash();
           if (misses >= 2) { const r = fish.find(x => x.w === W); r.f.classList.add('right'); api.msg('Denne fisken var riktig.'); await wait(1600); say(W.toLowerCase()); finish(0); return; }
           api.msg('Plask! Den fisken slapp. Les igjen.'); o.gone = true; o.f.style.opacity = .25;
-          await api.think(); api.msg(''); if (readHelp()) top.appendChild(el('div', 'word pale', W)); api.again(); busy = false; // the word to look for, in pale letters
+          await api.think(); api.msg(''); api.again(); busy = false;
         };
       });
     },
@@ -123,7 +120,7 @@ export function simonGame({ sofia, ludvig, ui }) {
       const top = el('div', 'row'); api.body.appendChild(top);
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">LUDVIG SIER:</div>'));
       top.appendChild(el('div', 'word', target.w));
-      api.msg(''); api.prompt(`Ludvig sier: ${target.w}!`);
+      api.msg(''); api.prompt('Hva sier Ludvig? Les ordet!');
       const ACT = { HOPP: 'hop', VINK: 'wave', SNURR: 'spin', DANS: 'dance', SITT: 'sit', SOV: 'sleep', KLAPP: 'clap', 'LØP': 'run', LE: 'laugh', BUKK: 'bow' };
       return pickTask(api, {
         options: options.map(a => ({ html: a.e, a })), isRight: o => o.a === target, word: target.w,
@@ -147,11 +144,10 @@ export function hoppGame({ jump } = {}) {
       const top = el('div', 'row'); api.body.appendChild(top);
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">WILLIAM SIER: HOPP</div>'));
       top.appendChild(el('div', 'word', target[0]));
-      api.msg(''); api.prompt(`William sier: hopp ${target[0]}!`);
+      api.msg(''); api.prompt('Hvor mange ganger skal dere hoppe? Les ordet!');
       return pickTask(api, {
         options: options.map(o => ({ html: dots(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await jump?.(target[1]); },
-        hint: () => top.appendChild(el('div', 'word pale', String(target[1]))), // the figure, to count to
         reveal: async () => { api.msg(`Det sto ${target[0]}. Det er ${target[1]}.`); },
       });
     },
@@ -175,7 +171,7 @@ export function flowerGame({ plant } = {}) {
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">PLANT EN</div>'));
       top.appendChild(el('div', 'word', target[0]));
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">BLOMST</div>'));
-      api.msg(''); api.prompt(`Plant en ${target[0]} blomst.`);
+      api.msg(''); api.prompt('Hvilken farge skal blomsten ha? Les ordet!');
       return pickTask(api, {
         options: options.map(o => ({ html: flowerSvg(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await plant?.(target[1]); },
@@ -193,9 +189,9 @@ export function farmGame({ ui, pig } = {}) {
       const L = maxLen(api), nA = L <= 3 ? 2 : L <= 4 ? 3 : 4, nF = L <= 3 ? 3 : 4;
       const animals = shuffle(FARM).slice(0, nA), A = pick(animals);
       const foodWord = pick(A.likes), foods = shuffle([foodWord, ...shuffle(FOODS.map(f => f[0]).filter(w => w !== foodWord && w.length <= 6)).slice(0, nF - 1)]);
-      api.body.appendChild(el('div', 'sentence', `${A.the} VIL HA ${foodWord}`)); api.prompt(`${A.the} vil ha ${foodWord}.`);
+      api.body.appendChild(el('div', 'sentence', `${A.the} VIL HA ${foodWord}`));
       const rowA = el('div', 'row'), rowF = el('div', 'row'); api.body.appendChild(rowF); api.body.appendChild(rowA);
-      api.msg('Velg mat, og velg dyret som skal få den.');
+      api.ask('Hvem er sulten, og hva vil dyret ha? Les, og finn begge!');
       return new Promise(resolve => {
         let selA = null, selF = null, misses = 0, busy = false;
         const btnA = animals.map(a => { const b = el('button', 'choice', a.emoji); rowA.appendChild(b); b.onclick = () => { if (busy) return; sfx.pop(); selA = a; btnA.forEach(x => x.classList.remove('picked')); b.classList.add('picked'); next(); check(); }; return b; });
@@ -211,17 +207,17 @@ export function farmGame({ ui, pig } = {}) {
           if (selA === A && selF === foodWord) {
             api.right(); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); sfx.right();
             babble(A.id === 'gris' ? 'nøff nøff' : A.id === 'ku' ? 'mø' : A.id === 'hone' ? 'klukk' : A.id === 'sau' ? 'bæ' : A.id === 'geit' ? 'mæ' : 'ihi', A.id === 'gris' ? .7 : 1);
-            api.msg('Nam nam! 😋'); api.note(foodWord, misses === 0); api.note(A.the, misses === 0); if (A.id === 'gris') pig?.act('hop');
+            api.msg(`${A.the} vil ha ${foodWord}. Nam nam! 😋`); api.note(foodWord, misses === 0); api.note(A.the, misses === 0); if (A.id === 'gris') pig?.act('hop');
             await wait(1100); resolve(misses === 0 ? 2 : 1); return;
           }
           misses++; sfx.wrong();
           const bA = btnA[animals.indexOf(selA)], bF = btnF[foods.indexOf(selF)]; bA.classList.add('wrong'); bF.classList.add('wrong');
-          if (misses >= 2) { api.msg('Se her!'); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); api.note(foodWord, false); await wait(2400); resolve(0); return; }
+          if (misses >= 2) { api.msg(`Det sto: ${A.the} vil ha ${foodWord}.`); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); api.note(foodWord, false); await wait(2400); resolve(0); return; }
           api.msg(selA === A ? `${A.the}: «Nei takk, ikke den maten!»` : 'Det dyret ville ikke ha den. Les en gang til.');
           await api.think(); bA.classList.remove('wrong'); bF.classList.remove('wrong'); api.msg('');
           // What was right stays picked; only the other one is to be found again.
           if (selA !== A) { bA.classList.remove('picked'); selA = null; } if (selF !== foodWord) { bF.classList.remove('picked'); selF = null; }
-          rowA.classList.toggle('next', !!selF && !selA); rowF.classList.toggle('next', !!selA && !selF); api.again(); busy = false;
+          rowA.classList.toggle('next', !!selF && !selA); rowF.classList.toggle('next', !!selA && !selF); busy = false;
         }
       });
     },
@@ -266,7 +262,7 @@ export function planetGame({ onLaunch } = {}) {
       options = shuffle(options);
       const space = el('div', 'space'); api.body.appendChild(space);
       space.appendChild(el('div', 'sentence', `FLY TIL ${words}`));
-      api.msg('Les, og trykk på planeten!'); api.prompt(`Fly til ${words}.`);
+      api.ask('Hvor skal raketten? Les, og trykk på planeten!');
       const rocket = el('div', 'rkt', '🚀');
       return pickTask({ ...api, body: space }, {
         options: options.map(p => ({ html: planetHtml(p), p })), isRight: o => o.p === target, word: words.split(' ').pop(), cls: 'choice planet-btn',
@@ -280,14 +276,15 @@ export function planetGame({ onLaunch } = {}) {
           const hi = el('div', 'hi', pick(['👽', '🐙', '🤖', '👾', '🐱‍🚀'])); b.appendChild(hi); babble('hei hei', 1.6); api.msg('Framme! 🎉');
           await wait(900);
         },
-        reveal: async rb => { api.msg('Det var denne.'); rb?.classList.add('landed'); },
+        reveal: async rb => { api.msg(`Det sto ${words}. Det var denne!`); rb?.classList.add('landed'); },
       });
     },
   };
 }
 
 // The letter in the mailbox, one a day from a friend: "HEI SOFIA! JEG VIL HA EN KAKE. HILSEN LUDVIG."
-// Two questions answered with pictures: who wrote it, and what they would like. It is never read aloud.
+// Two questions answered with pictures: who wrote it, and what they would like. The voice asks
+// the questions, never what the letter says.
 export function letterGame({ from, gift, onAnswered }) {
   const F = FRIENDS[from];
   const art = ['IS', 'OST'].includes(gift[0]) ? '' : gift[0] === 'EPLE' ? 'ET ' : 'EN ';
@@ -298,15 +295,15 @@ export function letterGame({ from, gift, onAnswered }) {
       api.body.appendChild(letter);
       if (i === 0) {
         api.body.appendChild(el('div', 'sentence', 'HVEM SKREV BREVET?'));
-        api.prompt(`Hei Sofia! Jeg vil ha ${art}${gift[0]}. Hilsen ${F.name}. Hvem skrev brevet?`);
+        api.prompt('Du har fått et brev! Hvem skrev brevet? Les navnet!');
         const met = Object.keys(FRIENDS).filter(k => SAVE.friends[k].met || k === from);
         const pool = shuffle([from, ...shuffle((met.length >= 4 ? met : Object.keys(FRIENDS)).filter(k => k !== from)).slice(0, 3)]);
         return pickTask(api, { options: pool.map(k => ({ html: FRIENDS[k].emoji, k })), isRight: o => o.k === from, word: F.name, reveal: async () => api.msg(`Det var ${F.name}.`) });
       }
       api.body.appendChild(el('div', 'sentence', `HVA VIL ${F.name} HA?`));
-      api.prompt(`Hei Sofia! Jeg vil ha ${art}${gift[0]}. Hilsen ${F.name}. Hva vil ${F.name} ha?`);
+      api.prompt(`Hva vil ${F.name} ha? Les brevet!`);
       const gifts = shuffle([gift, ...shuffle(LETTER_GIFTS.filter(g => g !== gift)).slice(0, 3)]);
-      return pickTask(api, { options: gifts.map(g => ({ html: g[1], g })), isRight: o => o.g === gift, word: gift[0], reveal: async () => api.msg('Det var denne.'),
+      return pickTask(api, { options: gifts.map(g => ({ html: g[1], g })), isRight: o => o.g === gift, word: gift[0], reveal: async () => api.msg(`Det sto ${gift[0]}.`),
         onRight: async () => onAnswered?.() });
     },
   };

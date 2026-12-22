@@ -130,14 +130,11 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;}
 .choice.goods{font-size:min(10vh,9vw,74px);min-width:0;min-height:0;width:min(14vw,19vh,126px);height:min(14vw,19vh,126px);}
 .row.next .choice{animation:nextGlow 1.1s ease-in-out infinite;}
 @keyframes nextGlow{50%{box-shadow:0 6px 0 #e6d6b8,0 0 0 8px rgba(255,201,60,.55);}}
-.word.pale{color:#b9a88a;background:#fffaf0;box-shadow:none;border:4px dashed #e0cfae;animation:popIn .4s cubic-bezier(.2,1.6,.4,1);}
-.listpaper .hr{font-size:.62em;margin-left:10px;letter-spacing:0;vertical-align:.1em;} .listpaper .done .hr{visibility:hidden;}
 @keyframes shake{20%{transform:translateX(-10px);}40%{transform:translateX(10px);}60%{transform:translateX(-6px);}80%{transform:translateX(6px);}}
 .slots{display:flex;gap:10px;justify-content:center;}
 .slot{width:min(11vw,78px);height:min(13vw,92px);border-radius:16px;background:#fff;border:4px dashed #e0cfae;font-size:min(9vw,60px);font-weight:900;display:flex;align-items:center;justify-content:center;}
 .slot.on{border:4px solid var(--sun);}
 .slot.filled{border-style:solid;border-color:#e0cfae;}
-.slot.ghost:not(.filled):before{content:attr(data-g);color:#cbbb9c;} /* the letter to find, after a miss */
 .slot.good{background:#c9f5df;border-color:#7fd1aa;} .slot.bad{background:#ffd7d0;border-color:#e9a093;animation:shake .4s;}
 .keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px;}
 .brk{flex-basis:100%;height:0;}

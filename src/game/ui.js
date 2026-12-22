@@ -5,7 +5,7 @@ import { $, el, clamp, wait } from './util.js';
 export function createUI(engine) {
   const bubbles = $('bubbles'), live = new Set();
   // A bubble over someone (an Actor, or {pos, h}). choices: [{label, cls, fn}] — it stays until one is chosen.
-  function talk(who, { name = '', text = '', pitch = 1, choices = null, read = true, ms = null, sound = true } = {}) {
+  function talk(who, { name = '', text = '', pitch = 1, choices = null, read = true, ms = null, sound = true, speak = null } = {}) {
     return new Promise(resolve => {
       for (const b of [...live]) if (b.who === who) b.close();
       const node = el('div', 'bubble');
@@ -20,7 +20,10 @@ export function createUI(engine) {
       let i = 0; const letters = [...text];
       const tick = () => { if (!live.has(entry)) return; i++; txt.textContent = letters.slice(0, i).join(''); if (i < letters.length) setTimeout(tick, 38); };
       if (letters.length) tick();
-      if (sound) babble(text, pitch);
+      // Someone asks her something (there are answers to choose from, or it ends in a question): it is said aloud with the reading help on,
+      // in a voice a little like theirs. Anything else is babble, and 🔊 reads it.
+      if (read && text && (choices || text.includes('?')) && SAVE.settings.voice !== false && SAVE.settings.readAloud !== false) say(speak || text, { pitch: clamp(pitch, .7, 1.8), rate: .95 });
+      else if (sound) babble(text, pitch);
       if (choices) {
         const row = el('div', 'choices');
         for (const c of choices) { const b = el('button', c.cls || '', c.label); b.onclick = e => { e.stopPropagation(); sfx.tap(); live.delete(entry); node.remove(); off(); c.fn?.(); resolve(c.value ?? c.label); }; row.appendChild(b); }
@@ -110,6 +113,7 @@ export function createUI(engine) {
   function panel(title, build, onClose = null) {
     $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = ''; sfx.page();
     $('panel').classList.remove('hidden'); engine.setInput(false);
+    if (title.endsWith('?') && SAVE.settings.readAloud !== false) say(title, { rate: .92 }); // a question is asked aloud (reading help)
     // close(true) from a choice inside the panel; the ✕ closes it without a choice, and only then is onClose called.
     panelClose = (chosen = false) => { $('panel').classList.add('hidden'); engine.setInput(true); panelClose = null; if (!chosen) onClose?.(); };
     $('panelClose').onclick = () => { sfx.tap(); panelClose?.(); };

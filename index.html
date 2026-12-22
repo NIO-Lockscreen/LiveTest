@@ -130,14 +130,11 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;}
 .choice.goods{font-size:min(10vh,9vw,74px);min-width:0;min-height:0;width:min(14vw,19vh,126px);height:min(14vw,19vh,126px);}
 .row.next .choice{animation:nextGlow 1.1s ease-in-out infinite;}
 @keyframes nextGlow{50%{box-shadow:0 6px 0 #e6d6b8,0 0 0 8px rgba(255,201,60,.55);}}
-.word.pale{color:#b9a88a;background:#fffaf0;box-shadow:none;border:4px dashed #e0cfae;animation:popIn .4s cubic-bezier(.2,1.6,.4,1);}
-.listpaper .hr{font-size:.62em;margin-left:10px;letter-spacing:0;vertical-align:.1em;} .listpaper .done .hr{visibility:hidden;}
 @keyframes shake{20%{transform:translateX(-10px);}40%{transform:translateX(10px);}60%{transform:translateX(-6px);}80%{transform:translateX(6px);}}
 .slots{display:flex;gap:10px;justify-content:center;}
 .slot{width:min(11vw,78px);height:min(13vw,92px);border-radius:16px;background:#fff;border:4px dashed #e0cfae;font-size:min(9vw,60px);font-weight:900;display:flex;align-items:center;justify-content:center;}
 .slot.on{border:4px solid var(--sun);}
 .slot.filled{border-style:solid;border-color:#e0cfae;}
-.slot.ghost:not(.filled):before{content:attr(data-g);color:#cbbb9c;} /* the letter to find, after a miss */
 .slot.good{background:#c9f5df;border-color:#7fd1aa;} .slot.bad{background:#ffd7d0;border-color:#e9a093;animation:shake .4s;}
 .keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px;}
 .brk{flex-basis:100%;height:0;}
@@ -5127,7 +5124,7 @@ const __m_game_ui_js=(function(){
 function createUI(engine) {
   const bubbles = $('bubbles'), live = new Set();
   // A bubble over someone (an Actor, or {pos, h}). choices: [{label, cls, fn}] — it stays until one is chosen.
-  function talk(who, { name = '', text = '', pitch = 1, choices = null, read = true, ms = null, sound = true } = {}) {
+  function talk(who, { name = '', text = '', pitch = 1, choices = null, read = true, ms = null, sound = true, speak = null } = {}) {
     return new Promise(resolve => {
       for (const b of [...live]) if (b.who === who) b.close();
       const node = el('div', 'bubble');
@@ -5142,7 +5139,10 @@ function createUI(engine) {
       let i = 0; const letters = [...text];
       const tick = () => { if (!live.has(entry)) return; i++; txt.textContent = letters.slice(0, i).join(''); if (i < letters.length) setTimeout(tick, 38); };
       if (letters.length) tick();
-      if (sound) babble(text, pitch);
+      // Someone asks her something (there are answers to choose from, or it ends in a question): it is said aloud with the reading help on,
+      // in a voice a little like theirs. Anything else is babble, and 🔊 reads it.
+      if (read && text && (choices || text.includes('?')) && SAVE.settings.voice !== false && SAVE.settings.readAloud !== false) say(speak || text, { pitch: clamp(pitch, .7, 1.8), rate: .95 });
+      else if (sound) babble(text, pitch);
       if (choices) {
         const row = el('div', 'choices');
         for (const c of choices) { const b = el('button', c.cls || '', c.label); b.onclick = e => { e.stopPropagation(); sfx.tap(); live.delete(entry); node.remove(); off(); c.fn?.(); resolve(c.value ?? c.label); }; row.appendChild(b); }
@@ -5232,6 +5232,7 @@ function createUI(engine) {
   function panel(title, build, onClose = null) {
     $('panelTitle').textContent = title; const body = $('panelBody'); body.innerHTML = ''; sfx.page();
     $('panel').classList.remove('hidden'); engine.setInput(false);
+    if (title.endsWith('?') && SAVE.settings.readAloud !== false) say(title, { rate: .92 }); // a question is asked aloud (reading help)
     // close(true) from a choice inside the panel; the ✕ closes it without a choice, and only then is onClose called.
     panelClose = (chosen = false) => { $('panel').classList.add('hidden'); engine.setInput(true); panelClose = null; if (!chosen) onClose?.(); };
     $('panelClose').onclick = () => { sfx.tap(); panelClose?.(); };
@@ -5971,14 +5972,12 @@ const __m_game_minigames_js=(function(){
 // The word games' common frame: a panel over the world, a row of dots (one per task), stars, and the rules that make guessing pointless.
 //
 // The rules (so she has to read and write, not tap everything until something is right):
-//  - The answers are never read aloud. The voice may say the task, or the word to write, but never the choices.
-//    The reading help (a grown-ups' setting, on while she cannot read yet) reads the task aloud: the word or sentence to read, the
-//    instructions and what the friend says, and each letter as she writes it; 🔊 at the top reads the task again. Still never the choices.
+//  - She has to read it herself. The reading help (a grown-ups' setting, on by default) asks every question aloud ("Hva sier Ludvig? Les
+//    ordet!"), and 🔊 at the top asks again; but the word the answer hangs on is never said before she has answered, and neither are the
+//    choices. Where the word is what she is to write or find (writing, skating, fishing) it is said, as in a dictation: the picture shows
+//    it already, and the letters are hers to work out. Once she has answered, right or wrong twice, the word is read, to learn from.
 //  - A wrong answer gives a "thinking pause": the buttons rest for a moment (1.6 s, longer for each wrong in a row) while a friend thinks.
 //    Fast tapping gets her nowhere.
-//  - With the reading help on, a miss also gives her something to go on for the second try: the task is read again, and the word she is
-//    looking for stands there in pale letters to match (writing, skating, fishing), or the number as a figure (William). Never before
-//    the first try, and the second try is worth one star, as always.
 //  - Right the first time: 2 stars. Right the second time: 1 star. Wrong twice: the answer is shown (and then read, to learn from),
 //    no star, and a new task comes. Trying everything costs more than thinking.
 //  - Writing has no letter-by-letter checking: she writes the whole word, then presses FERDIG ✓, and only then sees which letters were right.
@@ -5986,7 +5985,7 @@ const __m_game_minigames_js=(function(){
 //    The writing words are always three letters.
 
 
-// The reading help: read aloud what she would read (a grown-ups' setting, on by default).
+// The reading help: the questions and what the friends say are read aloud (a grown-ups' setting, on by default). Never the word to read.
 const readHelp = () => SAVE.settings.readAloud !== false;
 function createMinigames({ engine, ui }) {
   const ovl = $('mg'), panel = ovl.querySelector('.panel'), body = $('mgBody'), msg = $('mgMsg'), dots = $('mgDots'), hear = $('mgHear');
@@ -6003,11 +6002,11 @@ function createMinigames({ engine, ui }) {
       // A message under the task; read aloud with the reading help on.
       msg(text, cls = '') { msg.textContent = text; msg.className = cls; if (text && readHelp()) say(text, { rate: .92 }); },
       clear() { body.innerHTML = ''; msg.textContent = ''; prompt = ''; hear.classList.add('hidden'); },
-      // The task to read (the word, the sentence): read aloud after the instruction (reading help), and again with 🔊.
+      // The question, read aloud after the instruction (reading help), and again with 🔊. It must not hold the word she is to read.
       prompt(text) { prompt = text; hear.classList.remove('hidden'); if (readHelp()) setTimeout(() => { if (prompt === text) say(text, { rate: .85, queue: true }); }, 300); },
-      // The task changed under way (one thing on the list is found): what 🔊 reads from now on, without reading it now.
-      reprompt(text) { prompt = text; },
-      // After a miss: read the task once more (reading help).
+      // The same, and written under the task.
+      ask(text) { msg.textContent = text; msg.className = ''; this.prompt(text); },
+      // After a miss: ask once more (reading help).
       again() { if (prompt && readHelp() && !state.closed) say(prompt, { rate: .8, queue: true }); },
       // Anything else to read aloud with the reading help on (a letter as she writes it).
       say(text, o = {}) { if (readHelp()) say(text, { rate: .9, ...o }); },
@@ -6088,8 +6087,9 @@ function choiceButtons(parent, options, { cls = 'choice', onPick }) {
   return { row, btns };
 }
 // A task where she picks one answer: two tries, a thinking pause between, and the answer shown after the second miss.
-// reveal(): show the right answer (it may read it now: she has had her two tries). hint(): something to go on for the second try.
-function pickTask(api, { options, isRight, cls, onRight, reveal, hint, word }) {
+// reveal(): show the right answer (it may read it now: she has had her two tries). word: the word she read; said aloud once she has
+// answered, never before.
+function pickTask(api, { options, isRight, cls, onRight, reveal, word }) {
   return new Promise(resolve => {
     let misses = 0, done = false;
     const { btns } = choiceButtons(api.body, options, {
@@ -6097,7 +6097,7 @@ function pickTask(api, { options, isRight, cls, onRight, reveal, hint, word }) {
         if (done) return;
         if (isRight(o)) {
           done = true; api.right(); b.classList.add('right'); sfx.right();
-          if (word) api.note(word, misses === 0);
+          if (word) { api.note(word, misses === 0); api.say(word); }
           await onRight?.(o, b, misses);
           await wait(650); resolve(misses === 0 ? 2 : 1); return;
         }
@@ -6108,7 +6108,7 @@ function pickTask(api, { options, isRight, cls, onRight, reveal, hint, word }) {
           await reveal?.(rb); await wait(2300); resolve(0); return;
         }
         api.msg('Hmm … les en gang til.');
-        await api.think(); b.classList.remove('wrong'); b.disabled = true; b.style.opacity = .35; api.msg(''); if (readHelp()) hint?.(); api.again();
+        await api.think(); b.classList.remove('wrong'); b.disabled = true; b.style.opacity = .35; api.msg('');
       },
     });
   });
@@ -6123,7 +6123,6 @@ const __m_game_games_read_js=(function(){
 
 
 const maxLen = api => clamp(api.level('read'), 3, 7);
-const andList = ws => ws.length < 2 ? ws.join('') : ws.slice(0, -1).join(', ') + ' og ' + ws.at(-1);
 const lenOk = (w, L) => w.length <= L && w.length >= Math.min(3, L);
 
 // KIWI: the shopping list. A note with 2–4 words (no pictures) and a shelf of groceries (pictures, no words).
@@ -6143,14 +6142,11 @@ function shoppingGame({ friendName = 'PUSEN' } = {}) {
       const wrap = el('div', 'row'); wrap.style.cssText = 'gap:28px;align-items:flex-start'; api.body.appendChild(wrap);
       const paper = el('div', 'listpaper'); wrap.appendChild(paper);
       paper.appendChild(el('div', '', '<small style="font-size:20px;letter-spacing:1px">HANDLELISTE</small>'));
-      const lines = list.map(([w]) => { const d = el('div', '', w + (readHelp() ? '<small class="hr">🔊</small>' : '')); paper.appendChild(d); return d; }); // (a tap on a word reads it again)
+      const lines = list.map(([w]) => { const d = el('div', '', w); paper.appendChild(d); return d; });
       const right = el('div'); wrap.appendChild(right);
       const sh = el('div', 'shelf'); right.appendChild(sh);
       const basket = el('div', 'basket', '🧺'); right.appendChild(basket);
-      api.msg('Les lista og finn varene!');
-      const left = () => 'På lista står: ' + andList(list.filter((_, i) => !lines[i].classList.contains('done')).map(([w]) => w));
-      api.prompt(left());
-      lines.forEach((d, i) => { d.style.cursor = 'pointer'; d.onclick = () => api.say(list[i][0], { force: true }); });
+      api.ask('Hva står på lista? Les, og finn varene!');
       return new Promise(resolve => {
         let found = 0, mistakes = 0, busy = false;
         for (const item of shelf) {
@@ -6159,18 +6155,19 @@ function shoppingGame({ friendName = 'PUSEN' } = {}) {
             if (busy || b.disabled) return; sfx.pop();
             const i = list.indexOf(item);
             if (i >= 0) {
-              b.disabled = true; b.style.visibility = 'hidden'; lines[i].classList.add('done'); basket.append(item[1]); sfx.ladder(found); found++; api.right(); if (found < list.length) { api.say(item[0]); api.reprompt(left()); }
+              b.disabled = true; b.style.visibility = 'hidden'; lines[i].classList.add('done'); basket.append(item[1]); sfx.ladder(found); found++; api.right(); api.say(item[0]); // (she has read it: now she hears it)
+             
               if (found === list.length) { busy = true; for (const [w] of list) api.note(w, mistakes === 0); api.msg(mistakes === 0 ? 'Alt riktig! 🎉' : 'Alt i kurven!'); SAVE.pantry = [...(SAVE.pantry || []), ...list.map(x => x[0])].slice(-12); await wait(900); resolve(mistakes === 0 ? 2 : mistakes <= 2 ? 1 : 0); }
               return;
             }
             mistakes++; busy = true; b.classList.add('wrong'); sfx.wrong();
             if (mistakes >= 3) {
-              api.msg('Se her: dette står på lista.');
+              api.msg('På lista sto det ' + list.map(([w]) => w).join(' og ') + '. Se her!');
               shelf.forEach((it, k) => { if (list.includes(it)) sh.children[k].classList.add('right'); });
               for (const [w] of list) api.note(w, false);
               await wait(2600); resolve(0); return;
             }
-            api.msg(`${friendName}: «Står det på lista?»`); await api.think(); b.classList.remove('wrong'); api.msg(''); api.again(); busy = false;
+            api.msg(`${friendName}: «Står det på lista?»`); await api.think(); b.classList.remove('wrong'); api.msg(''); busy = false;
           };
         }
       });
@@ -6191,10 +6188,10 @@ function fishingGame() {
       const [W, E] = wordOfLength(L, w => w.length >= 3, SAVE.words);
       const nFish = L <= 3 ? 3 : L <= 4 ? 4 : 5;
       const words = shuffle([W, ...similarWords(W, nFish - 1)]), paints = shuffle(FISH_PAINT);
-      const top = el('div', 'row'); api.body.appendChild(top); top.appendChild(el('div', 'bigpic', E));
+      api.body.appendChild(el('div', 'bigpic', E));
       const pond = el('div', 'pond'); api.body.appendChild(pond);
       api.msg('Fang fisken med riktig ord!');
-      api.prompt(W);
+      api.prompt(`Hvor står det ${W}?`); // (the picture shows it already; which fish has it, she must read)
       const fish = words.map((w, i) => {
         const f = el('button', 'fish', fishSvg(paints[i]) + `<b>${w}</b>`); pond.appendChild(f);
         return { w, f, x: rnd(.05, .95), y: words.length > 1 ? i / (words.length - 1) : .5, vx: (Math.random() < .5 ? -1 : 1) * rnd(.035, .055), ph: rnd(0, 6), gone: false };
@@ -6223,7 +6220,7 @@ function fishingGame() {
           misses++; busy = true; o.f.classList.add('splash'); sfx.splash();
           if (misses >= 2) { const r = fish.find(x => x.w === W); r.f.classList.add('right'); api.msg('Denne fisken var riktig.'); await wait(1600); say(W.toLowerCase()); finish(0); return; }
           api.msg('Plask! Den fisken slapp. Les igjen.'); o.gone = true; o.f.style.opacity = .25;
-          await api.think(); api.msg(''); if (readHelp()) top.appendChild(el('div', 'word pale', W)); api.again(); busy = false; // the word to look for, in pale letters
+          await api.think(); api.msg(''); api.again(); busy = false;
         };
       });
     },
@@ -6243,7 +6240,7 @@ function simonGame({ sofia, ludvig, ui }) {
       const top = el('div', 'row'); api.body.appendChild(top);
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">LUDVIG SIER:</div>'));
       top.appendChild(el('div', 'word', target.w));
-      api.msg(''); api.prompt(`Ludvig sier: ${target.w}!`);
+      api.msg(''); api.prompt('Hva sier Ludvig? Les ordet!');
       const ACT = { HOPP: 'hop', VINK: 'wave', SNURR: 'spin', DANS: 'dance', SITT: 'sit', SOV: 'sleep', KLAPP: 'clap', 'LØP': 'run', LE: 'laugh', BUKK: 'bow' };
       return pickTask(api, {
         options: options.map(a => ({ html: a.e, a })), isRight: o => o.a === target, word: target.w,
@@ -6267,11 +6264,10 @@ function hoppGame({ jump } = {}) {
       const top = el('div', 'row'); api.body.appendChild(top);
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">WILLIAM SIER: HOPP</div>'));
       top.appendChild(el('div', 'word', target[0]));
-      api.msg(''); api.prompt(`William sier: hopp ${target[0]}!`);
+      api.msg(''); api.prompt('Hvor mange ganger skal dere hoppe? Les ordet!');
       return pickTask(api, {
         options: options.map(o => ({ html: dots(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await jump?.(target[1]); },
-        hint: () => top.appendChild(el('div', 'word pale', String(target[1]))), // the figure, to count to
         reveal: async () => { api.msg(`Det sto ${target[0]}. Det er ${target[1]}.`); },
       });
     },
@@ -6295,7 +6291,7 @@ function flowerGame({ plant } = {}) {
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">PLANT EN</div>'));
       top.appendChild(el('div', 'word', target[0]));
       top.appendChild(el('div', '', '<div style="font-size:22px;font-weight:900;color:#8a6c55">BLOMST</div>'));
-      api.msg(''); api.prompt(`Plant en ${target[0]} blomst.`);
+      api.msg(''); api.prompt('Hvilken farge skal blomsten ha? Les ordet!');
       return pickTask(api, {
         options: options.map(o => ({ html: flowerSvg(o[1]), o })), isRight: x => x.o === target, word: target[0],
         onRight: async () => { await plant?.(target[1]); },
@@ -6313,9 +6309,9 @@ function farmGame({ ui, pig } = {}) {
       const L = maxLen(api), nA = L <= 3 ? 2 : L <= 4 ? 3 : 4, nF = L <= 3 ? 3 : 4;
       const animals = shuffle(FARM).slice(0, nA), A = pick(animals);
       const foodWord = pick(A.likes), foods = shuffle([foodWord, ...shuffle(FOODS.map(f => f[0]).filter(w => w !== foodWord && w.length <= 6)).slice(0, nF - 1)]);
-      api.body.appendChild(el('div', 'sentence', `${A.the} VIL HA ${foodWord}`)); api.prompt(`${A.the} vil ha ${foodWord}.`);
+      api.body.appendChild(el('div', 'sentence', `${A.the} VIL HA ${foodWord}`));
       const rowA = el('div', 'row'), rowF = el('div', 'row'); api.body.appendChild(rowF); api.body.appendChild(rowA);
-      api.msg('Velg mat, og velg dyret som skal få den.');
+      api.ask('Hvem er sulten, og hva vil dyret ha? Les, og finn begge!');
       return new Promise(resolve => {
         let selA = null, selF = null, misses = 0, busy = false;
         const btnA = animals.map(a => { const b = el('button', 'choice', a.emoji); rowA.appendChild(b); b.onclick = () => { if (busy) return; sfx.pop(); selA = a; btnA.forEach(x => x.classList.remove('picked')); b.classList.add('picked'); next(); check(); }; return b; });
@@ -6331,17 +6327,17 @@ function farmGame({ ui, pig } = {}) {
           if (selA === A && selF === foodWord) {
             api.right(); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); sfx.right();
             babble(A.id === 'gris' ? 'nøff nøff' : A.id === 'ku' ? 'mø' : A.id === 'hone' ? 'klukk' : A.id === 'sau' ? 'bæ' : A.id === 'geit' ? 'mæ' : 'ihi', A.id === 'gris' ? .7 : 1);
-            api.msg('Nam nam! 😋'); api.note(foodWord, misses === 0); api.note(A.the, misses === 0); if (A.id === 'gris') pig?.act('hop');
+            api.msg(`${A.the} vil ha ${foodWord}. Nam nam! 😋`); api.note(foodWord, misses === 0); api.note(A.the, misses === 0); if (A.id === 'gris') pig?.act('hop');
             await wait(1100); resolve(misses === 0 ? 2 : 1); return;
           }
           misses++; sfx.wrong();
           const bA = btnA[animals.indexOf(selA)], bF = btnF[foods.indexOf(selF)]; bA.classList.add('wrong'); bF.classList.add('wrong');
-          if (misses >= 2) { api.msg('Se her!'); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); api.note(foodWord, false); await wait(2400); resolve(0); return; }
+          if (misses >= 2) { api.msg(`Det sto: ${A.the} vil ha ${foodWord}.`); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); api.note(foodWord, false); await wait(2400); resolve(0); return; }
           api.msg(selA === A ? `${A.the}: «Nei takk, ikke den maten!»` : 'Det dyret ville ikke ha den. Les en gang til.');
           await api.think(); bA.classList.remove('wrong'); bF.classList.remove('wrong'); api.msg('');
           // What was right stays picked; only the other one is to be found again.
           if (selA !== A) { bA.classList.remove('picked'); selA = null; } if (selF !== foodWord) { bF.classList.remove('picked'); selF = null; }
-          rowA.classList.toggle('next', !!selF && !selA); rowF.classList.toggle('next', !!selA && !selF); api.again(); busy = false;
+          rowA.classList.toggle('next', !!selF && !selA); rowF.classList.toggle('next', !!selA && !selF); busy = false;
         }
       });
     },
@@ -6386,7 +6382,7 @@ function planetGame({ onLaunch } = {}) {
       options = shuffle(options);
       const space = el('div', 'space'); api.body.appendChild(space);
       space.appendChild(el('div', 'sentence', `FLY TIL ${words}`));
-      api.msg('Les, og trykk på planeten!'); api.prompt(`Fly til ${words}.`);
+      api.ask('Hvor skal raketten? Les, og trykk på planeten!');
       const rocket = el('div', 'rkt', '🚀');
       return pickTask({ ...api, body: space }, {
         options: options.map(p => ({ html: planetHtml(p), p })), isRight: o => o.p === target, word: words.split(' ').pop(), cls: 'choice planet-btn',
@@ -6400,14 +6396,15 @@ function planetGame({ onLaunch } = {}) {
           const hi = el('div', 'hi', pick(['👽', '🐙', '🤖', '👾', '🐱‍🚀'])); b.appendChild(hi); babble('hei hei', 1.6); api.msg('Framme! 🎉');
           await wait(900);
         },
-        reveal: async rb => { api.msg('Det var denne.'); rb?.classList.add('landed'); },
+        reveal: async rb => { api.msg(`Det sto ${words}. Det var denne!`); rb?.classList.add('landed'); },
       });
     },
   };
 }
 
 // The letter in the mailbox, one a day from a friend: "HEI SOFIA! JEG VIL HA EN KAKE. HILSEN LUDVIG."
-// Two questions answered with pictures: who wrote it, and what they would like. It is never read aloud.
+// Two questions answered with pictures: who wrote it, and what they would like. The voice asks
+// the questions, never what the letter says.
 function letterGame({ from, gift, onAnswered }) {
   const F = FRIENDS[from];
   const art = ['IS', 'OST'].includes(gift[0]) ? '' : gift[0] === 'EPLE' ? 'ET ' : 'EN ';
@@ -6418,15 +6415,15 @@ function letterGame({ from, gift, onAnswered }) {
       api.body.appendChild(letter);
       if (i === 0) {
         api.body.appendChild(el('div', 'sentence', 'HVEM SKREV BREVET?'));
-        api.prompt(`Hei Sofia! Jeg vil ha ${art}${gift[0]}. Hilsen ${F.name}. Hvem skrev brevet?`);
+        api.prompt('Du har fått et brev! Hvem skrev brevet? Les navnet!');
         const met = Object.keys(FRIENDS).filter(k => SAVE.friends[k].met || k === from);
         const pool = shuffle([from, ...shuffle((met.length >= 4 ? met : Object.keys(FRIENDS)).filter(k => k !== from)).slice(0, 3)]);
         return pickTask(api, { options: pool.map(k => ({ html: FRIENDS[k].emoji, k })), isRight: o => o.k === from, word: F.name, reveal: async () => api.msg(`Det var ${F.name}.`) });
       }
       api.body.appendChild(el('div', 'sentence', `HVA VIL ${F.name} HA?`));
-      api.prompt(`Hei Sofia! Jeg vil ha ${art}${gift[0]}. Hilsen ${F.name}. Hva vil ${F.name} ha?`);
+      api.prompt(`Hva vil ${F.name} ha? Les brevet!`);
       const gifts = shuffle([gift, ...shuffle(LETTER_GIFTS.filter(g => g !== gift)).slice(0, 3)]);
-      return pickTask(api, { options: gifts.map(g => ({ html: g[1], g })), isRight: o => o.g === gift, word: gift[0], reveal: async () => api.msg('Det var denne.'),
+      return pickTask(api, { options: gifts.map(g => ({ html: g[1], g })), isRight: o => o.g === gift, word: gift[0], reveal: async () => api.msg(`Det sto ${gift[0]}.`),
         onRight: async () => onAnswered?.() });
     },
   };
@@ -6439,10 +6436,8 @@ const __m_game_games_write_js=(function(){
 // The writing games.
 //  - Skriv ordet (the kindergarten): a picture and its word said aloud; she writes it with a keyboard and presses FERDIG ✓.
 //    Only then does she see which letters were right (green) and wrong (red). The wrong ones are taken away and she gets one more go.
-//    With the reading help on, the right letters then stand in the empty places in pale grey, to find on the keyboard.
 //    The keyboard grows with her: first the word's letters and a few others, then more, then the whole alphabet.
-//  - Skøyteord (the ice rink): out on the ice, she skates to the letters of the word in order. A wrong letter makes her slip and fall
-//    (and then, with the reading help on, the letter she is looking for stands in pale grey in its place, and its block jumps for her).
+//  - Skøyteord (the ice rink): out on the ice, she skates to the letters of the word in order. A wrong letter makes her slip and fall.
 
 
 function writeGame({ teacher = '🐶' } = {}) {
@@ -6487,9 +6482,8 @@ function writeGame({ teacher = '🐶' } = {}) {
           if (tries >= 2) { api.note(W, false); api.msg('Slik skrives det:'); slots.forEach((s, k) => { s.el.textContent = letters[k]; s.el.classList.remove('bad'); s.el.classList.add('good'); }); await wait(700); say(W.toLowerCase(), { rate: .8 }); await wait(2200); resolve(0); return; }
           api.msg(wrong === 1 ? 'Nesten! Én bokstav er feil.' : `${wrong} bokstaver er feil.`);
           await api.think(1800);
-          const help = readHelp();
-          slots.forEach((s, k) => { if (!s.locked) { s.ch = ''; s.el.textContent = ''; s.el.classList.remove('bad'); if (help) { s.el.dataset.g = letters[k]; s.el.classList.add('ghost'); } } });
-          api.msg(help ? 'Se på de grå bokstavene, og prøv igjen!' : 'Prøv de røde en gang til. 🔊 hjelper.'); api.again(); mark(); busy = false;
+          slots.forEach(s => { if (!s.locked) { s.ch = ''; s.el.textContent = ''; s.el.classList.remove('bad'); } });
+          api.msg('Prøv de røde en gang til. 🔊 hjelper.'); api.again(); mark(); busy = false;
         };
         // A real keyboard works too (a PC, or an iPad with a keyboard): every letter A–Å, ⌫ to rub out, Enter for FERDIG.
         // It may type letters that are not on the screen: that only makes it harder, never easier.
@@ -6548,14 +6542,14 @@ function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
   function update(dt, time) {
     if (!active) return;
     const s = engine.sofia;
-    for (const b of blocks) { b.m.rotation.y += dt * .6; b.m.position.y = .75 + (b.hint ? Math.abs(Math.sin(time * 4)) * .7 : Math.sin(time * 2 + b.x) * .08); if (b.vx || b.vz) { b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= .94; b.vz *= .94; if (Math.abs(b.vx) + Math.abs(b.vz) < .05) b.vx = b.vz = 0; b.x = clamp(b.x, rink.x - rink.w / 2 + 1, rink.x + rink.w / 2 - 1); b.z = clamp(b.z, rink.z - rink.d / 2 + 1, rink.z + rink.d / 2 - 1); b.g.position.set(b.x, 0, b.z); } }
+    for (const b of blocks) { b.m.rotation.y += dt * .6; b.m.position.y = .75 + Math.sin(time * 2 + b.x) * .08; if (b.vx || b.vz) { b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= .94; b.vz *= .94; if (Math.abs(b.vx) + Math.abs(b.vz) < .05) b.vx = b.vz = 0; b.x = clamp(b.x, rink.x - rink.w / 2 + 1, rink.x + rink.w / 2 - 1); b.z = clamp(b.z, rink.z - rink.d / 2 + 1, rink.z + rink.d / 2 - 1); b.g.position.set(b.x, 0, b.z); } }
     if (fallT > 0) { fallT -= dt; return; }
     if (idx >= word[0].length) return; // the word is whole: the letters left over trip nobody
     for (const b of [...blocks]) {
       const far = Math.hypot(s.pos.x - b.x, s.pos.z - b.z); if (b.met && far > 1.5) b.met = false;
       if (far > .9 || b.met) continue;
       if (b.ch === word[0][idx]) {
-        slotEls[idx].textContent = b.ch; slotEls[idx].classList.remove('on', 'ghost'); slotEls[idx].classList.add('good', 'filled'); sfx.ladder(idx); idx++; slotEls[idx]?.classList.add('on');
+        slotEls[idx].textContent = b.ch; slotEls[idx].classList.remove('on'); slotEls[idx].classList.add('good', 'filled'); sfx.ladder(idx); idx++; slotEls[idx]?.classList.add('on');
         if (readHelp()) say(idx >= word[0].length ? word[0] : b.ch, { rate: .85 }); // the letter she skated to (and the whole word at the end)
         group.remove(b.g); blocks.splice(blocks.indexOf(b), 1);
         if (idx >= word[0].length) { finishWord(); return; }
@@ -6566,9 +6560,8 @@ function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
         let dx = b.x - s.pos.x, dz = b.z - s.pos.z; if (Math.hypot(dx, dz) < .2) { dx = rink.x - b.x || 1; dz = rink.z - b.z; }
         const d = Math.hypot(dx, dz), turn = (at, v, mid, half) => Math.abs(at + v * 2.5 - mid) > half - 1 ? -v : v;
         b.vx = turn(b.x, dx / d, rink.x, rink.w / 2) * 7; b.vz = turn(b.z, dz / d, rink.z, rink.d / 2) * 7;
-        const help = readHelp(), text = `Oi! Det var ${b.ch}. ${help ? 'Se på den grå bokstaven!' : 'Hvilken bokstav kommer nå?'}`;
-        if (help) { const next = word[0][idx]; slotEls[idx].dataset.g = next; slotEls[idx].classList.add('ghost'); for (const o of blocks) o.hint = o.ch === next; }
-        ui.hint(text, 2400); if (help) say(text, { rate: .92 });
+        const text = `Oi! Det var ${b.ch}. Hvilken bokstav kommer nå?`; ui.hint(text, 2400);
+        if (readHelp()) { say(text, { rate: .92 }); say(word[0].toLowerCase(), { rate: .8, queue: true }); } // (and the word once more, to listen for it)
         return;
       }
     }
@@ -6946,11 +6939,11 @@ function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBusy }) {
     busy = true; setBusy(true); engine.setInput(false); ui.setActions([]); ui.closeTalk();
     await toTable(info); closeUp(info);
     await wait(500);
-    // The menu: words only, so she reads it; with the reading help on (she cannot read yet) each word has its picture. There is no wrong answer here.
+    // The menu: words only, so she reads it; the question is asked aloud (ui.js).
     const choice = await new Promise(res => ui.panel('HVA VIL DU SPISE?', (body, close) => {
       body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Les menyen og velg!</div>'));
       const g = el('div', 'grid'); body.appendChild(g);
-      for (const d of DISHES) { const c = el('button', 'card', `${readHelp() ? `<span class="e" style="font-size:72px">${d.emoji}</span>` : ''}<span class="t" style="font-size:34px;padding:${readHelp() ? '4px 0 8px' : '18px 0'}">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
+      for (const d of DISHES) { const c = el('button', 'card', `<span class="t" style="font-size:34px;padding:18px 0">${d.word.toUpperCase()}</span>`); c.onclick = () => { sfx.pop(); close(); res(d); }; g.appendChild(c); }
     }, () => res(null)));
     engine.setInput(false);
     if (!choice) { leaveTable(info); done(); return; }
@@ -9713,7 +9706,7 @@ async function buy(id, who) {
   const u = UNLOCKS[id];
   if (!u.price) { sfx.wrong(); ui.talk(who, { text: '🔒 ' + u.how, ms: 2600 }); return false; }
   if (SAVE.stars < u.price) { sfx.wrong(); ui.talk(who, { text: `${u.name}: ${u.price} ⭐. Du har ${SAVE.stars} ⭐.`, ms: 2800 }); return false; }
-  const r = await ui.talk(who, { text: `${u.name}: ${u.price} ⭐`, choices: [{ label: '⭐ KJØP', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] });
+  const r = await ui.talk(who, { text: `${u.name}: ${u.price} ⭐`, speak: `Vil du kjøpe ${u.name} for ${u.price} stjerner?`, choices: [{ label: '⭐ KJØP', value: 'y' }, { label: 'NEI', value: 'n', cls: 'no' }] });
   if (r !== 'y') return false;
   SAVE.stars -= u.price; persist(); await unlock(id); hud(); return true;
 }
@@ -10013,7 +10006,7 @@ function grownUps() {
   const row = (label, input) => { const l = el('label', '', `<span>${label}</span>`); l.appendChild(input); b.appendChild(l); return input; };
   const len = el('select'); for (const m of [5, 10, 15, 20, 30]) len.appendChild(new Option(m + ' min', m)); len.value = SAVE.settings.dayMinutes;
   row('Lengde på en dag (morgen til kveld)', len).onchange = () => { SAVE.settings.dayMinutes = +len.value; persist(); };
-  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)'], ['readAloud', 'Lesehjelp: les oppgavene og samtalene høyt']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
+  for (const [k, t] of [['music', 'Musikk'], ['sfx', 'Lydeffekter'], ['voice', 'Stemme (iPadens norske stemme)'], ['readAloud', 'Lesehjelp: les spørsmålene og samtalene høyt']]) { const c = el('input'); c.type = 'checkbox'; c.checked = SAVE.settings[k]; row(t, c).onchange = () => { SAVE.settings[k] = c.checked; persist(); if (k === 'music') { boombox.setSound(c.checked); c.checked && !boombox.on ? soundtrack.play() : soundtrack.stop(); }; }; }
   const se = el('select'); for (const [v, t] of [['auto', 'Etter kalenderen'], ['vinter', 'Vinter'], ['sommer', 'Sommer']]) se.appendChild(new Option(t, v)); se.value = SAVE.settings.season || 'auto';
   row('Årstid (snø fra desember til februar)', se).onchange = () => { SAVE.settings.season = se.value; persist(); if (engine.level && engine.level.id !== 'veien' && !$('hud').classList.contains('hidden')) { const p = engine.sofia; enterPlace(engine.level, { x: p.pos.x, z: p.pos.z, heading: p.heading }); } };
   const lv = el('select'); for (const n of [3, 4, 5, 6]) lv.appendChild(new Option(n + ' bokstaver', n)); lv.value = SAVE.level.read;
