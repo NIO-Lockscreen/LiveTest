@@ -96,7 +96,19 @@ const PARTS = {
     check(await S(() => { const e = window.sofiaby.engine, d = e.things.find(t => t.id === 'door'); return e.level.id === 'ludvig' && Math.hypot(e.sofia.pos.x - d.x, e.sofia.pos.z - d.z) < 2; }), 'GÅ UT puts her outside, by the door');
     // A real tap on a prop (the bench in the garden at home): she walks there, sits down, and its word pops up.
     // (She starts a few steps away: a browser without a graphics card draws only a few frames a second, so long walks are slow here.)
-    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME, { x: -4, z: 4.6, heading: Math.PI }); }); await page.waitForTimeout(600);
+    // Home: the balcony up in the gable, and the big veranda on the ground, which she can walk up on: from the yard to its far corner, and down its other steps
+    // to the mailbox, without getting caught on the railing. And the path between the garage and the house: down the steps, to the corner, and up again.
+    const deck = await S(async () => {
+      const { engine: e, enterPlace, HOME } = window.sofiaby, T = e.T, p = e.sofia.pos, out = {}, f = () => new Promise(requestAnimationFrame); enterPlace(HOME, { x: -3, z: 1.2, heading: 0 }); e.setDrawing(false); e.scene.updateMatrixWorld(true);
+      const solid = []; e.scene.traverseVisible(o => { if (o.isMesh && !o.material.transparent) solid.push(o); });
+      const red = (x, y) => { const hit = new T.Raycaster(new T.Vector3(x, y, 8.5), new T.Vector3(0, 0, -1)).intersectObjects(solid, false)[0]; return hit ? 8.5 - hit.distance : -99; }; out.low = red(6.02, 1.23); out.high = red(6.02, 3.5);
+      const go = async (x, z) => { let there = false; const t = performance.now(); e.walkTo(x, z, () => { there = true; }); while (!there && performance.now() - t < 15000) await f(); const ok = there && Math.hypot(p.x - x, p.z - z) < .5; for (let i = 0; i < 12; i++) await f(); return { ok, lift: e.sofia.lift }; };
+      out.up = await go(9.2, 5.4); out.down = await go(3.6, 8.2); out.yard = await go(-3.2, -3); out.path = await go(-3.3, -12.2); out.back = await go(-3.2, -3); e.setDrawing(true); return out;
+    });
+    check(Math.abs(deck.low - 6.4) < .15 && Math.abs(deck.high + 1.8) < .15, `home has its balcony and its big veranda: a railing out in the garden (z ${deck.low.toFixed(1)}) and one up in the gable (z ${deck.high.toFixed(1)})`);
+    check(deck.up.ok && deck.up.lift > .3, `she walks up on the veranda and to its far corner (${deck.up.lift.toFixed(2)} m up)`); check(deck.down.ok && Math.abs(deck.down.lift) < .02, 'and down the other steps, to the mailbox');
+    check(deck.yard.ok && deck.path.ok && deck.path.lift < -1 && deck.back.ok && Math.abs(deck.back.lift) < .02, `the path between the garage and the house takes her down to the corner (${deck.path.lift.toFixed(2)} m), and up again`);
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME, { x: 11, z: 6.6, heading: Math.PI }); }); await page.waitForTimeout(600);
     const benchAt = await S(() => { const e = window.sofiaby.engine, b = e.props.find(p => p.word === 'BENK'), p = e.screen(b.x, .6, b.z); return [p.x, p.y]; });
     await page.mouse.click(benchAt[0], benchAt[1]);
     await page.waitForFunction(() => [...document.querySelectorAll('.wordpop')].some(w => w.textContent === 'BENK'), null, { timeout: 15000 }).catch(() => { });
@@ -345,13 +357,13 @@ const PARTS = {
     const gate = await S(() => {
       const { engine } = window.sofiaby, T = engine.T, t = engine.things.find(q => q.id === 'garage'), door = t.pokes[0][0], ray = new T.Raycaster(), list = [], of = o => { for (; o; o = o.parent) if (o === door) return true; return false; };
       const look = k => {
-        door.userData.roll(k); engine.scene.updateMatrixWorld(true); list.length = 0; door.parent.traverseVisible(o => { if (o.isMesh) list.push(o); }); let on = 0, deep = 0, n = 0;
-        for (let x = 5.71; x <= 8.7; x += .247) for (let y = .133; y <= 2.4; y += .187) { ray.set(new T.Vector3(x, y, -2.6), new T.Vector3(0, 0, -1)); const hit = ray.intersectObjects(list, false)[0]; n++; if (hit && of(hit.object)) on++; if (hit && !of(hit.object) && hit.distance > .85) deep++; }
+        door.userData.roll(k); engine.scene.updateMatrixWorld(true); list.length = 0; door.parent.parent.traverseVisible(o => { if (o.isMesh) list.push(o); }); let on = 0, deep = 0, n = 0;
+        for (let x = -1.7; x <= 1.7; x += .247) for (let y = .133; y <= 2.1; y += .187) { ray.set(new T.Vector3(t.x + x, y, t.z), new T.Vector3(0, 0, -1)); const hit = ray.intersectObjects(list, false)[0]; n++; if (hit && of(hit.object)) on++; if (hit && !of(hit.object) && hit.distance > .85) deep++; }
         const b = new T.Box3(); door.traverseVisible(o => { if (o.isMesh) b.expandByObject(o); }); return { on: on / n, deep: deep / n, top: b.max.y };
       };
-      const view = door.parent.getObjectByName('garasjen innenfra'), shut = { ...look(0), view: view.visible }, up = { ...look(1), view: view.visible }; door.userData.roll(0); return { shut, up, tris: view.geometry.attributes.position.count / 3 };
+      const view = door.parent.parent.getObjectByName('garasjen innenfra'), shut = { ...look(0), view: view.visible }, up = { ...look(1), view: view.visible }; door.userData.roll(0); return { shut, up, tris: view.geometry.attributes.position.count / 3 };
     });
-    check(gate.shut.on === 1, `the garage door is shut, with nothing sticking out through it (${Math.round(gate.shut.on * 100)} %)`); check(gate.up.deep === 1 && gate.up.top < 2.9, `rolled up it is out of the way, under the roof (${gate.up.top.toFixed(2)} m), and one sees into the garage`);
+    check(gate.shut.on === 1, `the garage door is shut, with nothing sticking out through it (${Math.round(gate.shut.on * 100)} %)`); check(gate.up.deep === 1 && gate.up.top < 2.6, `rolled up it is out of the way, under the roof (${gate.up.top.toFixed(2)} m), and one sees into the garage`);
     check(!gate.shut.view && gate.up.view && gate.tris < 20000, `what one sees is a simple copy of the room (${gate.tris} triangles, one mesh), drawn only while the door is up`);
     await S(() => { window.gateUp = 0; const e = window.sofiaby.engine, t = e.things.find(q => q.id === 'garage'), d = t.pokes[0][0].userData; e.use(t); const f = () => { if (e.level.id === 'hjem') { window.gateUp = Math.max(window.gateUp, d.up); requestAnimationFrame(f); } }; f(); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 12000 }).catch(() => { });
@@ -367,10 +379,10 @@ const PARTS = {
     check(await S(() => window.sofiaby.SAVE.ride === 'car' && window.sofiaby.SAVE.colour === '#14171c'), 'a tap on the car model and the black paint: back to the black car');
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'out')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'hjem', null, { timeout: 8000 }).catch(() => { });
-    await page.waitForFunction(() => window.sofiaby.engine.sofia.pos.z > -2.2, null, { timeout: 8000 }).catch(() => { });
-    check(await S(() => { const e = window.sofiaby.engine; return e.level.id === 'hjem' && Math.hypot(e.sofia.pos.x - 7.2, e.sofia.pos.z + 1.7) < .8; }), 'out of the garage, by the garage door');
+    await page.waitForFunction(() => window.sofiaby.engine.sofia.pos.z > -2.9, null, { timeout: 8000 }).catch(() => { });
+    check(await S(() => { const e = window.sofiaby.engine; return e.level.id === 'hjem' && (t => Math.hypot(e.sofia.pos.x - t.x, e.sofia.pos.z - t.z - .8) < .8)(e.things.find(t => t.id === 'garage')); }), 'out of the garage, by the garage door');
     await page.waitForFunction(() => { const t = window.sofiaby.engine.things.find(q => q.id === 'garage'); return !t.pokes[0][0].userData.up && !t.gate.box.open; }, null, { timeout: 12000 }).catch(() => { });
-    check(await S(() => { const e = window.sofiaby.engine, t = e.things.find(q => q.id === 'garage'); return !t.pokes[0][0].userData.up && !t.gate.box.open && ![e.sofia, ...e.party.members].some(a => a.pos.z < -3.2 && a.pos.x > 4.9 && a.pos.x < 9.5); }), 'and it comes down behind her, with nobody left inside');
+    check(await S(() => { const e = window.sofiaby.engine, t = e.things.find(q => q.id === 'garage'); return !t.pokes[0][0].userData.up && !t.gate.box.open && ![e.sofia, ...e.party.members].some(a => a.pos.z < t.z - .7 && Math.abs(a.pos.x - t.x) < 3.2); }), 'and it comes down behind her, with nobody left inside');
     await S(() => { const s = window.sofiaby; s.SAVE.stars = 0; s.enterPlace(s.HOUSE); });
   } },
   // Reading and writing

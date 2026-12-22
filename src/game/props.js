@@ -118,7 +118,7 @@ export function createKit(T) {
   }
 
   // Ground: a big soft-coloured plane with gentle colour patches (vertex colours), so it never looks flat.
-  function ground(parent, { w = 120, d = 120, color = '#8cc66b', color2 = '#a3d47a', seed = 1, y = 0 } = {}) {
+  function ground(parent, { w = 120, d = 120, color = '#8cc66b', color2 = '#a3d47a', seed = 1, y = 0, hole = null } = {}) {
     if (W) { color = '#dfe9f5'; color2 = '#ffffff'; }
     const geo = new T.PlaneGeometry(w, d, 60, 60); geo.rotateX(-Math.PI / 2);
     const r = seeded(seed), cA = new T.Color(color), cB = new T.Color(color2), c = new T.Color(), cols = [];
@@ -130,7 +130,17 @@ export function createKit(T) {
       c.copy(cA).lerp(cB, clamp(k * 1.2)); cols.push(c.r, c.g, c.b);
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
-    const m = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.position.y = y; m.receiveShadow = true; parent.add(m); return m;
+    const m = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.position.y = y; m.receiveShadow = true; parent.add(m);
+    if (hole) { // no ground where a path goes down (home-house.js: lane): from top back to z0 between x0 and x1, round a corner of radius r, and to the right between z0 and z1 till end
+      const f = v => v.toFixed(3), { x0, x1, z0, z1, top, end, r: q } = hole, to = m.userData.toPlace = { value: new T.Matrix4() }; // (toPlace: from the world to the place the hole belongs to; on the drive it is turned)
+      m.material.onBeforeCompile = s => {
+        s.uniforms.toPlace = to; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace; uniform mat4 toPlace;').replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (toPlace * modelMatrix * vec4(transformed, 1.)).xyz;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          { vec2 p = vPlace.xz; if (p.x > ${f(x0)} && p.x < ${f(end)} && p.y > ${f(z0)} && p.y < ${f(top)} && !(p.x > ${f(x1)} && p.y > ${f(z1)}) && !(p.x < ${f(x0 + q)} && p.y < ${f(z0 + q)} && distance(p, vec2(${f(x0 + q)}, ${f(z0 + q)})) > ${f(q)})) discard; }`);
+      };
+      m.material.customProgramCacheKey = () => 'hole';
+    }
+    return m;
   }
   // A flat path or road, through points [[x,z],...], width w.
   function path(parent, points, { w = 2, color = '#e6cf9f', y = .02, plain = false } = {}) {
@@ -178,7 +188,7 @@ export function createKit(T) {
   const asphalt = () => W ? '#b4bac0' : '#6f7378', RUT = '#a3b0bd', FAINT = '#acb5be', LINE = '#f4f0e0';
   function streets(parent, { x = -11.5, z = 5.2, x0 = x - 2.5, x1 = x + 2.5, top = 1.6, color = null, yard = null, flare = 2.3, round = 1.5, half = 70, south = 60, low = .015, y = .025 } = {}) {
     const N = 10, S = 16, HW = 3.5, R = 3, right = yard ? 1.5 : flare; // the road goes from z = 10 to 16
-    slab(parent, [[x0 - flare - .1, N + .5], [x0 - flare - .1, N], [x0, N, flare], ...yard ? [[x0, yard.z0, 2.6], [yard.x1, yard.z0, 2.6], [yard.x1, yard.z1, 2.6], [x1, yard.z1, 1]] : [[x0, top, round], [x1, top, round]], [x1, N, right], [x1 + right + .1, N], [x1 + right + .1, N + .5]], { color: color ? snowed(color, .62) : asphalt(), y: low });
+    slab(parent, [[x0 - flare - .1, N + .5], [x0 - flare - .1, N], [x0, N, flare], ...yard ? [[x0, yard.z0, 2.6], [yard.x1, yard.z0, 2.6], [yard.x1, yard.z1, 2.6], [x1, yard.z1, yard.r || 1]] : [[x0, top, round], [x1, top, round]], [x1, N, right], [x1 + right + .1, N], [x1 + right + .1, N + .5]], { color: color ? snowed(color, .62) : asphalt(), y: low });
     slab(parent, [[-half, N], [half, N], [half, S], [x + HW, S, R], [x + HW, south], [x - HW, south], [x - HW, S, R], [-half, S]], { color: asphalt(), y });
     if (W) {
       const bend = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; }), G = .95, out = [], faint = [];
@@ -201,29 +211,24 @@ export function createKit(T) {
   }
 
   // A house: walls, a gable roof, white trims, a door and windows that light up at night. Returns its group and where its door is (local).
-  function house(parent, { x = 0, z = 0, rot = 0, w = 7, d = 5.5, h = 3.2, wall = '#6b4a35', roof = '#3b3f44', trim = '#fbf7ee', door = '#2f3a3f', roofH = 2.2, windows = 2, chimney = true, boards = true, string = true, gate = null } = {}) {
+  function house(parent, { x = 0, z = 0, rot = 0, w = 7, d = 5.5, h = 3.2, wall = '#6b4a35', roof = '#3b3f44', trim = '#fbf7ee', door = '#2f3a3f', roofH = 2.2, windows = 2, chimney = true, boards = true, string = true } = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     if (W) { // a thick quilt of snow on the roof, icicles along the front, and at Christmas a string of lights under them
       const q = mesh(prism, SNOW, 0, h + .2, 0, 1, 1, 1, g); q.rotation.y = Math.PI / 2; q.scale.set(d + .74, roofH + .02, w + .5); const e = d / 2 + .4, ic = seeded(Math.floor(w * 10 + x * 7) + 3);
       for (let i = -w / 2; i <= w / 2; i += .34 + ic() * .3) { const l = .14 + ic() * .3; mesh(G.cone6, mat('#dff1ff', { rough: .1 }), i, h - l / 2 + .02, e - .06, .045, l, .045, g, false).rotation.x = Math.PI; }
-      if (!gate) for (const s of [-1, 1]) mound(s * w * .32, d / 2 + .1, 1.1, g, .26); if (string) lights(g, [[-w / 2 - .2, h - .06, e + .04], [w / 2 + .2, h - .06, e + .04]]);
+      for (const s of [-1, 1]) mound(s * w * .32, d / 2 + .1, 1.1, g, .26); if (string) lights(g, [[-w / 2 - .2, h - .06, e + .04], [w / 2 + .2, h - .06, e + .04]]);
     }
-    // gate { w, h }: a garage. It is hollow, with an opening that wide and high in front (the door is rollDoor's), and has no front door or windows there.
-    if (gate) {
-      const side = (w - gate.w) / 2; box(w, h, .16, wall, 0, 0, -d / 2 + .08, g); for (const s of [-1, 1]) { box(.16, h, d, wall, s * (w / 2 - .08), 0, 0, g); box(side, h, .16, wall, s * (w - side) / 2, 0, d / 2 - .08, g); } box(gate.w, h - gate.h, .16, wall, 0, gate.h, d / 2 - .08, g);
-    } else box(w, h, d, wall, 0, 0, 0, g);
-    if (boards) for (let i = -w / 2 + .35; i < w / 2; i += .45) { const y = gate && Math.abs(i) < gate.w / 2 + .1 ? gate.h : .05; box(.05, h - .05 - y, .04, mat(wall, { rough: .85 }), i, y, d / 2 + .01, g); }
+    box(w, h, d, wall, 0, 0, 0, g);
+    if (boards) for (let i = -w / 2 + .35; i < w / 2; i += .45) box(.05, h - .1, .04, mat(wall, { rough: .85 }), i, .05, d / 2 + .01, g);
     const r = mesh(prism, roof, 0, h, 0, w + .7, roofH, d + .7, g); r.rotation.y = Math.PI / 2; r.scale.set(d + .8, roofH, w + .6);
     box(w + .1, .18, d + .1, trim, 0, h - .18, 0, g);
     for (const s of [-1, 1]) box(.14, h, .14, trim, s * (w / 2), 0, d / 2, g);
     // door (on its hinge, so it can swing open), with a step and a little lamp over it
     const hinge = new T.Group(); hinge.position.set(-.55, 0, d / 2 + .02); g.add(hinge);
-    if (!gate) {
-      box(1.1, 2.05, .12, door, .55, 0, 0, hinge); ball(.05, '#d9b45a', .93, 1.05, .08, hinge);
-      box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
-      box(1.8, .16, .9, '#b9a58a', 0, 0, d / 2 + .45, g);
-    }
-    const light = ball(.13, mat('#fff4cc', { emissive: '#ffd27a' }), 0, gate ? gate.h + .3 : 2.35, d / 2 + .2, g);
+    box(1.1, 2.05, .12, door, .55, 0, 0, hinge); ball(.05, '#d9b45a', .93, 1.05, .08, hinge);
+    box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
+    box(1.8, .16, .9, '#b9a58a', 0, 0, d / 2 + .45, g);
+    const light = ball(.13, mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.35, d / 2 + .2, g);
     const glass = mat('#9ccbe6', { rough: .2, emissive: '#ffcf7a' });
     const xs = !windows ? [] : windows === 1 ? [w * .3] : windows === 2 ? [-w * .3, w * .3] : [-w * .34, -w * .15, w * .15, w * .34];
     for (const wx of xs) { box(1.15, 1.05, .1, trim, wx, 1.05, d / 2 + .02, g); box(.95, .85, .12, glass, wx, 1.15, d / 2 + .03, g); box(.06, .85, .14, trim, wx, 1.15, d / 2 + .04, g); }
@@ -231,14 +236,14 @@ export function createKit(T) {
     if (chimney) { box(.6, 1.6, .6, '#8a5f4a', w * .25, h + roofH * .35, -d * .15, g); cap(.72, .2, .72, w * .25, h + roofH * .35 + 1.66, -d * .15, g); const c = new T.Object3D(); c.name = 'skorstein'; c.position.set(w * .25, h + roofH * .35 + 1.8, -d * .15); g.add(c); }
     return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light, hinge };
   }
-  // A door that rolls up (poke 'roll'), w wide and h high, standing in an opening: five leaves with a row of little windows, which go up behind the
-  // lintel one after the other, on to a drum. roll(k): how far up it is, 0 (shut) to 1. The poke drives it (engine.js), through userData.roll.
-  function rollDoor(parent, w, h, { x = 0, z = 0, rot = 0, col = '#f3ede0', drum = false } = {}) {
-    const g = new T.Group(), n = 5, ph = h / n, inset = '#ddd4c2', glass = mat('#9ccbe6', { rough: .2, emissive: '#ffcf7a' }); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+  // A garage door that rolls up (poke 'roll'), w wide and h high, standing in an opening: warm timber slats with a lighter line between them (as the one
+  // at home in Sofiatur), which go up behind the lintel one after the other, on to a drum. roll(k): how far up it is, 0 (shut) to 1. The poke drives it
+  // (engine.js), through userData.roll.
+  function rollDoor(parent, w, h, { x = 0, z = 0, rot = 0, drum = false } = {}) {
+    const g = new T.Group(), n = 9, ph = h / n; g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     const leaves = Array.from({ length: n }, (_, i) => {
-      const p = new T.Group(); g.add(p); box(w, ph - .025, .07, col, 0, .0125, 0, p); box(w, ph, .04, '#bdb4a2', 0, 0, 0, p); const k = Math.max(3, Math.round(w / .85)), cw = w / k;
-      for (let j = 0; j < k; j++) box(cw - .16, ph * .56, .095, i === n - 2 ? glass : inset, -w / 2 + cw * (j + .5), ph * .22, 0, p);
-      if (!i) box(.42, .05, .14, '#5a6066', 0, ph * .5, 0, p); return p;
+      const p = new T.Group(); g.add(p); box(w, ph, .06, i % 2 ? '#a36d42' : '#aa7347', 0, 0, 0, p); box(w, .035, .085, '#cf9c68', 0, ph - .035, 0, p);
+      if (!i) box(w, .06, .1, '#6d4a30', 0, 0, 0, p); if (i === 2) box(.44, .06, .16, '#3d4348', 0, ph * .4, 0, p); return p;
     });
     const axle = drum ? mesh(G.cyl, '#5a6066', 0, h + .17, 0, .17, w + .1, .17, g) : null; if (axle) { axle.rotation.z = Math.PI / 2; for (const s of [-1, 1]) box(.05, .44, .44, '#4a5257', s * (w / 2 + .06), h - .05, 0, g); }
     g.userData.roll = k => { g.userData.up = k; leaves.forEach((p, i) => { const y = i * ph + k * (h - .1), left = Math.min(1, (h - y) / ph); p.visible = left > .02; p.position.y = y; p.scale.y = Math.max(.02, left); }); };
@@ -380,7 +385,7 @@ export function createKit(T) {
   let glow = null;
   function glowTex() { if (glow) return glow; const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); glow = new T.CanvasTexture(c); return glow; }
   function rock(parent, x, z, s = 1) { const m = mesh(G.ico, mat('#a3a09a', { flat: true }), x, .25 * s, z, .7 * s, .45 * s, .55 * s, parent); m.rotation.y = x; if (W) mesh(G.ico, mat(SNOW, { flat: true }), x, .42 * s, z, .55 * s, .32 * s, .44 * s, parent).rotation.y = x; return m; }
-  function bench(parent, x, z, rot = 0) { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g); box(1.8, .08, .5, '#a0683f', 0, .45, 0, g); box(1.8, .5, .08, '#a0683f', 0, .55, -.25, g); for (const s of [-.8, .8]) box(.08, .45, .45, '#4a5257', s, 0, 0, g); return g; }
+  function bench(parent, x, z, rot = 0, col = '#a0683f') { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g); box(1.8, .08, .5, col, 0, .45, 0, g); box(1.8, .5, .08, col, 0, .55, -.25, g); for (const s of [-.8, .8]) box(.08, .45, .45, '#4a5257', s, 0, 0, g); return g; }
   function mailbox(parent, x, z, rot = 0) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     cyl(.06, 1, '#5a4636', 0, 0, 0, g); box(.5, .42, .7, '#d9432f', 0, 1, 0, g); cyl(.25, .7, '#d9432f', 0, 1.42, 0, g).rotation.x = Math.PI / 2;

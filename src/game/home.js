@@ -1,83 +1,108 @@
-// Home: Herlofsons veg 3A, as the car game draws it (dark brown timber, a charcoal gable roof, white trims, a garage, a stone wall and
-// a planted slope), with the car in the drive, the mailbox by the road, and Pusen the cat. Inside: the bed, the bathroom basin with
+// Home: as the car game draws it (the house and the garage are in home-house.js), with the car in the yard, the stone wall
+// round it, the mailbox by the road, and Pusen the cat. Inside: the bed, the bathroom basin with
 // the toothbrush, the kitchen table with four chairs (Sofia sits at it to eat, as in the other games), her PEG backpack beside her chair
 // (PEG is its own meal, not a way to eat the food on the table), and the tooth-brushing chart on the wall that fills with stars.
-import { el, clamp, wait, pick } from './util.js';
+import { el, clamp, wait, pick, seeded } from './util.js';
 
-// The house and the garage (also seen at the end of the drive home).
+// The house and the garage (also seen at the end of the drive home). At home (view) one sees into the garage while its door is up, and it looks like
+// the room she goes into (garage-view.js); nothing of that is drawn while the door is shut.
 function homeFacade(kit, T, g, view = false) {
-  const H = kit.house(g, { x: 0, z: -6.2, w: 9, d: 6.5, h: 3.4, wall: '#5a3d2b', roof: '#585d66', trim: '#fbf7ee', door: '#2a2f33', windows: 2, roofH: 2.1 });
-  // The garage: an opening with a white frame, and a door that rolls up behind the lintel (poke 'roll'). At home (view) one sees into it then, and it
-  // looks like the room she goes into (garage-view.js); nothing of that is drawn while the door is shut.
-  const DEEP = -3.56, garage = kit.house(g, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 3, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2, gate: { w: 3.5, h: 2.5 } });
-  for (const s of [-1, 1]) kit.box(.16, 2.5, .22, '#fbf7ee', 7.2 + s * 1.75, 0, -3.42, g); kit.box(3.82, .16, .22, '#fbf7ee', 7.2, 2.5, -3.42, g);
-  const gd = kit.rollDoor(g, 3.4, 2.5, { x: 7.2, z: -3.5 }), roll = gd.userData.roll;
-  if (view) { const inside = garageView(T, { w: 4.26, h: 2.78, ...GAME.garageLook() }); inside.position.set(7.2, 0, DEEP); inside.visible = false; g.add(inside); gd.userData.roll = k => { roll(k); inside.visible = k > .001; if (inside.visible) inside.material.color.set(SAVE.t > .72 ? '#ffe6c4' : '#ffffff'); }; } // (in the evening by lamplight)
-  return { H, garage, gd };
+  const F = homeHouse(kit, T, g), roll = F.gd.userData.roll;
+  if (view) { const inside = garageView(T, { w: 5.5, h: 2.62, ...GAME.garageLook() }); inside.position.set(DOOR.x, 0, HOME_AT.garage.z - .16); inside.visible = false; g.add(inside); F.gd.userData.roll = k => { roll(k); inside.visible = k > .001; if (inside.visible) inside.material.color.set(SAVE.t > .72 ? '#ffe6c4' : '#ffffff'); }; } // (in the evening by lamplight)
+  return F;
 }
-
-// The garden round the house: the path to the door, the stone wall along the road, flowers, bushes, the apple tree, the bench, a ball,
+const DOOR = HOME_AT.gate, CAR = { x: DOOR.x, z: 2.3 };
+// The low dry-stone wall that curves round the lower side of the yard, from the road up towards the house: its points, a step apart.
+const CURB = (() => { // a straight piece along the drive, a quarter of an ellipse, and a last bit towards the house
+  const at = [], out = []; for (let z = 9.6; z > 6.6; z -= .05) at.push([-5.8, z]); for (let a = 0; a <= 1; a += .01) at.push([-3 - 2.8 * Math.cos(a * Math.PI / 2), 6.6 - 2.5 * Math.sin(a * Math.PI / 2)]); for (let x = -3; x < -1.7; x += .05) at.push([x, 4.1]);
+  let d = 0, next = .3; for (let i = 1; i < at.length; i++) { const [a, b] = at[i - 1], [c, e] = at[i]; d += Math.hypot(c - a, e - b); if (d >= next) { next += .58; out.push({ x: c, z: e, h: Math.atan2(b - e, c - a) }); } } return out;
+})();
+// The garden round the house: the wall along the road and round the yard, the path to the mailbox, flowers, bushes, the apple tree, the bench, a ball,
 // the trees round the edge and the lamps. The same at home (D: things to tap) and at the end of the drive home (drawn only), so they are
 // there already when she arrives.
 function homeGarden(kit, T, g, D = null) {
   const tree = D ? D.tree : (x, z, o) => kit.tree(g, x, z, o), flowers = D ? D.flowers : (x, z, n, sp, seed) => kit.flowers(g, x, z, n, sp, seed);
   const bush = D ? D.bush : (x, z, sc, c) => kit.bush(g, x, z, sc, c), lamp = D ? D.lamp : (x, z) => kit.lampPost(g, x, z), bench = D ? D.bench : (x, z, r) => kit.bench(g, x, z, r);
-  kit.path(g, [[0, -2], [0, 3], [4.5, 4]], { w: 1.6, color: '#e2cfa3', y: .009 });
-  // The stone wall along the road, with the planted slope above it.
-  const stones = new T.Group(); g.add(stones);
-  for (let x = -13; x <= 13; x += .9) if (x < 2.7 || x > 10.7) { kit.mesh(kit.G.ico, kit.mat('#9b968d', { flat: true }), x, .35, 9.75, .55, .4, .4, stones); }
-  for (const [x, z] of [[-10, 8.3], [-7, 8.6], [-4, 8.2], [-1, 8.5], [11, 8.4]]) flowers(x, z, 7, 1.1, x);
-  bush(-12, 7.5, 1.2); bush(12.5, 7.8, 1); bush(-5.8, -2.4, .9, '#4e9a46');
-  // Garden: an apple tree, a bench, flowers by the door, a ball on the lawn.
-  tree(-9, 1, { kind: 'apple', s: 1.25 });
-  bench(-6.5, 3.5, .4);
-  flowers(-2.4, -2.2, 6, .6, 2); flowers(2.4, -2.2, 6, .6, 5);
-  const ball = kit.ball(.32, '#ff7aa8', -3, .32, 5, g); kit.ball(.325, '#ffffff', -3, .32, 5, g).scale.set(.33, .33, .1);
+  kit.path(g, [[-.4, 3.2], [-.3, 4.9], [.6, 6.6], [2, 7.8], [3.1, 8.2], [4.3, 7.9], [4.4, 7]], { w: 1.3, color: '#e2cfa3', y: .009 }); // (from the yard round the corner of the veranda to the mailbox, and up to the veranda's front steps)
+  // The dry-stone wall, along the road and curving in round the yard: grey blocks with flat slabs of slate on top, and low green shrubs behind it.
+  const stones = new T.Group(), r = seeded(9), block = (x, z, h) => {
+    const at = (w, y, t, d, cols) => { const b = kit.box(w, t, d, cols[Math.floor(r() * cols.length)], x, y, z, stones); b.rotation.y = h + (r() - .5) * .16; return b; };
+    at(.6 + r() * .1, 0, .34, .4, ['#85888a', '#74777a', '#96999a']); at(.7 + r() * .2, .34, .1, .5 + r() * .14, ['#a9adb1', '#9a9fa4', '#b7babc']); if (kit.winter) kit.cap(.86, .2, .54, x, .5, z, stones).rotation.y = h;
+  }; g.add(stones);
+  for (let x = -13.6; x <= 13.8; x += .66) if (x < -13.5 || x > -5.6) block(x, 9.75, 0); for (const c of CURB) block(c.x, c.z, c.h);
+  const heath = new T.Group(), low = (x, z, s) => { kit.mesh(kit.G.ico, kit.mat(['#7fa843', '#8fb64c', '#6f9a3f'][Math.floor(r() * 3)], { flat: true }), x, .06, z, .62 * s, .34 * s, .52 * s, heath); if (kit.winter) kit.mesh(kit.G.ico, kit.SNOW, x, .17, z, .52 * s, .3 * s, .44 * s, heath, false); }; g.add(heath);
+  CURB.forEach((c, i) => { if (i < CURB.length - 3) low(c.x + Math.sin(c.h) * .7 + .1, c.z + Math.cos(c.h) * .7, .8 + r() * .5); }); for (let x = -4.8; x < 1; x += .8) low(x, 8.9 - r() * .4, .8 + r() * .5);
+  for (const [x, z] of [[10.4, 8.3], [7.4, 8.6], [6.2, 7.5], [-3.4, 6.6]]) flowers(x, z, 7, 1.1, x);
+  bush(13, 7.8, 1.1); bush(-13.7, 4.4, .7); bush(13.4, -3.2, .9, '#4e9a46');
+  // The lawn to the right of the veranda: the apple tree, a bench, flowers.
+  tree(12.8, .6, { kind: 'apple', s: 1.1 }); bench(12.2, 5, -.5); flowers(8.6, 7.4, 6, .7, 5); flowers(11.4, 2.6, 5, .5, 2);
+  // On the veranda: a round table with four chairs, the kettle grill, boxes of flowers along the railing, a white bench by the wall, a ball.
+  const y = HOME_AT.floor, up = new T.Group(), white = '#f4f2ec', box = (x, z, w, d = .42) => { kit.box(w, .36, d, '#7a4a34', x, 0, z, up); for (let i = 0; i < w * 4; i++) { const px = x + (d > w ? 0 : (i + .5) / (w * 4) - .5) * w, pz = z + (d > w ? (i + .5) / (w * 4) - .5 : (r() - .5) * .2) * (d > w ? d : 1); kit.mesh(kit.G.ico, kit.mat('#5f9a48', { flat: true }), px, .42, pz, .15, .13, .15, up); if (!kit.winter) kit.ball(.07, ['#ff7aa8', '#ffd34d', '#ffffff', '#b98cf0'][i % 4], px, .56, pz, up); } if (kit.winter) kit.cap(w - .04, .2, d, x, .52, z, up); };
+  up.position.y = y; g.add(up); box(7.3, 6.12, 1.7); box(9, 6.12, 1.3); box(1.32, 3.1, .42, 1.3);
+  kit.cyl(.72, .06, white, TABLE.x, .7, TABLE.z, up); kit.cyl(.06, .7, white, TABLE.x, 0, TABLE.z, up); kit.cyl(.34, .05, white, TABLE.x, 0, TABLE.z, up); if (kit.winter) kit.cap(1.2, .24, 1.2, TABLE.x, .82, TABLE.z, up); else { kit.cyl(.1, .17, '#b5553d', TABLE.x, .76, TABLE.z, up); kit.mesh(kit.G.ico, kit.mat('#5f9a48', { flat: true }), TABLE.x, 1.03, TABLE.z, .19, .18, .19, up); }
+  const chairs = [.25, .75, 1.25, 1.75].map(a => { const x = TABLE.x + Math.sin(a * Math.PI) * 1.12, z = TABLE.z + Math.cos(a * Math.PI) * 1.12; return { x, z, a, obj: chair(kit, T, up, x, z, a * Math.PI, white) }; });
+  const grill = new T.Group(); grill.position.set(9.3, 0, 1.6); up.add(grill); kit.mesh(kit.G.sph, '#2c2b2f', 0, .82, 0, .36, .3, .36, grill); kit.cyl(.375, .03, '#8d9094', 0, .82, 0, grill); kit.box(.2, .05, .06, '#8a5a3b', 0, 1.13, 0, grill); for (const a of [0, 2.1, 4.2]) { const q = kit.cyl(.025, .7, '#5b5d61', Math.sin(a) * .2, 0, Math.cos(a) * .2, grill); q.rotation.z = -Math.sin(a) * .2; q.rotation.x = Math.cos(a) * .2; } kit.cap(.5, .2, .5, 0, 1.13, 0, grill);
+  const seat = kit.bench(up, SEAT.x, SEAT.z, 0, white), ball = kit.ball(.32, '#ff7aa8', 2.3, y + .32, 3.7, g); kit.ball(.325, '#ffffff', 2.3, y + .32, 3.7, g).scale.set(.33, .33, .1);
   // Trees round the edge (spruce and birch, as on Byåsen).
-  for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; tree(x + (i % 2) * .6, -12 - (i % 3), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
+  for (let i = 0; i < 18; i++) { const x = -15 + i * 1.8; // (a little further off where the path goes behind the house)
+    tree(x + (i % 2) * .6, -12 - (i % 3) - (x > -8 && x < 9.5 ? 3.4 : 0), { kind: i % 3 ? 'spruce' : 'birch', s: 1.3 + (i % 4) * .15 }); }
   for (const z of [-8, -3, 2, 6]) { tree(-15.5, z, { kind: 'spruce', s: 1.4 }); tree(15.5, z + 1, { kind: z % 2 ? 'birch' : 'spruce', s: 1.3 }); }
-  lamp(-13, 4); lamp(12.6, 0);
-  // At Christmas: the tree with its lights in the middle of the garden, a snowman, and the big present that has Santa's sleigh in it.
+  lamp(13.5, 3); lamp(-13.5, 7);
+  // At Christmas: the tree with its lights on the veranda, a snowman, and the big present that has Santa's sleigh in it.
   let gift = null;
-  if (kit.winter) (D ? D.snowman : (x, z, o) => kit.snowman(g, x, z, o))(2.7, 6.9, { rot: -.35, s: 1.05 });
+  if (kit.winter) (D ? D.snowman : (x, z, o) => kit.snowman(g, x, z, o))(-2.9, 6.7, { rot: .3, s: 1.05 });
   if (kit.christmas) {
-    (D ? D.xmas : (x, z, o) => kit.christmasTree(g, x, z, o))(-4.9, 1.2, { s: 1.12 });
-    if (!has('sleigh')) gift = kit.gift(g, -2.5, 3.3, 1.7, '#e2353f', '#ffd34d', .35);
+    (D ? D.xmas : (x, z, o) => kit.christmasTree(g, x, z, o))(8, 4, { s: 1.05 }).group.position.y = y;
+    if (!has('sleigh')) { gift = kit.gift(g, GIFT.x, GIFT.z, 1.7, '#e2353f', '#ffd34d', -.35); gift.group.position.y = y; }
   }
-  return { stones, ball, gift };
+  return { stones, ball, gift, chairs, grill, seat };
 }
+
+const GIFT = { x: 4.8, z: 3.3 }, MAIL = { x: 3.1, z: 9.2 }, TABLE = { x: 5.4, z: -.1 }, SEAT = { x: 8.8, z: HOME_AT.house.z + .55 };
 
 export const HOME = {
   id: 'hjem', name: 'HJEM', emoji: '🏠', blurb: 'Huset, bilen og postkassen', open: () => true, lockText: () => '',
-  carSpot: { x: 6.5, z: 2.2 }, arriveSpot: { x: 4.5, z: 2.6 }, view: { x: 2, z: -6 },
-  // The drive goes from the road up to the garage door, through the gap in the stone wall.
-  ground: { w: 140, d: 140, seed: 3, street: { x: 6.5, z: 2.2, x0: 4.5, x1: 9.1, top: -3.4, round: 0, flare: 1.5, color: '#b5ab9c' } },
-  landmark(kit, T, g) { homeFacade(kit, T, g); kit.mailbox(g, -3.2, 9.3, 0); homeGarden(kit, T, g); },
+  carSpot: CAR, arriveSpot: { x: CAR.x + 2.1, z: 2.6 }, view: { x: 0, z: -6 }, // (she gets out on the side of the house)
+  // The asphalt yard in front of the garage and the entrance, and the drive down to the road through the gap in the stone wall.
+  ground: { w: 140, d: 140, seed: 3, hole: HOME_AT.lane, street: { ...CAR, x0: -12.5, x1: -6.02, yard: { z0: HOME_AT.lane.top, z1: 3.86, x1: 1.4, r: 2.7 }, flare: .9, color: '#8b8f89' } },
+  landmark(kit, T, g) { homeFacade(kit, T, g); kit.mailbox(g, MAIL.x, MAIL.z, 0); homeGarden(kit, T, g); },
   build(ctx) {
     const { T, kit, group } = ctx, D = decorate(ctx);
     kit.ground(group, { color: '#86c266', color2: '#a2d27b', ...this.ground });
     kit.streets(group, this.ground.street);
-    const { H, garage, gd } = homeFacade(kit, T, group, true);
-    ctx.wall(-4.5, -9.45, 4.5, -2.95); const gate = ctx.wall(4.9, -9.4, 9.5, -3.3);
-    const { stones, ball, gift } = homeGarden(kit, T, group, D);
-    if (gift) { ctx.collide(-2.5, 3.3, 1); ctx.thing({ id: 'gave', x: -2.5, z: 3.3, r: 2.2, h: 1.9, sign: 'GAVE', emoji: '🎁', label: 'ÅPNE', cls: 'pink', obj: gift.group, anim: 'none', when: () => !has('sleigh'), action: () => GAME.openPresent(gift) }); }
+    const { H, garage, gd, big, bin } = homeFacade(kit, T, group, true);
+    // The house with the balcony's posts, the entrance, and the garage: only the part of it behind the big door opens for her (gate).
+    const h = HOME_AT.house, p = HOME_AT.porch, q = HOME_AT.garage, k = HOME_AT.deck, l = DOOR.x - DOOR.w / 2, m = DOOR.x + DOOR.w / 2, f = q.z + .15;
+    ctx.wall(h.x0, -11, h.x1, h.z + .15); ctx.wall(p.x0 - .05, -11.2, h.x0, p.z + .1); ctx.wall(q.x0, -11, l, f); ctx.wall(m, -11, q.x1 + .05, f); const gate = ctx.wall(l, -11, m, f);
+    // The veranda's railing with its two openings, and the floors that are higher or lower than the ground.
+    const rail = (x0, z0, x1, z1) => ctx.wall(x0 - .04, z0 - .04, x1 + .04, z1 + .04), zc = k.z1 - k.cut; for (const F of HOME_FLOORS) ctx.floor(...F);
+    rail(k.x0, h.z, k.x0, k.left[0]); rail(k.x0, k.left[1], k.x0, zc); for (let i = 0; i <= 8; i++) ctx.collide(k.x0 + k.cut * i / 8, zc + k.cut * i / 8, .06); rail(k.x0 + k.cut, k.z1, k.front[0], k.z1); rail(k.front[1], k.z1, k.x1, k.z1); rail(k.x1, h.z, k.x1, k.z1);
+    // The path down between the garage and the entrance: she can go down the steps and to the corner; there it goes on behind the house, where one would not see her.
+    const w = HOME_AT.lane; ctx.wall(-14, -14.5, w.x0, -10.2); ctx.wall(w.x1 + .1, -14.5, 14, -10.4); ctx.collide(w.x0, w.z0, 1);
+    const berries = kit.bush(group, w.x1 - .5, w.z0 + .5, .8, '#4d8f45'); berries.position.y = -w.deep; if (!kit.winter) for (let i = 0; i < 12; i++) kit.ball(.055, '#3d4f9e', Math.sin(i * 2.4) * .55, .45 + (i % 4) * .13, .32 + Math.cos(i * 1.7) * .16, berries); ctx.prop(berries, 'bush', { word: kit.winter ? 'BUSK' : 'BLÅBÆR', h: .4, r: 1.5 });
+    const { stones, ball, gift, chairs, grill, seat } = homeGarden(kit, T, group, D);
+    if (gift) { ctx.collide(GIFT.x, GIFT.z, 1); ctx.thing({ id: 'gave', ...GIFT, r: 2.2, h: 1.9, sign: 'GAVE', emoji: '🎁', label: 'ÅPNE', cls: 'pink', obj: gift.group, anim: 'none', when: () => !has('sleigh'), action: () => GAME.openPresent(gift) }); }
     let hopT = 2;
-    ctx.wall(-14, 9.5, 2.9, 10.6); ctx.wall(10.5, 9.5, 14, 10.6); ctx.collide(-9, 1, .6);
+    ctx.wall(-14, 9.5, -13.3, 10.6); ctx.wall(-5.8, 9.5, 14, 10.6); ctx.collide(12.8, .6, .6); for (const c of CURB) ctx.collide(c.x, c.z, .36);
     ctx.prop(ball, 'ball', { word: 'BALL', h: .7, r: 1.3 });
     // The mailbox by the road; its flag is up when there is a letter.
-    const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
-    ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
-    ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
-    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], gate: { box: gate, front: { x: 7.2, z: -2.3 } }, enter: { x: 7.2, z: -4.05 }, action: () => GAME.goIn(GARAGE_INSIDE) });
-    ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
+    const mb = kit.mailbox(group, MAIL.x, MAIL.z, 0); ctx.collide(MAIL.x, MAIL.z, .4);
+    ctx.thing({ id: 'post', ...MAIL, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
+    ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .3, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
+    ctx.thing({ id: 'garage', x: DOOR.x, z: q.z + .8, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage, anim: false, pokes: [[gd, 'roll']], gate: { box: gate, front: { x: DOOR.x, z: q.z + 1.1 } }, enter: { x: DOOR.x, z: q.z - .7 }, action: () => GAME.goIn(GARAGE_INSIDE) });
+    ctx.prop(stones, 'thing', { word: 'MUR', x: 7, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
+    ctx.prop(big, 'thing', { word: 'VINDU', x: 5.5, z: h.z + .9, h: 2.4, r: 1.3, anim: 'none', sound: 'tap', icon: '👋' }); ctx.prop(bin, 'thing', { word: 'SØPPEL', x: DOOR.x + 3.7, z: q.z + .8, h: 1.4, r: 1.1, icon: '🗑️' });
+    // The veranda: the bench by the wall, the chairs round the table, the grill.
+    ctx.collide(SEAT.x, SEAT.z - .05, .7); ctx.prop(seat, 'bench', { word: 'BENK', ...SEAT, h: 1.4, r: 1.5, sit: { y: .5, heading: Math.PI, dz: .05 } }); ctx.collide(TABLE.x, TABLE.z, .72);
+    for (const c of chairs) { ctx.collide(c.x, c.z, .3); ctx.prop(c.obj, 'bench', { word: 'STOL', x: c.x, z: c.z, h: 1.4, r: 1.2, sit: { y: .55, heading: c.a * Math.PI } }); } ctx.collide(9.3, 1.6, .4); ctx.prop(grill, 'thing', { word: 'GRILL', x: 9.3, z: 1.6, h: 1.5, r: 1.4, icon: '🌭' });
     // Pusen the cat lives here.
-    if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });
+    if (!SAVE.party.includes('pusen')) ctx.npc('pusen', 3.4, 2.6, { wander: 2, talk: n => GAME.talkFriend('pusen', n) });
     return {
-      spawn: { x: 0, z: -1.6, heading: Math.PI }, arrive: { x: 4.5, z: 2.6, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .2, heading: Math.PI }, garageExit: { x: 7.2, z: -1.7, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: -10, z1: 9.6 }, car: { x: 6.5, z: 2.2, heading: 0 },
+      spawn: { x: H.door.x, z: -1.5, heading: Math.PI }, arrive: { ...HOME.arriveSpot, heading: Math.PI }, exit: { x: H.door.x, z: H.door.z + .4, heading: Math.PI }, garageExit: { x: DOOR.x, z: q.z + 1.6, heading: Math.PI }, bounds: { x0: -14, x1: 14, z0: HOME_AT.lane.z0 + .3, z1: 9.6 }, car: { ...CAR, heading: 0, side: 1 },
       camera: { dist: 14.5, height: 11.5 },
       update(dt, time) {
         // The present cannot wait: it gives a hop and a sparkle every few seconds until she opens it.
-        if (gift && gift.group.visible && !gift.opening && (hopT -= dt) < 0) { hopT = 3.4; ctx.engine.poke(gift.group, 'hop', { amp: 1.1 }); ctx.engine.fx.emit('✨', -2.5, 1.8, 3.3, { n: 6, spread: 1.6, v: [0, 1.4, 0], g: 2.5, life: 1.3, size: .5 }); }
+        if (gift && gift.group.visible && !gift.opening && (hopT -= dt) < 0) { hopT = 3.4; ctx.engine.poke(gift.group, 'hop', { amp: 1.1 }); ctx.engine.fx.emit('✨', GIFT.x, 1.8, GIFT.z, { n: 6, spread: 1.6, v: [0, 1.4, 0], g: 2.5, life: 1.3, size: .5 }); }
         mb.flag.rotation.z = GAME.hasLetter?.() ? 0 : -Math.PI / 2;
       },
     };
@@ -89,7 +114,7 @@ export function chair(kit, T, parent, x, z, heading, colour = '#f48fb1') {
   const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = heading; parent.add(g);
   kit.box(.62, .08, .62, colour, 0, .47, 0, g);
   for (const [lx, lz] of [[-.26, -.26], [.26, -.26], [-.26, .26], [.26, .26]]) kit.box(.06, .47, .06, '#a0683f', lx, 0, lz, g);
-  kit.box(.62, .62, .07, colour, 0, .55, .28, g); kit.box(.07, .62, .07, '#a0683f', -.28, .55, .28, g); kit.box(.07, .62, .07, '#a0683f', .28, .55, .28, g);
+  kit.box(.62, .62, .07, colour, 0, .55, .28, g); for (const s of [-1, 1]) kit.box(.08, .64, .09, '#a0683f', s * .285, .54, .28, g);
   return g;
 }
 

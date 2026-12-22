@@ -41,6 +41,11 @@ export function grooveModel(obj, base = 1, amp = .6, hop = .2) {
   else if (obj.userData.grooveY != null) { obj.scale.setScalar(base); obj.position.y = obj.userData.grooveY; obj.userData.grooveY = null; }
 }
 
+// The floors of the place one is in that are higher or lower than the ground (engine.js: ctx.floor), such as the veranda at home and the path that goes down
+// beside it: [x0, z0, x1, z1, y]. Who walks there, stands at y.
+export const FLOORS = [];
+export const floorAt = (x, z) => { let y = -9; for (const f of FLOORS) if (f[4] > y && x > f[0] && x < f[2] && z > f[1] && z < f[3]) y = f[4]; return y < -8 ? 0 : y; };
+
 export class Actor {
   constructor(T, id, opts = {}) {
     const def = DEFS[id] || DEFS.sofia;
@@ -54,7 +59,7 @@ export class Actor {
     // The rides take their colour as a THREE.Color (the car's paint colour in the car game).
     this.colour = new T.Color(opts.colour || def.colour || '#ffffff');
     this.action = null; this.actT = 0; this.actDur = 0; this.queue = [];
-    this.lookAt = null;
+    this.lookAt = null; this.lift = 0;
   }
   face(x, z, k = 1) { const want = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); this.heading = turnToward(this.heading, want, k); }
   // act('hop' | 'spin' | 'dance' | 'sit' | 'wave' | 'laugh' | 'bow' | 'sleep' | 'run' | 'clap' | 'shake' | 'fall' | 'reach' | 'sniff', seconds)
@@ -97,6 +102,7 @@ export class Actor {
       if (this.seat == null) inner.position.y += g.hop * (this.def.kind === 'person' ? .24 : .16) * (speed > .5 ? .5 : 1);
     }
     if (this.seat != null) { speed = 0; inner.position.y += this.def.kind === 'person' ? this.seat + .05 - this.def.hip * this.def.scale : this.def.h > 1.6 ? 0 : this.seat; }
+    if (FLOORS.length || this.lift) { const y = floorAt(this.pos.x, this.pos.z); this.lift = Math.abs(y - this.lift) < .004 ? y : lerp(this.lift, y, 1 - Math.exp(-dt * 13)); inner.position.y += this.lift; }
     this.group.rotation.y = this.heading;
     const s = this.def.scale;
     if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);

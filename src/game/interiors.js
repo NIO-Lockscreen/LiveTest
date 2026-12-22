@@ -28,7 +28,7 @@ function room(ctx, { floor = '#c99a6b', tiles = false, wall = '#f6e7d2', side = 
   for (const z of garage ? [z0, z1] : [2.38, 3.62]) kit.box(.26, 2.3, .14, trim, -W / 2, 0, z, group); if (!garage) kit.box(.26, .16, 1.38, trim, -W / 2, 2.25, 3, group);
   let exitDoor;
   if (garage) {
-    exitDoor = kit.rollDoor(group, z1 - z0 - .14, 2.1, { x: -W / 2, z: (z0 + z1) / 2, rot: Math.PI / 2, col: doorCol, drum: true });
+    exitDoor = kit.rollDoor(group, z1 - z0 - .14, 2.1, { x: -W / 2, z: (z0 + z1) / 2, rot: Math.PI / 2, drum: true });
     kit.mesh(new T.PlaneGeometry(z1 - z0 - .1, 2.1), ctx.engine.indoors.view, -W / 2 - .09, 1.05, (z0 + z1) / 2, 1, 1, 1, group, false).rotation.y = Math.PI / 2;
   } else {
     exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
@@ -633,7 +633,7 @@ const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'uni
 export const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', tiles: true, strips: .2, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#f3ede0', stripe: '#ffd34d', garage: true }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', tiles: true, strips: .2, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', stripe: '#ffd34d', garage: true }), D = R.D;
     const s = ctx.sofia;
     // The turntable with the car on it.
     const TT = { x: 0, z: .5 }, table = new T.Group(); table.position.set(TT.x, 0, TT.z); group.add(table);

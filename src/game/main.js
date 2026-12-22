@@ -264,9 +264,9 @@ function enterPlace(def, spawn) {
   engine.sofia.group.visible = true; engine.sofia.stand();
   if (info.car) {
     vehicle.setVisible(true); vehicle.place(info.car.x, info.car.z, info.car.heading); applyCar();
-    const h = info.car.heading, fx = -Math.sin(h), fz = -Math.cos(h);
+    const h = info.car.heading, fx = -Math.sin(h), fz = -Math.cos(h), side = (info.car.side || -1) * 2.2; // (side: where she gets in, -1 its left, 1 its right)
     engine.addCollider(info.car.x + fx * 1.3, info.car.z + fz * 1.3, 1.25); engine.addCollider(info.car.x - fx * 1.3, info.car.z - fz * 1.3, 1.25);
-    engine.addThing({ id: 'car', x: info.car.x - Math.cos(h) * 2.2, z: info.car.z + Math.sin(h) * 2.2, r: 2.4, h: 1.8, sign: rideWord(), emoji: UNLOCKS[vehicle.model]?.emoji || '🚗', label: 'KJØR', cls: 'pink', obj: vehicle.car, anim: false, glow: 1.2, action: () => { vehicle.hop(); sfx.door(); setTimeout(enterCar, 350); } });
+    engine.addThing({ id: 'car', x: info.car.x + Math.cos(h) * side, z: info.car.z - Math.sin(h) * side, r: 2.4, h: 1.8, sign: rideWord(), emoji: UNLOCKS[vehicle.model]?.emoji || '🚗', label: 'KJØR', cls: 'pink', obj: vehicle.car, anim: false, glow: 1.2, action: () => { vehicle.hop(); sfx.door(); setTimeout(enterCar, 350); } });
   } else if (info.showcar) { vehicle.setVisible(true); vehicle.place(info.showcar.x, info.showcar.z, info.showcar.heading || 0); applyCar(); } // on the turntable in the garage
   else vehicle.setVisible(false);
   syncParty(); engine.party.reset(engine.sofia.pos, engine.sofia.heading);

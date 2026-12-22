@@ -21,7 +21,7 @@ const MODULES = [
   'models/teeth.js', 'models/music.js', 'models/food.js', 'models/peg.js', 'models/dream.js',
   // The game.
   'game/util.js', 'game/touch.js', 'game/save.js', 'game/season.js', 'game/words.js', 'game/samples.js', 'game/audio.js', 'game/look.js', 'game/batch.js', 'game/props.js', 'game/indoors.js', 'game/tractor.js', 'game/pram.js', 'game/ducklings.js', 'game/kids.js', 'game/actors.js',
-  'game/engine.js', 'game/ui.js', 'game/bag.js', 'game/paint-sheets.js', 'game/paint.js', 'game/boombox.js', 'game/score.js', 'game/interact.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/garage-view.js', 'game/home.js', 'game/meal.js',
+  'game/engine.js', 'game/ui.js', 'game/bag.js', 'game/paint-sheets.js', 'game/paint.js', 'game/boombox.js', 'game/score.js', 'game/interact.js', 'game/minigames.js', 'game/games-read.js', 'game/games-write.js', 'game/garage-view.js', 'game/home-house.js', 'game/home.js', 'game/meal.js',
   'game/interiors.js', 'game/places.js', 'game/fx.js', 'game/kiwi-paint.js', 'game/vehicle.js', 'game/ambience.js', 'game/drive.js', 'game/play.js', 'game/main.js',
 ];
 

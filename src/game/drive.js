@@ -58,7 +58,7 @@ export const ROAD_PLACE = {
     const { T, kit, group } = ctx, winter = kit.winter, V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
     // The grass is the place's own colours all the way (and at the end exactly the place's grass, below), so nothing changes colour on arrival.
     const def = ROAD_PLACE.destDef, org = ROAD_PLACE.fromDef, grass = d => ({ color: '#86c266', color2: '#a2d27b', w: 160, d: 160, ...d?.ground }), gr = grass(def);
-    kit.ground(group, { w: 300, d: 460, color: gr.color, color2: gr.color2, seed: 7 }).position.z = 24;
+    const land = kit.ground(group, { w: 300, d: 460, color: gr.color, color2: gr.color2, seed: 7, hole: def?.ground?.hole || org?.ground?.hole }); land.position.z = 24;
     const pts = []; for (let i = -6; i <= 14; i++) pts.push(V(Math.sin(i * .7) * 9 + Math.sin(i * .23) * 6, 0, 60 - i * 9));
     // Both ends are straight: there it goes over the places' own road and in to where the car stands.
     for (const [a, b, c, d] of [[3, 2, 1, 0], [17, 18, 19, 20]]) { const dir = pts[b].clone().sub(pts[a]).normalize(); pts[c].copy(pts[b]).addScaledVector(dir, 10); pts[d].copy(pts[b]).addScaledVector(dir, 21); }
@@ -77,7 +77,8 @@ export const ROAD_PLACE = {
       const h = Math.atan2(-end.tx * face, -end.tz * face), lm = new T.Group(); lm.rotation.y = h; group.add(lm);
       const cs = d?.carSpot || { x: -11.5, z: 5.2 }, off = V(cs.x, 0, cs.z).applyAxisAngle(UP, h); lm.position.set(end.x - off.x, 0, end.z - off.z);
       if (d?.landmark) {
-        kit.ground(lm, { ...grass(d), y: .004 }); // the place's own grass, laid exactly as at the place
+        const lawn = kit.ground(lm, { ...grass(d), y: .004 }); // the place's own grass, laid exactly as at the place
+        if (d.ground?.hole) { lm.updateMatrixWorld(true); for (const m of [land, lawn]) m.userData.toPlace.value.copy(lm.matrixWorld).invert(); }
         kit.streets(lm, { ...d.ground?.street, half: 42, south: 21 });
         // The trees round the place and its lamps, as at the place (home's are in its garden, in its landmark).
         if (d.id !== 'hjem') placeEdge(kit, lm, d.ground);

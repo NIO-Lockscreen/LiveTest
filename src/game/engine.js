@@ -60,7 +60,7 @@ export function createEngine({ canvas }) {
     }
     levelWeld = null;
     for (const n of npcs) scene.remove(n.actor.group);
-    fx.clear(); smokes = []; indoors.leave();
+    fx.clear(); smokes = []; FLOORS.length = 0; indoors.leave();
     sunYaw = 0; colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
   function load(def, opts = {}) {
@@ -71,6 +71,7 @@ export function createEngine({ canvas }) {
       T, kit, group: levelGroup, scene, sofia, engine: api,
       collide: (x, z, r) => { grid = null; colliders.push({ x, z, r }); },
       wall: (x0, z0, x1, z1) => { const b = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), open: false }; grid = null; boxes.push(b); return b; }, // open: one may walk through it just now (the garage)
+      floor: (x0, z0, x1, z1, y) => FLOORS.push([x0, z0, x1, z1, y]), // higher (or lower) than the ground: who walks there stands at y
       thing: it => addThing(it),
       // A prop: something to tap that has no button (a tree, a bench, a toy). kind says what happens (interact.js); word is shown over it.
       prop: (obj, kind, o = {}) => addProp(obj, kind, o),
@@ -87,7 +88,7 @@ export function createEngine({ canvas }) {
     look.setInterior(!!def.interior, levelInfo.room); shineRoom(T, renderer, !!def.interior);
     const sp = opts.spawn || (opts.at && levelInfo[opts.at]) || levelInfo.spawn || { x: 0, z: 0, heading: 0 };
     sofia.pos.set(sp.x, 0, sp.z); sofia.heading = sp.heading || 0; sofia.speed = 0; target = null; onArrive = null; route = []; focus = null; lead.set(0, 0, 0);
-    party.reset(sofia.pos, sofia.heading);
+    party.reset(sofia.pos, sofia.heading); for (const a of [sofia, ...party.members]) a.lift = floorAt(a.pos.x, a.pos.z);
     camTarget.set(sofia.pos.x, 1, sofia.pos.z); placeCamera(1); placeCamera(1);
     return levelInfo;
   }
@@ -157,7 +158,7 @@ export function createEngine({ canvas }) {
 
   // Input: tap a friend or a thing to go to it; tap or hold on the ground to walk there.
   const ray = new T.Raycaster(), ndc = new T.Vector2(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3();
-  function groundAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; }
+  function groundAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); let on = ray.ray.intersectPlane(plane, hit); for (let i = 0, y; on && i < 2 && (y = floorAt(hit.x, hit.z)); i++) { plane.constant = -y; on = ray.ray.intersectPlane(plane, hit); plane.constant = 0; } return on ? hit.clone() : null; } // (on the veranda: where the finger is on its floor)
   const tmp = new T.Vector3();
   function screen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x + 1) / 2 * innerWidth, y: (1 - tmp.y) / 2 * innerHeight, behind: tmp.z > 1 }; }
   // Things, props and actors that can be tapped. Each root object carries userData.pick, so a ray hit on any of its meshes finds it.
@@ -288,7 +289,7 @@ export function createEngine({ canvas }) {
   const markGeo = new T.RingGeometry(.3, .42, 32), marks = [];
   function mark(x, z, kind = 'walk') {
     const m = new T.Mesh(markGeo, new T.MeshBasicMaterial({ color: kind === 'walk' ? '#ffffff' : '#ffd34d', transparent: true, opacity: .9, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, .06, z); m.renderOrder = 2; scene.add(m); marks.push({ m, t: 0, big: kind === 'walk' ? 1 : 1.8 });
+    m.rotation.x = -Math.PI / 2; m.position.set(x, .06 + floorAt(x, z), z); m.renderOrder = 2; scene.add(m); marks.push({ m, t: 0, big: kind === 'walk' ? 1 : 1.8 });
   }
   function stepMarks(dt) {
     for (let i = marks.length - 1; i >= 0; i--) { const k = marks[i]; k.t += dt; const e = k.t / .55; k.m.scale.setScalar(k.big * (.6 + e * 1.2)); k.m.material.opacity = .9 * (1 - e); if (e >= 1) { scene.remove(k.m); k.m.material.dispose(); marks.splice(i, 1); } }
@@ -297,7 +298,7 @@ export function createEngine({ canvas }) {
   function stepGlows(time) {
     glows.forEach((g, i) => {
       const it = input && !nearList[i]?.always ? nearList[i] : null; g.visible = !!it; if (!it) return;
-      const r = it.glow ?? Math.min(1.3, it.r * .5); g.position.set(it.x, .045, it.z); g.scale.setScalar(r * (1 + Math.sin(time * 4 + i) * .06)); g.material.opacity = .32 + Math.sin(time * 4 + i) * .08;
+      const r = it.glow ?? Math.min(1.3, it.r * .5); g.position.set(it.x, .045 + floorAt(it.x, it.z), it.z); g.scale.setScalar(r * (1 + Math.sin(time * 4 + i) * .06)); g.material.opacity = .32 + Math.sin(time * 4 + i) * .08;
     });
   }
 
@@ -311,17 +312,17 @@ export function createEngine({ canvas }) {
     chevron.visible = !!f && !camOverride;
     if (f) { chevron.position.set(f.x, Math.min(f.h ?? 1.2, 3.2) + 1.45 + Math.abs(Math.sin(time * 4)) * .25, f.z); chevron.rotation.y = time * 1.5; } // (high enough to clear the word label)
     dest.visible = !!target && !focus && !target.direct && !camOverride;
-    if (dest.visible) { dest.position.set(target.x, .05, target.z); dest.scale.setScalar(1 + Math.sin(time * 6) * .12); }
+    if (dest.visible) { dest.position.set(target.x, .05 + floorAt(target.x, target.z), target.z); dest.scale.setScalar(1 + Math.sin(time * 6) * .12); }
   }
   // Little puffs of dust from her feet when she walks outdoors (bigger when she runs).
   const puffGeo = new T.SphereGeometry(1, 8, 6), puffList = []; let stride = 0, foot = 1;
   function puffs(moved) {
     if (camOverride) return;
     stride += moved; if (stride < (running ? .7 : .55)) return; stride = 0; foot = -foot;
-    if (levelInfo?.skate?.active) { if (foot > 0) sfx.skate(); } else sfx.step(level?.interior ? 'wood' : kit.winter ? 'snow' : 'grass', foot > 0 ? 1 : .7); // a soft footstep (on the ice, the skates)
-    if (level?.interior) return;
+    if (levelInfo?.skate?.active) { if (foot > 0) sfx.skate(); } else sfx.step(level?.interior || sofia.lift > .05 ? 'wood' : kit.winter ? 'snow' : 'grass', foot > 0 ? 1 : .7); // a soft footstep (on the ice, the skates)
+    if (level?.interior || sofia.lift > .05) return;
     const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: kit.winter ? '#ffffff' : '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
-    const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);
+    const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08 + sofia.lift, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);
     scene.add(m); puffList.push({ m, t: 0, s: running ? .16 : .1 });
   }
   function stepPuffs(dt) {
@@ -354,7 +355,7 @@ export function createEngine({ canvas }) {
     const cl = levelInfo?.camera?.clamp; // indoors the camera keeps the whole room in view
     // a little ahead of her as she walks, so she sees where she is going
     const fx = sofia.pos.x + lead.x, fz = sofia.pos.z + lead.z, tx = cl ? clamp(fx, cl.x0, cl.x1) : fx, tz = cl ? clamp(fz, cl.z0, cl.z1) : fz;
-    camTarget.lerp(tmpC.set(tx, 1, tz), k);
+    camTarget.lerp(tmpC.set(tx, 1 + Math.min(0, sofia.lift) * .7, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
     const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
     if (dl.near === 1 && dl.low === 1) camAt.copy(camera.position);
@@ -396,7 +397,7 @@ export function createEngine({ canvas }) {
       const aim = route[0] || target, dx = aim.x - sofia.pos.x, dz = aim.z - sofia.pos.z, d = Math.hypot(dx, dz);
       const dEnd = Math.hypot(target.x - sofia.pos.x, target.z - sofia.pos.z), dWant = Math.hypot(target.ox - sofia.pos.x, target.oz - sofia.pos.z);
       if ((!route.length && dEnd <= target.stop) || (target.near && dWant <= target.near)) arrive();
-      else if (route.length && d < .35) route.shift();
+      else if (route.length && (d < .1 || d < .35 && clearLine(sofia.pos.x, sofia.pos.z, (route[1] || target).x, (route[1] || target).z))) route.shift(); // (no cutting the corner of a railing)
       else {
         const left = route.length ? pathLen() : dEnd, top = running ? runSpeed : walkSpeed;
         moveSpeed = Math.min(top, left * 4 + .6, moveSpeed + dt * (top + 4) * 2.5);
