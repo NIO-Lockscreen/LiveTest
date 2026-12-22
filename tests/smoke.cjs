@@ -430,6 +430,21 @@ const PARTS = {
     await S(() => window.sofiaby.vehicle.setVisible(false)); check(await has('Planeter') === 0, 'nothing is left in the air when the car is put away');
     check(await S(() => !document.getElementById('party')), 'the round friend icons are gone from the screen');
   } },
+  // The big duck of Lianvannet: it answers a tap at once, also one just beside it, and takes off on the fifth.
+  duck: { async run({ page, S, shot, check }) {
+    await S(() => {
+      const s = window.sofiaby; s.SAVE.party = []; s.engine.party.set([]); s.enterPlace(s.places.find(p => p.id === 'lianvannet')); s.engine.sofia.pos.set(1, 0, 1);
+      window.__heard = []; for (const k of ['animal', 'kvakk', 'splash']) { const f = s.sfx[k]; s.sfx[k] = (...a) => { window.__heard.push(k === 'animal' ? a[0] : k); return f(...a); }; }
+    });
+    await page.waitForTimeout(1200);
+    const spot = () => S(() => { const e = window.sofiaby.engine, V = e.T.Vector3, v = e.scene.getObjectByName('Kjempeand').getWorldPosition(new V()); v.y += 1.15; v.project(e.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); // the gap between its back and its head
+    const heard = () => S(() => window.__heard.splice(0)), first = [];
+    for (let i = 0; i < 4; i++) { await page.mouse.click(...await spot()); await page.waitForTimeout(120); first.push(await heard()); await page.waitForTimeout(350); }
+    check(first.every(h => h.includes('and')), 'the big duck quacks at once, four taps in a row'); check(await S(() => { const p = window.sofiaby.engine.sofia.pos; return Math.hypot(p.x - 1, p.z - 1) < .3; }), 'and Sofia need not walk round the lake for it');
+    await page.mouse.click(...await spot()); let top = 0; for (let i = 0; i < 24; i++) { await page.waitForTimeout(150); top = Math.max(top, await S(() => window.sofiaby.engine.scene.getObjectByName('Kjempeand').children[0].position.y)); if (i === 5) await shot('15-duck'); }
+    check(top > 3, `the fifth tap sends it up in the air (${top.toFixed(1)})`); await page.waitForFunction(() => window.__heard.includes('kylling') && window.__heard.includes('and'), null, { timeout: 15000 }).catch(() => { });
+    const last = await heard(); check(last.includes('kvakk') && last.includes('kylling') && last.includes('and'), 'with a great KVAKK, and anda and the chick quack back');
+  } },
   // The light in the rooms: contact shadows under the furniture and not on the open floor, no shadows from walls and lamps, the lamp in the evening.
   indoors: { async run({ S, shot, check }) {
     const rooms = await S(async () => {

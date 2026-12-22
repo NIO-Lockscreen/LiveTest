@@ -107,7 +107,7 @@ export function createInteract({ engine, ui }) {
     thing(p) { if (p.gesture !== false) s.act(p.gesture || 'reach', .5); engine.poke(p.obj, p.anim || 'squash', { amp: p.amp ?? 1 }); (sfx[p.sound] || sfx.pop)(); if (p.icon) emote(p, p.icon); },
   };
   function use(p) {
-    if (sitting) standUp();
+    if (sitting && !p.far) standUp(); // far: something out of reach that answers from where it is, so she may stay on the bench
     const k = p.use || KINDS[p.kind] || KINDS.thing;
     k(p, api); word(p);
   }

@@ -51,6 +51,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   trommen, spiller piano, har teselskap, snurrer foran speilet og danser på teppet, og hviler litt imellom. Kjæledyrene går rundt i rommet
   (de som er med henne, følger henne). Går hun ut, blir barna som er med henne, med ut igjen.
 - **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
+- **Kjempeanda på Lianvannet** kvakker med en gang hun trykker på den, uansett hvor Sofia står. Trykker hun fem ganger på rad, letter den med et digert KVAKK!, plasker ned igjen, og anda og kyllingen kvakker tilbake.
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.
 - **Grisen** bor på Bondegården og vil gjerne være med på tur.
 

@@ -122,6 +122,8 @@ export const sfx = {
   brush: () => noise(0, .14, .018, 2600 * J(.2), { q: .5, rev: 0, attack: .03 }),
   page: () => noise(0, .14, .025, 1800, { sweep: 4200, q: .7, rev: .05, attack: .02 }),
   arrive: () => { [392, 523, 659].forEach((f, i) => mallet(f, i * .11, .09)); bell(784, .33, .9, .05); bell(1568, .4, .7, .02); },
+  // The big duck's own great call, when it takes off (22 December 2026).
+  kvakk: () => { for (const [d, f] of [[0, 330], [.42, 300]]) { cry([[0, f], [.1, f * 1.12], [.36, f * .55]], .4, { cut: 950, q: 3, vol: .15, band: true, d }); cry([[0, f / 2], [.36, f * .28]], .4, { cut: 600, vol: .06, d }); } },
   // The animals' own voices: katt, hund, gris, and (duck), kylling, hone, sau, ku, hest.
   animal: kind => ANIMALS[kind]?.(),
 };

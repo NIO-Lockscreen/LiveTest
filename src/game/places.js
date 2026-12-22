@@ -459,9 +459,25 @@ export const LAKE = {
     ctx.wall(7.4, 1, 11, 5.4); ctx.collide(7, 5.6, .4);
     ctx.prop(sign, 'sign', { word: 'KIOSK', h: 1.8, r: 1.4 });
     door(ctx, LAKE, { x: K.door.x + .2, z: K.door.z, obj: K.group, door: K.hinge, sign: 'KIOSK' });
-    // The big duck of Lianvannet (duck.js), swimming round out on the water.
+    // The big duck of Lianvannet (duck.js), swimming round out on the water. It answers a tap at once, from wherever she stands, and a tap a
+    // little beside it counts too (feel, an unseen ball round it). The fifth tap in a row is the surprise: it takes off with a great KVAKK,
+    // lands with a splash over the whole lake, and anda and the chick quack back.
     const duck = createDuck(T); duck.group.scale.setScalar(.38); group.add(duck.group); duck.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 1, z: -2.6, h: 1.2, r: 2.4, use: (p, fx) => { sfx.animal('and'); fx.emote({ x: duck.group.position.x, z: duck.group.position.z, h: 2.4 }, pick(['💛', '🦆', '💦'])); sfx.splash(); } });
+    const feel = new T.Mesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial({ visible: false })); feel.position.set(0, 1.7, -.4); feel.scale.set(3.8, 3.8, 5.8); feel.userData.live = true; duck.group.add(feel);
+    let calls = 0, lastCall = 0; const D0 = duck.group.position, spray = (n, up, wide) => ctx.engine.fx.emit('drop', D0.x, .2, D0.z, { n, at: wide, spread: wide * 1.6, v: [0, up, 0], g: 9, life: 1.3, size: .3, colour: '#d6f0fb' });
+    const answer = () => { // anda and the chick, on the shore or with her; the chick that still hides peeks up
+      if (!group.parent) return;
+      const birds = [...ctx.engine.npcs.map(n => n.actor), ...ctx.engine.party.members].filter(a => a.id === 'anda' || a.id === 'kylling');
+      birds.forEach((a, i) => setTimeout(() => { if (!group.parent) return; a.act('hop'); sfx.animal(a.id === 'anda' ? 'and' : 'kylling'); GAME.ui.emote(a, a.id === 'anda' ? '🦆' : '🐥', 1500); }, 350 + i * 500));
+      if (ctx.chick) peek = .4;
+    };
+    const duckProp = ctx.prop(duck.group, 'custom', { word: 'AND', x: 7, z: -8, h: 2.2, r: 99, far: true, face: false, use: (p, fx) => {
+      if (duck.flying) return;
+      const s = ctx.sofia, now = performance.now(), free = s.seat == null; calls = now - lastCall < 9000 ? calls + 1 : 1; lastCall = now; if (free) { ctx.engine.stop(); s.face(D0.x, D0.z); }
+      if (calls < 5) { duck.quack(); sfx.animal('and'); sfx.splash(); spray(4 + calls * 4, 2 + calls * .5, 1.1); fx.emote({ x: D0.x, z: D0.z, h: 2.8 }, ['🦆', '💛', '💦', '❗'][calls - 1]); return; }
+      calls = 0; duck.quack(); sfx.kvakk(); spray(26, 4.5, 1.4); setTimeout(() => { if (group.parent) { sfx.whoosh(); GAME.ui.word({ pos: { x: D0.x + (D0.x > 1 ? -8.5 : 8.5), y: 0, z: D0.z + .01 }, h: 2.4 }, 'KVAKK!', 2600, true); } }, 260);
+      duck.leap(() => { if (!group.parent) return; sfx.splash(); sfx.land(); spray(60, 5.5, 2.2); if (s.seat == null && !ctx.engine.walking) s.act('laugh'); answer(); });
+    } });
     ctx.thing({ id: 'fish', x: -5, z: -2.2, r: 2, h: 1.2, sign: 'FISKE', emoji: '🎣', label: 'FISKE', cls: 'sky', obj: rod, anim: 'wobble', action: () => GAME.play('fiske') });
     // The reeds along the shore, and the little yellow chick hiding in them (the first time).
     ctx.prop(reeds, 'thing', { word: 'SIV', x: -9, z: -3, h: 1.4, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🐸', spread: true });
@@ -479,7 +495,7 @@ export const LAKE = {
       ...base, bounds: { ...base.bounds, z0: -10 }, exit: { x: K.door.x - .4, z: K.door.z, heading: Math.PI / 2 },
       update(dt, time) {
         duckT0 ??= time; const a = (time - duckT0) * .12; duck.group.position.set(1 + Math.cos(a) * 6, 0, -8 + Math.sin(a) * 2.4); duck.group.rotation.y = -a + Math.PI; duck.update(dt, time);
-        duckProp.x = duck.group.position.x; duckProp.z = Math.max(-3, duck.group.position.z + 4);
+        duckProp.x = duck.group.position.x; duckProp.z = duck.group.position.z;
         // The little yellow chick hides in the reeds: now and then the reeds shake, it peeks up and says pip pip (louder when she is near).
         if (ctx.chick) {
           const c = ctx.chick, d = Math.hypot(ctx.sofia.pos.x - 8.6, ctx.sofia.pos.z + 1.2); c.speed = 0; peek -= dt;

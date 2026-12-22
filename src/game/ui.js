@@ -57,9 +57,9 @@ export function createUI(engine) {
     setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
   }
   // A word that pops up over a prop she has just used (TRE, BENK …), rises a little and fades: reading in passing.
-  function word(who, text, ms = 1900) {
+  function word(who, text, ms = 1900, big = false) {
     for (const e of [...emotes]) if (e.word && e.who.pos?.x === who.pos?.x && e.who.pos?.z === who.pos?.z) { emotes.delete(e); e.node.remove(); }
-    const node = el('div', 'wordpop', text); bubbles.appendChild(node);
+    const node = el('div', big ? 'wordpop big' : 'wordpop', text); bubbles.appendChild(node);
     const e = { who, node, word: true }; emotes.add(e); position(e);
     setTimeout(() => { emotes.delete(e); node.remove(); }, ms);
   }
