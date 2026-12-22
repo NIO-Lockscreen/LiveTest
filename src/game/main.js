@@ -4,6 +4,7 @@
 import { $, el, clamp, wait, pick, shuffle } from './util.js';
 
 const T = THREE;
+lockZoom();
 loadSave();
 const engine = createEngine({ canvas: $('game') });
 const ui = createUI(engine);

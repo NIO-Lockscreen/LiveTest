@@ -1,30 +1,25 @@
 // A smoke test in a real browser (Playwright + Chromium): node tests/smoke.cjs
-// It serves the folder itself, starts the game, visits every place, plays parts of the games (also wrongly, to check that guessing
-// gives no stars), brushes teeth, sleeps without the evening brushing (the streak must break), and drives to KIWI.
+// It serves the folder itself and plays the game in parts that do not need each other, each in a browser of its own with a fresh save, a few
+// at a time: every place and every inside, every thing that can be tapped, parts of the games (also wrongly, to check that guessing gives no
+// stars), brushing teeth, sleeping without the evening brushing (the streak must break), painting, and the drive to KIWI.
+// Only some of it: node tests/smoke.cjs paint drive   (the names are the keys of PARTS below)
 // Screenshots go to tests/shots/. Exits with code 1 on any page error or failed check.
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..'), SHOTS = path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const server = http.createServer((req, res) => { const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); res.end(d); }); });
-const fails = [];
-const check = (ok, what) => { console.log((ok ? '  ok  ' : '  FAIL') + ' ' + what); if (!ok) fails.push(what); };
-server.listen(0, async () => {
-  const url = `http://localhost:${server.address().port}/`;
-  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
-  page.setDefaultTimeout(10000);
-  const errors = []; page.on('pageerror', e => errors.push(e.message));
-  // What the voice is asked to say (the reading help), kept for the checks.
-  await page.addInitScript(() => { window.__said = []; const sp = window.speechSynthesis; if (sp) { const o = sp.speak.bind(sp); sp.speak = u => { window.__said.push(u.text); try { o(u); } catch (e) { } }; } });
-  const S = (fn, arg) => page.evaluate(fn, arg);
-  const shot = n => page.screenshot({ path: path.join(SHOTS, n + '.png') });
-  try {
-    await page.goto(url); await page.waitForTimeout(600);
+
+// Each part gets { page, S (run in the page), shot, check, errors, begin (tap START) } and starts with a new game, already begun
+// (START tapped, Sofia at home) unless it says begin: false.
+const PARTS = {
+  // The start screen, the grown-ups' settings, fullscreen
+  start: { begin: false, async run({ page, S, shot, check, errors, begin }) {
     // The grown-ups' settings: from the quiet button on the start screen (not from the bag).
     await page.click('#grownStart'); await page.waitForTimeout(300);
     check(await page.isVisible('#grownBody label'), 'the start screen opens the grown-ups\' settings');
     await page.click('#grownClose'); await page.waitForTimeout(200);
-    await page.click('#startBtn'); await page.waitForTimeout(1200); await shot('01-home-inside');
+    await begin(); await shot('01-home-inside');
     check(await S(() => window.sofiaby.SAVE.day === 1), 'starts on day 1');
     check(await S(() => window.sofiaby.SAVE.settings.dayMinutes === 15), 'a day is 15 minutes');
     // The bag has no way to the grown-ups' settings; holding the clock for three seconds opens them.
@@ -41,6 +36,9 @@ server.listen(0, async () => {
     await page.click('#fsBtn'); await page.waitForTimeout(500);
     const fsOn = await S(() => !!document.fullscreenElement); await page.click('#fsBtn'); await page.waitForTimeout(500);
     check(fsOn && await S(() => !document.fullscreenElement), 'the fullscreen button goes full-screen and back');
+  } },
+  // Every place and every inside loads
+  places: { async run({ page, S, shot, check, errors, begin }) {
     for (const id of ['hjem', 'kiwi', 'barnehage', 'ludvig', 'william', 'vilde', 'lianvannet', 'gard', 'ishall', 'rakettbasen']) {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); }, id); await page.waitForTimeout(700); await shot('02-' + id);
     }
@@ -51,6 +49,9 @@ server.listen(0, async () => {
       await S(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id).inside); }, id); await page.waitForTimeout(500); await shot('02-inne-' + id);
     }
     check(errors.length === 0, 'every inside loads without errors');
+  } },
+  // Everything that can be tapped, tapped
+  props: { async run({ page, S, shot, check, errors, begin }) {
     // Nearly everything can be tapped: use every prop in every place and every inside, and nothing may go wrong.
     const used = await S(async () => {
       const s = window.sofiaby, levels = [...s.places, ...s.rooms]; let n = 0;
@@ -59,6 +60,9 @@ server.listen(0, async () => {
     });
     await page.waitForTimeout(1500);
     check(used > 150 && errors.length === 0, `${used} props used in every place and inside, without errors`);
+  } },
+  // Doors in and out, a real tap, finding the way
+  doors: { async run({ page, S, shot, check, errors, begin }) {
     // Skating at the ice rink, then leaving in the middle of it: the word at the top of the screen goes with the game.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ishall')); const e = s.engine; e.use(e.things.find(t => t.id === 'skates')); });
     await page.waitForTimeout(2500);
@@ -92,17 +96,57 @@ server.listen(0, async () => {
     // The plant at home stands well away from the door.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(400);
     check(await S(() => { const p = window.sofiaby.engine.props.find(p => p.word === 'PLANTE'); return Math.hypot(p.x + 6.3, p.z - 3) > 4; }), 'the plant at home is not in front of the door');
-    // Painting at the easel: a stroke, FERDIG, and the picture is kept (and hangs on the wall).
-    await S(() => { window.sofiaby.GAME.paint(); }); await page.waitForSelector('.paintwrap:not(.hidden) canvas', { timeout: 5000 });
-    const pb = await page.$eval('.paintwrap canvas', c => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-    await page.mouse.move(pb[0] + pb[2] * .2, pb[1] + pb[3] * .3); await page.mouse.down();
-    for (let i = 1; i <= 12; i++) await page.mouse.move(pb[0] + pb[2] * (.2 + i * .05), pb[1] + pb[3] * (.3 + Math.sin(i / 2) * .2));
-    await page.mouse.up();
-    // The paint bucket: a tap on the white paper fills it with the colour.
-    await page.click('.paintbar .tool:has-text("🪣")'); await page.click('.paintbar .pot >> nth=6'); await page.mouse.click(pb[0] + pb[2] * .9, pb[1] + pb[3] * .9); await shot('11-paint');
-    check(await page.$eval('.paintwrap canvas', c => { const d = c.getContext('2d').getImageData(Math.floor(c.width * .9), Math.floor(c.height * .9), 1, 1).data; return d[2] > 200 && d[0] < 120; }), 'the paint bucket fills the paper with the colour');
-    await page.click('.painttop .btn:not(.grey)'); await page.waitForTimeout(800);
+  } },
+  // The easel, and the pictures on the wall
+  paint: { async run({ page, S, shot, check, errors, begin }) {
+    // Painting at the easel: a blank sheet, a stroke, FERDIG, and the picture is kept (and hangs on the wall).
+    const paint = async id => { await S(() => { window.sofiaby.GAME.paint(); }); await page.click(`[data-sheet="${id}"]`); return page.$eval('.paper', c => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
+    const px = (x, y) => page.$eval('.paper canvas', (c, [x, y]) => [...c.getContext('2d').getImageData(Math.floor(c.width * x), Math.floor(c.height * y), 1, 1).data].slice(0, 3).join(), [x, y]);
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(400);
+    const pb = await paint('blank'), at = (x, y) => [pb[0] + pb[2] * x, pb[1] + pb[3] * y];
+    const ring = async (gap, x = .35, y = .5, r = .2) => { for (let a = 0; a <= Math.PI * 2 - gap; a += .05) { await page.mouse.move(...at(x + Math.cos(a) * r * .75, y + Math.sin(a) * r)); if (!a) await page.mouse.down(); } await page.mouse.up(); };
+    // The bucket: a tap in a ring that is not quite closed fills the ring, and the colour does not run out through the gap.
+    await page.click('.pot >> nth=6'); await ring(.26);
+    await page.click('.tool.fill'); await page.click('.pot >> nth=5'); await page.mouse.click(...at(.35, .5)); await shot('11-paint');
+    check(await px(.35, .5) === '65,167,244' && await px(.9, .9) === '255,255,255', 'the bucket fills a ring she drew, and does not leak through a small gap in it');
+    // ANGRE takes back the fill; a new sheet can be taken back too, so nothing is lost by a tap in the wrong place.
+    await page.click('.undo'); check(await px(.35, .5) === '255,255,255' && await px(.5, .5) !== '255,255,255', 'ANGRE takes back the last thing only');
+    await page.click('.painttop .btn.grey'); await page.click('[data-sheet="blank"]'); const gone = await px(.5, .5); await page.click('.undo');
+    check(gone === '255,255,255' && await px(.5, .5) !== '255,255,255', 'ANGRE takes back a new sheet, and the picture is there again');
+    await page.click('.painttop .btn.done'); await page.waitForTimeout(800);
     check(await S(() => window.sofiaby.SAVE.paintings.length === 1 && window.sofiaby.SAVE.paintings[0].startsWith('data:image/jpeg')), 'painting at the easel: the picture is kept');
+    // A drawing to colour in: one tap colours the whole field, and closing with the cross keeps the picture as well.
+    await paint('katt'); await page.click('.pot >> nth=1'); await page.mouse.click(...at(.5, .22)); await shot('11-paint-katt');
+    check(await px(.5, .22) === '255,138,44' && await px(.5, .8) === '255,255,255', 'a drawing to colour in: a tap colours the cat\'s head, and only the head');
+    await page.click('.painttop .x'); await page.waitForTimeout(500);
+    check(await S(() => window.sofiaby.SAVE.paintings.length === 2), 'closing with the cross keeps the picture');
+    await paint('blank'); await page.click('.painttop .x'); await page.waitForTimeout(300);
+    check(await S(() => window.sofiaby.SAVE.paintings.length === 2 && !window.sofiaby.painter.open_), 'an empty sheet is not kept');
+    // Five pictures hang at home (a sixth pushes the oldest out); a tap on one shows it, and FJERN takes it down.
+    await S(() => { const s = window.sofiaby, p = s.SAVE.paintings[0]; s.SAVE.paintings = [p, p, p, p, p, p].slice(0, 5); s.GAME.onPainting?.(p); });
+    check(await S(() => window.sofiaby.engine.props.filter(p => p.word === 'BILDE').length === 5), 'five picture frames on the wall at home');
+    await S(() => window.sofiaby.GAME.viewPainting(1)); await page.waitForSelector('#panel:not(.hidden) #panelBody img', { timeout: 4000 });
+    await page.click('#panelBody .btn.pink'); await page.waitForTimeout(400);
+    check(await S(() => window.sofiaby.SAVE.paintings.length === 4), 'a picture at home can be taken down (FJERN)');
+  } },
+  // Small fingers: pinching and double taps must never zoom the page. Safari on the iPad ignores the viewport tag's user-scalable=no and drops the
+  // page's touch-action inside whatever scrolls, so both are taken out of the page here, and touch.js alone has to hold.
+  touch: { begin: false, page: { hasTouch: true, isMobile: true }, args: ['--enable-pinch', '--enable-viewport'],
+    html: h => h.replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1">').replace(/touch-action:[\w-]+;?/g, ''),
+    async run({ page, S, check, begin }) {
+    const cdp = await page.context().newCDPSession(page), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const pinch = async (x, y) => { const P = d => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }]; await T('touchStart', P(40)); for (let d = 50; d < 280; d += 20) { await T('touchMove', P(d)); await page.waitForTimeout(12); } await T('touchEnd', []); await page.waitForTimeout(200); };
+    const twice = async (x, y) => { for (let i = 0; i < 2; i++) { await T('touchStart', [{ x, y, id: 1 }]); await T('touchEnd', []); await page.waitForTimeout(60); } await page.waitForTimeout(300); };
+    const full = () => S(() => visualViewport.scale < 1.01);
+    await pinch(590, 300); check(await full(), 'a pinch on the start screen does not zoom');
+    await begin(); await pinch(590, 400); await twice(590, 500); check(await full(), 'a pinch and a double tap in the town do not zoom');
+    await S(() => window.sofiaby.ui.panel('TEST', b => { b.innerHTML = '<div class="grid">' + '<button class="card"><span class="e">🚗</span></button>'.repeat(40) + '</div>'; })); await page.waitForTimeout(400);
+    await pinch(590, 400); await twice(590, 300); check(await full(), 'a pinch and a double tap in a panel that scrolls do not zoom');
+    await T('touchStart', [{ x: 590, y: 600, id: 1 }]); for (let y = 580; y > 300; y -= 20) { await T('touchMove', [{ x: 590, y, id: 1 }]); await page.waitForTimeout(16); } await T('touchEnd', []); await page.waitForTimeout(200);
+    check(await S(() => document.querySelector('#panel .panel').scrollTop > 100), 'one finger still scrolls the panel');
+  } },
+  // The phone, talking and giving
+  people: { async run({ page, S, shot, check, errors, begin }) {
     // The white phone on the dresser at home: the contacts are the friends she has met; she calls Vilde, and Vilde comes in and is with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.vilde.met = true; s.SAVE.party = []; s.engine.party.set([]); s.enterPlace(s.HOUSE); });
     await S(() => window.sofiaby.GAME.phone()); await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 4000 });
@@ -118,12 +162,6 @@ server.listen(0, async () => {
     await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('william'), null, { timeout: 15000 }).catch(() => { }); await page.waitForTimeout(400);
     check(await S(() => { const s = window.sofiaby; return s.SAVE.party.length === 3 && !s.SAVE.party.includes('kylling') && s.SAVE.guests.includes('kylling') && s.engine.npcs.some(n => n.id === 'kylling'); }), 'one friend too many on the phone: the first stays in the room as a guest');
     await S(() => { const s = window.sofiaby; s.SAVE.guests = []; s.SAVE.party = []; s.engine.party.set([]); });
-    // Five pictures hang at home (a sixth pushes the oldest out); a tap on one shows it, and FJERN takes it down.
-    await S(() => { const s = window.sofiaby, p = s.SAVE.paintings[0]; s.SAVE.paintings = [p, p, p, p, p, p].slice(0, 5); s.GAME.onPainting?.(p); });
-    check(await S(() => window.sofiaby.engine.props.filter(p => p.word === 'BILDE').length === 5), 'five picture frames on the wall at home');
-    await S(() => window.sofiaby.GAME.viewPainting(1)); await page.waitForSelector('#panel:not(.hidden) #panelBody img', { timeout: 4000 });
-    await page.click('#panelBody .btn.pink'); await page.waitForTimeout(400);
-    check(await S(() => window.sofiaby.SAVE.paintings.length === 4), 'a picture at home can be taken down (FJERN)');
     // The bag and giving: Ludvig wished for a flower in the letter; she has one; 🎁 GI and it makes him very happy (+3 stars, wish done).
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.bag = {}; s.bag.add('BLOMST', 1); s.SAVE.wish = { from: 'ludvig', item: 'BLOMST', day: s.SAVE.day }; s.enterPlace(s.places.find(p => p.id === 'ludvig')); });
     await page.waitForTimeout(600);
@@ -143,6 +181,9 @@ server.listen(0, async () => {
     await page.click('#panelBody button.card'); await page.waitForTimeout(2500);
     check(await S((b) => { const s = window.sofiaby.SAVE; return !s.wish && !s.bag.BLOMST && s.stars === b + 3; }, starsBefore), 'giving Ludvig the flower he wished for: +3 stars, the wish is done');
     await S(() => { window.sofiaby.ui.closeTalk(); });
+  } },
+  // William's and Vilde's games, the piano, the pram
+  friends: { async run({ page, S, shot, check, errors, begin }) {
     // William and Vilde: the trampoline is William's (not Ludvig's); his game (read a number, jump that many times together) and Vilde's
     // (read a colour, plant that flower in her bed) play through with the right answers, and the flowers stay in the bed.
     check(await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ludvig')); const l = !s.engine.things.some(t => t.id === 'tramp'); s.enterPlace(s.places.find(p => p.id === 'william')); return l && s.engine.things.some(t => t.id === 'tramp'); }), 'the trampoline is at William\'s, not at Ludvig\'s');
@@ -202,6 +243,9 @@ server.listen(0, async () => {
     await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.pram, null, { timeout: 8000 }).catch(() => { });
     check(await S(() => !!window.sofiaby.SAVE.unlocked.pram), 'pushing the doll\'s pram far enough unlocks the pram ride');
     for (let i = 0; i < 4; i++) { await page.waitForTimeout(500); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); }
+  } },
+  // A meal, PEG and the garage
+  meal: { async run({ page, S, shot, check, errors, begin }) {
     // Eating at the table: she sits on her chair, reads the menu (food only, no PEG there), and eats five bites; Ludvig eats with her.
     await S(() => { const s = window.sofiaby; s.SAVE.friends.ludvig.met = true; s.SAVE.party = ['ludvig']; s.enterPlace(s.HOUSE); }); await page.waitForTimeout(600);
     await S(() => window.sofiaby.GAME.meal());
@@ -239,6 +283,9 @@ server.listen(0, async () => {
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'hjem', null, { timeout: 8000 }).catch(() => { });
     check(await S(() => { const e = window.sofiaby.engine; return e.level.id === 'hjem' && Math.hypot(e.sofia.pos.x - 7.2, e.sofia.pos.z + 1.7) < 1.5; }), 'out of the garage, by the garage door');
     await S(() => { const s = window.sofiaby; s.SAVE.stars = 0; s.enterPlace(s.HOUSE); });
+  } },
+  // Reading and writing
+  words: { async run({ page, S, shot, check, errors, begin }) {
     // Fishing: catching two wrong fish gives no star for that task.
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'lianvannet')); s.GAME.play('fiske'); }); await page.waitForTimeout(900);
     // The reading help reads the word that goes with the picture (never the fish's words one by one), and 🔊 is there to hear it again.
@@ -282,6 +329,9 @@ server.listen(0, async () => {
     await page.keyboard.press('Enter'); await page.waitForTimeout(400);
     check(await page.$$eval('#mgBody .slot.good', x => x.length) === word.length, `typing ${word} on the keyboard writes it`);
     await page.click('#mgClose'); await page.waitForTimeout(500);
+  } },
+  // The boombox, teeth and the night
+  bed: { async run({ page, S, shot, check, errors, begin }) {
     // The boombox: at 12 stars it turns up at home; switched on, everyone squish-bounces to the beat, in another place too; bed, and it stops.
     await S(() => { const s = window.sofiaby; s.SAVE.totalStars = Math.max(12, s.SAVE.totalStars); s.GAME.checkRewards(); });
     // (Its card may have come already, when the stars from William's and Vilde's games passed 12.)
@@ -307,6 +357,9 @@ server.listen(0, async () => {
     check(await S(() => !window.sofiaby.GROOVE.on && !window.sofiaby.SAVE.boombox), 'the boombox stopped when she went to bed');
     await shot('06-streak-lost');
     if (await page.isVisible('#bannerOk')) await page.click('#bannerOk');
+  } },
+  // The drive to KIWI
+  drive: { async run({ page, S, shot, check, errors, begin }) {
     // Drive to KIWI: the first visit unlocks the KIWI paint.
     await S(() => { const s = window.sofiaby; s.goTo(s.HOME); }); await page.waitForTimeout(800);
     if (await page.isVisible('#bannerOk')) await page.click('#bannerOk');
@@ -323,9 +376,37 @@ server.listen(0, async () => {
     let tapped = true; await page.click('#bannerOk', { timeout: 3000 }).catch(() => { tapped = false; });
     check(tapped, 'the KIWI card can be tapped away');
     await shot('07-kiwi');
-  } catch (e) { fails.push('test error: ' + e.message); console.log(e); }
+  } },
+};
+
+async function runPart(name, base) {
+  const lines = [], fails = [], errors = [], t0 = Date.now();
+  const check = (ok, what) => { lines.push((ok ? '  ok  ' : '  FAIL') + ' ' + what); if (!ok) fails.push(what); };
+  const browser = await chromium.launch({ args: PARTS[name].args || [] }), page = await browser.newPage({ viewport: { width: 1180, height: 820 }, ...PARTS[name].page });
+  page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
+  // What the voice is asked to say (the reading help), kept for the checks.
+  await page.addInitScript(() => { window.__said = []; const sp = window.speechSynthesis; if (sp) { const o = sp.speak.bind(sp); sp.speak = u => { window.__said.push(u.text); try { o(u); } catch (e) { } }; } });
+  const S = (fn, arg) => page.evaluate(fn, arg), shot = n => page.screenshot({ path: path.join(SHOTS, n + '.png') });
+  const begin = async () => { await page.click('#startBtn'); await page.waitForTimeout(1200); };
+  if (PARTS[name].html) await page.route(base, async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: PARTS[name].html(await a.text()) }); });
+  try {
+    await page.goto(base + (PARTS[name].query || '')); await page.waitForFunction(() => window.sofiaby, null, { timeout: 30000 }).catch(() => { }); await page.waitForTimeout(300);
+    if (PARTS[name].begin !== false) await begin();
+    await PARTS[name].run({ page, S, shot, check, errors, begin });
+  } catch (e) { check(false, 'test error: ' + e.message); await shot('fail-' + name).catch(() => { }); }
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
-  await browser.close(); server.close();
-  console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');
+  await browser.close();
+  console.log(`${name} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n${lines.join('\n')}`);
+  return fails.map(f => `${name}: ${f}`);
+}
+server.listen(0, async () => {
+  const want = process.argv.slice(2), unknown = want.filter(n => !PARTS[n]);
+  if (unknown.length) { console.log(`no such part: ${unknown.join(', ')} (there are ${Object.keys(PARTS).join(', ')})`); process.exit(1); }
+  const queue = want.length ? want : Object.keys(PARTS), fails = [], base = `http://localhost:${server.address().port}/`;
+  // Without a graphics card every browser draws on the processor: no more at a time than there are cores to share.
+  const lanes = Math.max(1, Math.min(queue.length, 4, os.cpus().length - 1));
+  await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) fails.push(...await runPart(queue.shift(), base)); }));
+  server.close();
+  console.log(fails.length ? `\n${fails.length} failed:\n  ${fails.join('\n  ')}` : '\nall passed');
   process.exit(fails.length ? 1 : 0);
 });

@@ -29,28 +29,81 @@ export function dayLook(t) {
   };
 }
 
+// The sky: a dome round the camera, drawn before everything else (it used to be a gradient behind a see-through canvas, laid out anew by the
+// browser in every frame). Outdoors the colours follow the height over the horizon, with a glow and a disc where the sun is, soft drifting
+// clouds, and at night stars, the moon and northern lights. Indoors only the gradient, from the top of the screen down.
+function createSky(T) {
+  const mat = new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
+    uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, moonD: { value: new T.Vector3(-.45, .42, -.79).normalize() }, night: { value: 0 }, cloud: { value: .6 }, t: { value: 0 }, flat_: { value: 0 }, resY: { value: 1 } },
+    vertexShader: 'varying vec3 d; void main(){ d = (modelMatrix * vec4(position, 0.)).xyz; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(d, 1.); gl_Position.z = gl_Position.w * .9999; }',
+    fragmentShader: `
+      uniform vec3 top, hor, sunC, sunD, moonD; uniform float night, cloud, t, flat_, resY; varying vec3 d;
+      float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+      void main(){
+        if (flat_ > .5) { float k = smoothstep(.45, 1., gl_FragCoord.y / resY); gl_FragColor = vec4(mix(hor, top, k), 1.); }
+        else {
+          vec3 v = normalize(d); float h = v.y;
+          vec3 c = mix(hor, top, smoothstep(0., .5, h));
+          float s = max(dot(v, sunD), 0.), day = 1. - night;
+          c += sunC * day * (pow(s, 6.) * .12 + pow(s, 60.) * .3); c = mix(c, vec3(1., .98, .9), day * smoothstep(.9985, .9992, s));
+          if (h > .0) {
+            vec2 p = v.xz / (h + .22);
+            float n = n2(p * 1.6 + t * .012) * .62 + n2(p * 4.1 - t * .02) * .38, m = smoothstep(.62 - cloud * .22, .74 - cloud * .12, n) * smoothstep(.02, .16, h);
+            c = mix(c, mix(vec3(1.), hor, .25) * mix(1., .28, night), m * mix(.85, .35, night));
+            if (night > .05) {
+              vec2 g = vec2(atan(v.z, v.x) * 60., h * 90.), id = floor(g); float r = h2(id), sp = length(fract(g) - .5);
+              c += step(.93, r) * smoothstep(.22 * r, .0, sp) * (.65 + .35 * sin(t * 2. + r * 90.)) * night * (1. - m) * smoothstep(.0, .12, h);
+              float mo = dot(v, moonD); c = mix(c, vec3(.98, .96, .86), smoothstep(.9975, .9981, mo) * night); c += vec3(.5, .55, .8) * pow(max(mo, 0.), 90.) * .35 * night;
+              float a = atan(v.x, -v.z), band = n2(vec2(a * 3. + t * .05, t * .06)) * n2(vec2(a * 9. - t * .11, 3.)), sh = smoothstep(.1, .24, h + sin(a * 4. + t * .15) * .04) * smoothstep(.75, .25, h);
+              c += mix(vec3(.12, .95, .5), vec3(.55, .25, .95), smoothstep(.22, .55, h)) * band * sh * night * 1.15;
+            }
+          }
+          gl_FragColor = vec4(c, 1.);
+        }
+        #include <colorspace_fragment>
+      }`,
+  });
+  const dome = new T.Mesh(new T.SphereGeometry(1, 32, 20), mat); dome.name = 'sky'; dome.frustumCulled = false; dome.renderOrder = -1000; dome.matrixAutoUpdate = false; dome.raycast = () => { };
+  return { dome, u: mat.uniforms };
+}
+
 export function createLook({ T, renderer, scene }) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const hemi = new T.HemisphereLight('#dcf0ff', '#8ea56e', 1); scene.add(hemi);
   const sun = new T.DirectionalLight('#ffffff', 2.4); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .03;
   const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 80;
   scene.add(sun); scene.add(sun.target);
   // A warm fill inside the house (the ceiling lamp), off outdoors.
   const lamp = new T.PointLight('#ffd7a0', 0, 18, 1.4); lamp.position.set(0, 4.2, 1); scene.add(lamp);
   scene.fog = new T.Fog('#d9f0ff', 40, 110);
-  let interior = false, last = null;
-  const STEP = .6 * Math.PI / 180, UP = new T.Vector3(0, 1, 0), right = new T.Vector3(), up = new T.Vector3(), centre = new T.Vector3();
-  function update(t, focus, yaw = 0) {
-    const L = dayLook(t); last = L;
+  const sky = createSky(T); scene.add(sky.dome);
+  let interior = false, winter = false, last = null, seen = -1, size = null;
+  const STEP = .6 * Math.PI / 180, UP = new T.Vector3(0, 1, 0), right = new T.Vector3(), up = new T.Vector3(), centre = new T.Vector3(), dir = new T.Vector3(), white = new T.Color('#eaf2ff');
+  // The colours of the hour. They change so slowly that they are only worked out anew when the clock has moved a little (or the place changed).
+  function colours(t) {
+    const L = last = dayLook(t), w = winter && !interior;
+    sun.color.set(L.sun); sun.intensity = interior ? L.sunI * .55 : L.sunI * (w ? .92 : 1);
+    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = interior ? Math.max(.75, L.hemiI) : L.hemiI;
+    if (w) hemi.groundColor.lerp(white, .45 * (1 - L.night)); // the snow throws light back up
+    lamp.intensity = interior ? lerp(6, 26, clamp(L.night * 1.4 + (L.h > 18 ? .3 : 0))) : 0;
+    scene.fog.color.set(L.horizon); sky.u.top.value.set(L.top); sky.u.hor.value.set(L.horizon); sky.u.sunC.value.set(L.sun); sky.u.night.value = clamp((L.night - .1) / .8);
+    sky.u.flat_.value = interior ? 1 : 0; sky.u.cloud.value = winter ? .75 : .5;
     const az = Math.PI * clamp((L.h - 6) / 16), el = L.elev * Math.PI / 180;
     // At night the "sun" is the moon, high in the south.
     // The sun moves in small steps, not a little every frame: a shadow map that turns all the time makes the edges of the shadows shimmer.
     const q = a => Math.round(a / STEP) * STEP;
-    const dir = L.night > .6 ? new T.Vector3(-.3, Math.sin(q(el)), .8) : new T.Vector3(Math.cos(q(az)), Math.sin(q(el)), Math.sin(q(az)) * .9 + .25);
-    dir.normalize(); if (yaw) dir.applyAxisAngle(UP, yaw);
+    if (L.night > .6) base.set(-.3, Math.sin(q(el)), .8); else base.set(Math.cos(q(az)), Math.sin(q(el)), Math.sin(q(az)) * .9 + .25);
+    base.normalize();
+  }
+  const base = new T.Vector3();
+  function update(t, focus, yaw = 0, time = 0) {
+    if (Math.abs(t - seen) > .0004) { seen = t; colours(t); }
+    const L = last; dir.copy(base); if (yaw) dir.applyAxisAngle(UP, yaw);
     // The shadow box follows Sofia (or the drive's car) in whole shadow-map pixels, across the sun's view: so the shadows stand still as
     // she walks, instead of crawling and flickering at their edges.
     right.crossVectors(UP, dir).normalize(); up.crossVectors(dir, right);
@@ -58,15 +111,15 @@ export function createLook({ T, renderer, scene }) {
     centre.set(focus.x, 0, focus.z).addScaledVector(right, Math.round(a / ss) * ss - a).addScaledVector(up, Math.round(b / ss) * ss - b);
     sun.position.copy(centre).addScaledVector(dir, 40);
     sun.target.position.copy(centre);
-    sun.color.set(L.sun); sun.intensity = interior ? L.sunI * .55 : L.sunI;
-    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = interior ? Math.max(.75, L.hemiI) : L.hemiI;
-    lamp.intensity = interior ? lerp(6, 26, clamp(L.night * 1.4 + (L.h > 18 ? .3 : 0))) : 0;
-    scene.fog.color.set(L.horizon);
-    document.body.style.background = `linear-gradient(180deg,${L.top} 0%,${L.horizon} 55%,${L.horizon} 100%)`;
+    sky.u.sunD.value.copy(dir); sky.u.t.value = time % 3600;
+    if (interior) sky.u.resY.value = renderer.getDrawingBufferSize(size ||= new T.Vector2()).y;
     return L;
   }
   return {
-    hemi, sun, lamp, update, get last() { return last; },
-    setInterior(on) { interior = on; scene.fog.near = on ? 60 : 40; scene.fog.far = on ? 200 : 110; },
+    hemi, sun, lamp, sky, update, get last() { return last; }, get winter() { return winter; },
+    setInterior(on) { interior = on; seen = -1; scene.fog.near = on ? 60 : 40; scene.fog.far = on ? 200 : 110; },
+    setWinter(on) { winter = !!on; seen = -1; },
+    // A coarser shadow map for a slower machine (engine.js steps the quality down by itself).
+    setShadow(px) { if (sun.shadow.mapSize.x === px) return; sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   };
 }

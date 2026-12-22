@@ -101,6 +101,8 @@ export class Actor {
     const s = this.def.scale;
     if (this.def.kind === 'ride') this.model.update(dt, speed / s, time, this.colour);
     else this.model.update(dt, speed / s, time, wave);
+    // (batch.js: after the first update everything has its colour and its place, and the parts that never move by themselves become one)
+    if (this.weld) this.weld.step(); else this.weld = weld(T, this.model.group, { mix: () => true });
     // Poses on top of the model's own walk: legs forward on a chair, arms reaching out, a hand on its way to the mouth.
     const M = this.model;
     if (M.legs && M.arms && this.def.kind === 'person') {

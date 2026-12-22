@@ -17,11 +17,13 @@
   --font:ui-rounded,"SF Pro Rounded","Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px); --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+/* touch-action: no pinch and no double-tap zoom anywhere (touch.js has the rest). Inside something that scrolls the page's own none no longer
+   counts, so everything says pan-y: up and down where there is something to scroll, and nothing at all elsewhere (html and body say none). */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-y;}
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:var(--font);color:var(--ink);touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;}
-button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block;}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer;}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;}
 #xfade{position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none;}
 .hidden{display:none!important;}
 
@@ -184,17 +186,51 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .wishcard .e{font-size:40px;} .wishcard small{font-size:15px;color:var(--ink2);font-weight:700;}
 .emptybag{text-align:center;font-size:24px;font-weight:900;padding:20px;} .emptybag small{font-size:16px;color:var(--ink2);font-weight:700;}
 
-/* ---------- painting ---------- */
-.paintwrap{position:fixed;inset:0;z-index:35;background:radial-gradient(ellipse at 50% 40%,#fff6e0,#f3dfbf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(10px + var(--safe-t)) 10px calc(10px + var(--safe-b));}
-.paintwrap .x{position:absolute;top:calc(12px + var(--safe-t));right:12px;width:52px;height:52px;border-radius:50%;background:#efe2c8;font-size:26px;font-weight:900;}
-.painttop{display:flex;gap:14px;align-items:center;}
-.painttitle{font-size:28px;font-weight:900;letter-spacing:2px;}
-.paper{background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(70,45,20,.25),0 0 0 10px #c48a5a;width:min(92vw,calc((100vh - 230px) * 4 / 3));aspect-ratio:4/3;overflow:hidden;}
-.paper canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;}
-.paintbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:min(96vw,1000px);}
-.pot{width:50px;height:50px;border-radius:50%;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 3px 6px rgba(0,0,0,.2);}
-.pot.on,.tool.on{outline:5px solid var(--sun);outline-offset:2px;transform:scale(1.12);}
-.tool{width:50px;height:50px;border-radius:14px;background:#fff;font-size:26px;box-shadow:0 4px 0 #e0cfae;}
+/* ---------- painting: the colours on one side, the tools on the other, the paper as big as it can be between them ---------- */
+.paintwrap{position:fixed;inset:0;z-index:35;background:radial-gradient(ellipse at 50% 40%,#fff6e0,#f3dfbf);display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;touch-action:none;
+  padding:calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l));--pot:min(9.6vh,70px);--tool:min(13.4vh,98px);--paperw:min(100vw - var(--pot)*2 - var(--tool) - 92px,(100vh - 190px)*4/3);}
+.painttop{display:flex;gap:14px;align-items:center;justify-content:center;width:100%;}
+.painttop .btn{display:flex;align-items:center;gap:10px;font-size:22px;padding:9px 22px;min-height:56px;} .painttop .btn i{font-style:normal;} .painttop .btn:disabled{opacity:.4;box-shadow:none;}
+.painttop .btn.done{font-size:26px;padding:9px 30px;margin-left:min(6vw,60px);}
+.paintwrap .x{position:absolute;top:calc(12px + var(--safe-t));right:calc(12px + var(--safe-r));width:56px;height:56px;border-radius:50%;background:#efe2c8;display:grid;place-items:center;padding:0;z-index:2;}
+.painttitle{font-size:30px;font-weight:900;letter-spacing:2px;text-align:center;}
+.paintmid{display:flex;gap:24px;align-items:center;justify-content:center;flex:1;min-height:0;}
+.paper{position:relative;background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(70,45,20,.25),0 0 0 10px #c48a5a;width:var(--paperw);aspect-ratio:4/3;overflow:hidden;touch-action:none;cursor:crosshair;}
+.paper canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;} .paper canvas.lines{pointer-events:none;}
+.paper .painthint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .4s;font-size:min(4vw,34px);font-weight:900;letter-spacing:2px;color:#b9a58a;white-space:nowrap;}
+.paper .painthint.on{opacity:1;} .paper .painthint i{display:inline-block;font-style:normal;animation:wobble 1.4s ease-in-out infinite;}
+.paintpots{display:grid;grid-template-columns:repeat(2,var(--pot));gap:min(1.4vh,12px);}
+.pot{width:var(--pot);height:var(--pot);border-radius:50%;padding:0;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 3px 6px rgba(0,0,0,.2);transition:transform .15s;}
+.pot.on{outline:6px solid #fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 0 0 11px var(--sund);transform:scale(1.06);}
+.painttools{display:grid;gap:min(1.8vh,14px);}
+.tool{position:relative;width:var(--tool);height:var(--tool);border-radius:22px;background:#fff;padding:4px;box-shadow:0 5px 0 #e0cfae;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+.tool i{font-style:normal;font-size:calc(var(--tool)*.46);line-height:1.1;} .tool small{font-size:min(2.2vh,16px);font-weight:900;letter-spacing:.5px;}
+.tool.on{background:#fff3c4;box-shadow:0 5px 0 var(--sund),0 0 0 5px var(--sun);}
+.tool.brush.on:after,.tool.fill.on:after{content:"";position:absolute;top:-8px;left:-8px;width:30px;height:30px;border-radius:50%;background:var(--ink);border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);}
+.paintsub{display:flex;gap:12px;align-items:center;justify-content:center;min-height:68px;flex-wrap:wrap;}
+.opt{width:62px;height:62px;border-radius:18px;background:#fff;box-shadow:0 4px 0 #e0cfae;font-size:34px;display:grid;place-items:center;padding:0;} .opt.size{border-radius:50%;} .opt.size i{display:block;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.14);}
+.opt.on{background:#fff3c4;box-shadow:0 4px 0 var(--sund),0 0 0 4px var(--sun);}
+.filltip{font-size:22px;font-weight:900;letter-spacing:1px;color:var(--ink2);}
+.pour{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:8px solid;pointer-events:none;animation:pour .5s ease-out forwards;} @keyframes pour{to{transform:scale(7);opacity:0;}}
+.paintpick{position:absolute;inset:0;z-index:3;background:radial-gradient(ellipse at 50% 40%,#fff6e0,#f3dfbf);display:flex;flex-direction:column;align-items:center;gap:18px;padding:16px;overflow-y:auto;}
+.paintpick:before,.paintpick:after{content:"";margin:auto;} /* in the middle, but never cut off at the top when it scrolls */
+.sheets{display:grid;grid-template-columns:repeat(3,min(26vw,28vh * 4 / 3,250px));gap:16px;}
+.sheet{background:#fff;border-radius:18px;padding:8px 8px 10px;box-shadow:0 6px 0 #e0cfae,0 10px 20px rgba(70,45,20,.14);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:min(2.6vh,20px);font-weight:900;letter-spacing:1px;} .sheet:active{transform:translateY(4px);}
+.sheet canvas{width:100%;height:auto;aspect-ratio:4/3;max-height:19vh;object-fit:contain;} .sheet[data-sheet=blank] canvas{border:4px dashed #e0cfae;border-radius:12px;}
+@media (orientation:portrait){
+  .paintwrap{--pot:min(13.4vw,72px);--tool:min(20vw,96px);--paperw:min(94vw - 20px,(100vh - 470px)*4/3);}
+  .paintmid{flex-direction:column;gap:22px;} .paper{order:-1;} .paintpots{grid-template-columns:repeat(6,var(--pot));} .painttools{grid-template-columns:repeat(4,var(--tool));}
+  .painttop{justify-content:space-between;gap:8px;} .painttop .btn.done{margin-left:0;} .painttop .x{position:static;flex:none;} .sheets{grid-template-columns:repeat(3,28vw);gap:12px;}
+}
+@media (orientation:portrait) and (max-width:560px){
+  .painttop .btn{font-size:16px;padding:6px 12px;min-height:48px;gap:6px;} .painttop .btn.done{font-size:17px;} .painttop .btn svg{width:22px;height:22px;} .painttop .btn.grey span{display:none;} .painttop .btn.grey i{font-size:24px;} .paintwrap .x{width:46px;height:46px;}
+  .filltip{font-size:16px;} .sheets{grid-template-columns:repeat(2,42vw);} .sheet{font-size:16px;} .tool small{font-size:12px;letter-spacing:0;}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .paintwrap{gap:4px;--pot:min(10.6vh,44px);--tool:min(17vh,64px);--paperw:min(100vw - var(--pot)*2 - var(--tool) - 92px,(100vh - 128px)*4/3);}
+  .painttop .btn{font-size:16px;min-height:40px;padding:4px 14px;} .painttop .btn.done{font-size:18px;} .paintwrap .x{width:42px;height:42px;top:8px;} .paintsub{min-height:46px;} .opt{width:42px;height:42px;font-size:24px;} .tool small{font-size:10px;}
+  .sheets{grid-template-columns:repeat(5,16vw);gap:8px;} .paintpick{gap:8px;}
+}
 
 /* ---------- banner / toast / fade ---------- */
 #toast{position:fixed;top:calc(84px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:40;pointer-events:none;}

@@ -15,10 +15,9 @@ import { clamp, lerp, turnToward } from './util.js';
 
 export function createEngine({ canvas }) {
   const T = THREE;
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   const maxDpr = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document ? 1.6 : 2;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, maxDpr));
-  renderer.setClearColor(0x000000, 0);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(42, 1, .3, 240);
   const look = createLook({ T, renderer, scene });
@@ -28,7 +27,7 @@ export function createEngine({ canvas }) {
   const actors = {};
   function actor(id) { if (!actors[id]) { actors[id] = new Actor(T, id); } return actors[id]; }
 
-  let level = null, levelInfo = null, levelGroup = null;
+  let level = null, levelInfo = null, levelGroup = null, levelWeld = null;
   let colliders = [], boxes = [], interactables = [], props = [], npcs = [], bounds = { x0: -30, x1: 30, z0: -30, z1: 30 };
   let target = null, onArrive = null, holding = false, stuckT = 0, walkSpeed = 3.2, runSpeed = 4.8;
   let route = [], running = false, replans = 0, moveSpeed = 0, focus = null, grid = null;
@@ -54,11 +53,12 @@ export function createEngine({ canvas }) {
       const keepGeo = new Set([...Object.values(kit.G), kit.prism]), glow = kit.glowTex();
       levelGroup.traverse(o => {
         if (o.geometry && !keepGeo.has(o.geometry)) o.geometry.dispose();
-        for (const m of [].concat(o.material || [])) { if (kit.shared.has(m)) continue; for (const k of ['map', 'emissiveMap']) if (m[k] && m[k] !== glow) m[k].dispose(); m.dispose(); }
+        for (const m of [].concat(o.material || [])) { if (kit.shared.has(m) || isWeldMat(m)) continue; for (const k of ['map', 'emissiveMap']) if (m[k] && m[k] !== glow) m[k].dispose(); m.dispose(); }
       });
       // A glow sprite or a glowing material from this place no longer needs updating at night.
       kit.forget?.(levelGroup);
     }
+    levelWeld = null;
     for (const n of npcs) scene.remove(n.actor.group);
     sunYaw = 0; colliders = []; boxes = []; interactables = []; props = []; npcs = []; camOverride = null; pokes.clear(); nearList = []; nearKey = '#'; grid = null; route = []; focus = null;
   }
@@ -75,6 +75,9 @@ export function createEngine({ canvas }) {
       npc: (id, x, z, o = {}) => { const a = o.actor || actor(id); a.pos.set(x, 0, z); a.heading = o.heading ?? 0; a.speed = 0; scene.add(a.group); const n = { id, actor: a, home: { x, z }, wander: o.wander ?? 2.5, talk: o.talk, next: 2 + Math.random() * 3, goal: null, still: !!o.still, name: o.name, follow: o.follow }; npcs.push(n); return n; },
     };
     level = def; levelInfo = def.build(ctx) || {};
+    // What stands still in the place is drawn as one (batch.js). What slides or is moved child by child is left as it is.
+    for (const it of interactables) if (it.slide) it.slide.userData.live = true;
+    levelWeld = weld(T, levelGroup, { mix: m => kit.shared.has(m) });
     bounds = levelInfo.bounds || bounds;
     camDist = levelInfo.camera?.dist ?? 14.5; camHeight = levelInfo.camera?.height ?? 11.5;
     look.setInterior(!!def.interior);
@@ -252,11 +255,11 @@ export function createEngine({ canvas }) {
     if (!obj) return;
     let a = pokes.get(obj);
     if (a) restore(obj, a.base);
-    else a = { base: { p: obj.position.clone(), r: obj.rotation.clone(), s: obj.scale.clone(), kids: obj.children.map(c => c.position.clone()) } };
+    else a = { base: { p: obj.position.clone(), r: obj.rotation.clone(), s: obj.scale.clone(), kids: new Map(obj.children.map(c => [c, c.position.clone()])) } };
     Object.assign(a, { kind, t: 0, dur: o.dur ?? DUR[kind] ?? .8, amp: o.amp ?? 1, fn: o.fn || null });
     pokes.set(obj, a);
   }
-  function restore(obj, b) { obj.position.copy(b.p); obj.rotation.copy(b.r); obj.scale.copy(b.s); obj.children.forEach((c, i) => b.kids[i] && c.position.copy(b.kids[i])); }
+  function restore(obj, b) { obj.position.copy(b.p); obj.rotation.copy(b.r); obj.scale.copy(b.s); for (const [c, p] of b.kids) c.position.copy(p); }
   const env = (k, i = .18, o = .3) => Math.min(1, k / i, (1 - k) / o); // out, hold, back
   function stepPokes(dt) {
     for (const [obj, a] of pokes) {
@@ -269,7 +272,7 @@ export function createEngine({ canvas }) {
       else if (a.kind === 'spin') obj.rotation.y = b.r.y + (k * k * (3 - 2 * k)) * Math.PI * 2;
       else if (a.kind === 'nod') obj.rotation.x = b.r.x - Math.sin(k * Math.PI * 2) * .15 * A;
       else if (a.kind === 'open') obj.rotation.y = b.r.y - 1.35 * env(k) * A;
-      else if (a.kind === 'slideOpen') obj.children.forEach((c, i) => { if (b.kids[i]) c.position.x = b.kids[i].x + Math.sign(b.kids[i].x || (i ? 1 : -1)) * .8 * env(k) * A; });
+      else if (a.kind === 'slideOpen') { let i = 0; for (const [c, p] of b.kids) c.position.x = p.x + Math.sign(p.x || (i++ ? 1 : -1)) * .8 * env(k) * A; }
       else if (a.kind === 'roll') obj.position.y = b.p.y + 2 * env(k, .25, .3) * A;
       a.fn?.(obj, k, a.t, b);
       if (k >= 1) { restore(obj, b); pokes.delete(obj); }
@@ -333,29 +336,33 @@ export function createEngine({ canvas }) {
     await new Promise(r => setTimeout(r, ms + 30)); xf.style.display = 'none';
   }
 
+  const tmpC = new T.Vector3();
   function placeCamera(k) {
     if (camOverride) return;
     const cl = levelInfo?.camera?.clamp; // indoors the camera keeps the whole room in view
     // a little ahead of her as she walks, so she sees where she is going
     const fx = sofia.pos.x + lead.x, fz = sofia.pos.z + lead.z, tx = cl ? clamp(fx, cl.x0, cl.x1) : fx, tz = cl ? clamp(fz, cl.z0, cl.z1) : fz;
-    camTarget.lerp(new T.Vector3(tx, 1, tz), k);
+    camTarget.lerp(tmpC.set(tx, 1, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
     const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
-    camera.position.lerp(new T.Vector3(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
+    camera.position.lerp(tmpC.set(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
     camera.lookAt(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 + f.z);
   }
 
-  // Quality steps down by itself if the frame rate stays low (a slower iPad): first the resolution, then the shadows.
-  let slowT = 0, quality = 0;
+  // Quality steps down by itself if the frame rate stays low (a slower iPad): first the resolution and the finest shadows, then the shadows
+  // altogether, then the resolution again. If it then runs well for a good while, it may step up once more, but only once, so it never
+  // swings to and fro.
+  let slowT = 0, fastT = 0, quality = 0, rises = 0; const fullDpr = renderer.getPixelRatio();
+  function setQuality(q) {
+    const shadows = q < 2, was = renderer.shadowMap.enabled; quality = q; slowT = fastT = 0;
+    renderer.setPixelRatio(q === 0 ? fullDpr : Math.min(fullDpr, q === 3 ? 1 : 1.25)); look.setShadow(q ? 1024 : 2048);
+    if (shadows !== was) { renderer.shadowMap.enabled = shadows; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+    resize();
+  }
   function adapt(dt) {
-    if (dt > 1 / 38) slowT += dt; else slowT = Math.max(0, slowT - dt * .5);
-    if (slowT > 4 && quality < 3) {
-      quality++; slowT = 0;
-      if (quality === 1) renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
-      if (quality === 2) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
-      if (quality === 3) renderer.setPixelRatio(1);
-      resize();
-    }
+    if (dt > 1 / 38) { slowT += dt; fastT = 0; } else { slowT = Math.max(0, slowT - dt * .5); fastT += dt; }
+    if (slowT > 4 && quality < 3) setQuality(quality + 1);
+    else if (fastT > 25 && quality > 0 && rises < 1) { rises++; setQuality(quality - 1); }
   }
   let time = 0, last = performance.now(), dayT = 0, nearList = [], nearKey = '';
   const lead = new T.Vector3(), tmpV = new T.Vector3();
@@ -380,7 +387,7 @@ export function createEngine({ canvas }) {
       else {
         const left = route.length ? pathLen() : dEnd, top = running ? runSpeed : walkSpeed;
         moveSpeed = Math.min(top, left * 4 + .6, moveSpeed + dt * (top + 4) * 2.5);
-        const step = Math.min(d, moveSpeed * dt), before = sofia.pos.clone();
+        const step = Math.min(d, moveSpeed * dt), before = tmpC.copy(sofia.pos);
         sofia.pos.x += dx / d * step; sofia.pos.z += dz / d * step; resolve(sofia.pos);
         const moved = Math.hypot(sofia.pos.x - before.x, sofia.pos.z - before.z);
         sofia.heading = turnToward(sofia.heading, Math.atan2(-dx, -dz), Math.min(1, dt * (running ? 9 : 12)));
@@ -416,7 +423,7 @@ export function createEngine({ canvas }) {
       a.update(dt, time);
     }
     levelInfo?.update?.(dt, time);
-    stepPokes(dt); stepMarks(dt); stepPuffs(dt);
+    stepPokes(dt); stepMarks(dt); stepPuffs(dt); levelWeld?.step();
     // What is near enough to use? A thing already shown stays a little longer as she walks away, so the buttons do not flicker.
     const near = [];
     for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
@@ -426,7 +433,7 @@ export function createEngine({ canvas }) {
     // Camera, light, night glow, and draw.
     stepGlows(time); stepPointer(time);
     if (camOverride) camOverride(camera, dt, time); else placeCamera(Math.min(1, dt * 4));
-    const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw);
+    const L = look.update(dayT, camOverride ? camFocus || camera.position : sofia.pos, sunYaw, time);
     kit.setNight(level?.interior ? Math.max(L.night, .5) : L.night);
     if (drawing) renderer.render(scene, camera);
   }
@@ -438,7 +445,7 @@ export function createEngine({ canvas }) {
     walkTo, stop, screen, resolve, blocked,
     get walking() { return !!target; }, get running() { return !!target && running; },
     get goal() { return target && { x: target.x, z: target.z, near: target.near, turns: route.length, focus: !!focus, direct: target.direct }; }, // for tests
-    get quality() { return quality; },
+    get quality() { return quality; }, setQuality, get weld() { return levelWeld; },
     setInput(on) { input = on; if (!on) { holding = false; } },
     get input() { return input; },
     setDay(t) { dayT = t; },

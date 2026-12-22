@@ -13,11 +13,12 @@ export function createKit(T) {
     }
     return mats.get(key);
   };
-  const G = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 14), cyl6: new T.CylinderGeometry(1, 1, 1, 7), sph: new T.SphereGeometry(1, 16, 12),
+  const G = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 14), cyl6: new T.CylinderGeometry(1, 1, 1, 7), sph: new T.SphereGeometry(1, 16, 12), sphLo: new T.SphereGeometry(1, 8, 6),
     ico: new T.IcosahedronGeometry(1, 1), cone: new T.ConeGeometry(1, 1, 10), cone6: new T.ConeGeometry(1, 1, 7), disc: new T.CircleGeometry(1, 28), torus: new T.TorusGeometry(1, .08, 8, 24) };
   // A gable roof: a triangular prism one unit wide, high and deep (ridge along z).
   const prism = (() => { const s = new T.Shape(); s.moveTo(-.5, 0); s.lineTo(.5, 0); s.lineTo(0, 1); s.lineTo(-.5, 0); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); return g; })();
   function mesh(geo, material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, parent = null, shadow = true) {
+    if (geo === G.sph && Math.max(sx, sy, sz) < .1) geo = G.sphLo; // a petal or an eye needs no more corners than this
     const o = new T.Mesh(geo, typeof material === 'string' ? mat(material) : material);
     o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = shadow; o.receiveShadow = true;
     if (parent) parent.add(o); return o;
@@ -112,7 +113,7 @@ export function createKit(T) {
     const glass = mat('#a9d6ea', { rough: .3, emissive: '#ffe3a8' });
     box(w * glassW, h * .5, .1, glass, 0, .1, d / 2 + .03, g);
     // sliding glass doors: two panes that slide apart (poke 'slideOpen')
-    const slide = new T.Group(); slide.position.set(doorX, 0, d / 2 + .06); g.add(slide);
+    const slide = new T.Group(); slide.position.set(doorX, 0, d / 2 + .06); slide.userData.live = true; g.add(slide);
     box(1.75, 2.3, .06, mat('#4a5257', { rough: .5 }), doorX, 0, d / 2 + .02, g);
     for (const sx of [-.4, .4]) box(.78, 2.2, .06, mat('#bfe3f2', { rough: .1, emissive: '#ffe3a8' }), sx, 0, 0, slide);
     if (name) { const sw = Math.min(w * .8, name.length * .75 + 1.6), s = new T.Mesh(new T.PlaneGeometry(sw, sw * 150 / 512), new T.MeshStandardMaterial({ map: textTexture(name, { bg: accent, fg, w: 512, h: 150, radius: 24 }), roughness: .7 }));
@@ -169,7 +170,7 @@ export function createKit(T) {
     for (let i = 0; i <= 6; i++) box(.1, 2.75, .14, '#f4f1ea', 1.6 - 4.3 + i * 8.6 / 6, .05, d / 2 + .08, g);
     box(8.7, .12, .16, '#f4f1ea', 1.6, 2.75, d / 2 + .08, g);
     poster(g, 'FRUKT', 1.25, .85, -1.25, 1.45, d / 2 + .16); poster(g, 'BRØD', 1.25, .85, 4.45, 1.45, d / 2 + .16); poster(g, 'MELK', 1.25, .85, 5.9, 1.45, d / 2 + .16, { bg: '#ffffff' });
-    const slide = new T.Group(); slide.position.set(1.6, 0, d / 2 + .2); g.add(slide);
+    const slide = new T.Group(); slide.position.set(1.6, 0, d / 2 + .2); slide.userData.live = true; g.add(slide);
     for (const sx of [-.45, .45]) box(.88, 2.4, .06, mat('#c7e8f5', { rough: .1, emissive: '#ffe3a8' }), sx, 0, 0, slide);
     box(2, 2.55, .08, '#4a5257', 1.6, 0, d / 2 + .12, g);
     box(3.6, .16, 1.8, green, 1.6, 2.95, d / 2 + .9, g); for (const sx of [-1.65, 1.65]) cyl(.06, 2.95, '#d7dcdf', 1.6 + sx, 0, d / 2 + 1.7, g);
