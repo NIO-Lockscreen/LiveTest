@@ -7,11 +7,10 @@
 // kinematics. Walking slowly, the stride matches the speed, so the feet do not slide; faster, it scuttles at up to five or six steps a second. Standing, it
 // breathes, looks about, blinks and taps a front foot now and then. On the horn it rears up and waves its front legs, and Sofia waves.
 // The same API as the rides in rides.js: update(dt, speed m/s, time, colour) with the paint colour (the head, the body and the legs; the bands, the heart, the spots,
-// the knees, the brows and the beard are a light shade of it, or a dark one on a light paint), the KIWI logo on the abdomen's flanks (skins), honk(), and seat
+// the knees, the brows and the beard are a light shade of it, or a dark one on a light paint), skins (none of its own: the KIWI logos are kiwi-paint.js), honk(), and seat
 // (where the rider sits). Forward is −z and the ground is y = 0. About 4.6 m long, 6 m across the feet and 2.4 m high to the saddle.
-import {flankLogos} from './rides.js';
 
-export const SPIDER_PURPLE='#7b4cc2';
+export const SPIDER_BLACK='#14171c'; // its own colour (purple until 22 December 2026)
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=k=>k*k*(3-2*k);
 // The head-chest (cephalothorax) and the abdomen, as ellipsoids: centre and radii. The abdomen hangs from the waist (its pivot), so it can sway and jiggle.
 const CEPH={c:[0,1.2,-1.02],r:[.92,.72,1]},WAIST=[0,1.18,-.2],ABD={c:[0,.36,1.2],r:[1,.86,1.3]};
@@ -20,10 +19,10 @@ const CEPH={c:[0,1.2,-1.02],r:[.92,.72,1]},WAIST=[0,1.18,-.2],ABD={c:[0,.36,1.2]
 const LEGS=[{root:36,foot:40,reach:2.9,a:1.4,b:2.2,k:1.35},{root:64,foot:64,reach:2.8,a:1.4,b:2.15,k:1.15},{root:100,foot:104,reach:2.8,a:1.45,b:2.2,k:1.1},{root:134,foot:140,reach:3,a:1.55,b:2.4,k:1.15}];
 const STRIDE=1.3,F_MIN=.7,F_MAX=5; // the longest stride without sliding (m); the slowest and the fastest step (Hz)
 
-export function createSpider(T,{logos={},rider=null}={}){
+export function createSpider(T,{rider=null}={}){
  const group=new T.Group();group.name='Edderkopp';
  const std=(color,roughness=.85,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
- const coat=std(SPIDER_PURPLE),light=std('#c9b4f4',.8),deep=std('#3e2470',.7);
+ const coat=std(SPIDER_BLACK),light=std('#c9b4f4',.8),deep=std('#3e2470',.7);
  const gloss=std('#1d1526',.04,{metalness:.35}),glint=new T.MeshBasicMaterial({color:'#ffffff'}),blush=new T.MeshBasicMaterial({color:'#ff8fb1'}),dark=new T.MeshBasicMaterial({color:'#2a1530'});
  const leather=std('#8a4b2a',.55),strap=std('#5e3119',.6),blanket=std('#e5528f',.8),trim=std('#ffd34d',.6);
  const sphere=new T.SphereGeometry(1,28,18),ball=new T.SphereGeometry(1,14,10),cone=new T.ConeGeometry(1,1,10),cyl=new T.CylinderGeometry(1,1,1,14);
@@ -82,7 +81,6 @@ export function createSpider(T,{logos={},rider=null}={}){
  part(sphere,leather,[0,.07,0],[.36,.1,.42],saddle);part(sphere,leather,[0,.14,.36],[.32,.13,.09],saddle);
  part(cyl,strap,[0,.2,-.36],[.05,.22,.05],saddle);part(ball,leather,[0,.32,-.36],[.09,.07,.09],saddle);
  const seat=new T.Group();seat.position.set(0,.14,.02);saddle.add(seat);
- const skins=flankLogos(T,abd,logos,{cy:ABD.c[1],cz:ABD.c[2],rx:ABD.r[0],ry:ABD.r[1],rz:ABD.r[2],w:1.25,h:.36,y:ABD.c[1]-.15,z:ABD.c[2]+.1});
 
  // ---- The legs: a femur from the head-chest up to a high knee, a banded tibia down to a round foot. Built along +y and turned into place every frame. ----
  const legs=[];
@@ -154,5 +152,5 @@ export function createSpider(T,{logos={},rider=null}={}){
   rider.head.rotation.y*=1-run;rider.head.rotation.z*=1-run; // she looks about while it stands (girl.js), ahead while it runs
  }
  update(0,0,0);
- return {group,update,skins,seat,honk(){rear=1;},get rearing(){return rear>0;}};
+ return {group,update,skins:{},seat,honk(){rear=1;},get rearing(){return rear>0;}};
 }

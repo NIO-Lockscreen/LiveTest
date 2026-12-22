@@ -201,30 +201,48 @@ export function createKit(T) {
   }
 
   // A house: walls, a gable roof, white trims, a door and windows that light up at night. Returns its group and where its door is (local).
-  function house(parent, { x = 0, z = 0, rot = 0, w = 7, d = 5.5, h = 3.2, wall = '#6b4a35', roof = '#3b3f44', trim = '#fbf7ee', door = '#2f3a3f', roofH = 2.2, windows = 2, chimney = true, boards = true, string = true } = {}) {
+  function house(parent, { x = 0, z = 0, rot = 0, w = 7, d = 5.5, h = 3.2, wall = '#6b4a35', roof = '#3b3f44', trim = '#fbf7ee', door = '#2f3a3f', roofH = 2.2, windows = 2, chimney = true, boards = true, string = true, gate = null } = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
     if (W) { // a thick quilt of snow on the roof, icicles along the front, and at Christmas a string of lights under them
       const q = mesh(prism, SNOW, 0, h + .2, 0, 1, 1, 1, g); q.rotation.y = Math.PI / 2; q.scale.set(d + .74, roofH + .02, w + .5); const e = d / 2 + .4, ic = seeded(Math.floor(w * 10 + x * 7) + 3);
       for (let i = -w / 2; i <= w / 2; i += .34 + ic() * .3) { const l = .14 + ic() * .3; mesh(G.cone6, mat('#dff1ff', { rough: .1 }), i, h - l / 2 + .02, e - .06, .045, l, .045, g, false).rotation.x = Math.PI; }
-      for (const s of [-1, 1]) mound(s * w * .32, d / 2 + .1, 1.1, g, .26); if (string) lights(g, [[-w / 2 - .2, h - .06, e + .04], [w / 2 + .2, h - .06, e + .04]]);
+      if (!gate) for (const s of [-1, 1]) mound(s * w * .32, d / 2 + .1, 1.1, g, .26); if (string) lights(g, [[-w / 2 - .2, h - .06, e + .04], [w / 2 + .2, h - .06, e + .04]]);
     }
-    box(w, h, d, wall, 0, 0, 0, g);
-    if (boards) for (let i = -w / 2 + .35; i < w / 2; i += .45) box(.05, h - .1, .04, mat(wall, { rough: .85 }), i, .05, d / 2 + .01, g);
+    // gate { w, h }: a garage. It is hollow, with an opening that wide and high in front (the door is rollDoor's), and has no front door or windows there.
+    if (gate) {
+      const side = (w - gate.w) / 2; box(w, h, .16, wall, 0, 0, -d / 2 + .08, g); for (const s of [-1, 1]) { box(.16, h, d, wall, s * (w / 2 - .08), 0, 0, g); box(side, h, .16, wall, s * (w - side) / 2, 0, d / 2 - .08, g); } box(gate.w, h - gate.h, .16, wall, 0, gate.h, d / 2 - .08, g);
+    } else box(w, h, d, wall, 0, 0, 0, g);
+    if (boards) for (let i = -w / 2 + .35; i < w / 2; i += .45) { const y = gate && Math.abs(i) < gate.w / 2 + .1 ? gate.h : .05; box(.05, h - .05 - y, .04, mat(wall, { rough: .85 }), i, y, d / 2 + .01, g); }
     const r = mesh(prism, roof, 0, h, 0, w + .7, roofH, d + .7, g); r.rotation.y = Math.PI / 2; r.scale.set(d + .8, roofH, w + .6);
     box(w + .1, .18, d + .1, trim, 0, h - .18, 0, g);
     for (const s of [-1, 1]) box(.14, h, .14, trim, s * (w / 2), 0, d / 2, g);
     // door (on its hinge, so it can swing open), with a step and a little lamp over it
     const hinge = new T.Group(); hinge.position.set(-.55, 0, d / 2 + .02); g.add(hinge);
-    box(1.1, 2.05, .12, door, .55, 0, 0, hinge); ball(.05, '#d9b45a', .93, 1.05, .08, hinge);
-    box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
-    box(1.8, .16, .9, '#b9a58a', 0, 0, d / 2 + .45, g);
-    const light = ball(.13, mat('#fff4cc', { emissive: '#ffd27a' }), 0, 2.35, d / 2 + .2, g);
+    if (!gate) {
+      box(1.1, 2.05, .12, door, .55, 0, 0, hinge); ball(.05, '#d9b45a', .93, 1.05, .08, hinge);
+      box(1.3, .12, .15, trim, 0, 2.05, d / 2 + .03, g);
+      box(1.8, .16, .9, '#b9a58a', 0, 0, d / 2 + .45, g);
+    }
+    const light = ball(.13, mat('#fff4cc', { emissive: '#ffd27a' }), 0, gate ? gate.h + .3 : 2.35, d / 2 + .2, g);
     const glass = mat('#9ccbe6', { rough: .2, emissive: '#ffcf7a' });
-    const xs = windows === 1 ? [w * .3] : windows === 2 ? [-w * .3, w * .3] : [-w * .34, -w * .15, w * .15, w * .34];
+    const xs = !windows ? [] : windows === 1 ? [w * .3] : windows === 2 ? [-w * .3, w * .3] : [-w * .34, -w * .15, w * .15, w * .34];
     for (const wx of xs) { box(1.15, 1.05, .1, trim, wx, 1.05, d / 2 + .02, g); box(.95, .85, .12, glass, wx, 1.15, d / 2 + .03, g); box(.06, .85, .14, trim, wx, 1.15, d / 2 + .04, g); }
     for (const s of [-1, 1]) { box(.1, 1.05, 1.15, trim, s * (w / 2 + .02), 1.05, 0, g); box(.12, .85, .95, glass, s * (w / 2 + .03), 1.15, 0, g); }
     if (chimney) { box(.6, 1.6, .6, '#8a5f4a', w * .25, h + roofH * .35, -d * .15, g); cap(.72, .2, .72, w * .25, h + roofH * .35 + 1.66, -d * .15, g); const c = new T.Object3D(); c.name = 'skorstein'; c.position.set(w * .25, h + roofH * .35 + 1.8, -d * .15); g.add(c); }
     return { group: g, door: new T.Vector3(0, 0, d / 2 + 1.2).applyAxisAngle(new T.Vector3(0, 1, 0), rot).add(new T.Vector3(x, 0, z)), light, hinge };
+  }
+  // A door that rolls up (poke 'roll'), w wide and h high, standing in an opening: five leaves with a row of little windows, which go up behind the
+  // lintel one after the other, on to a drum. roll(k): how far up it is, 0 (shut) to 1. The poke drives it (engine.js), through userData.roll.
+  function rollDoor(parent, w, h, { x = 0, z = 0, rot = 0, col = '#f3ede0', drum = false } = {}) {
+    const g = new T.Group(), n = 5, ph = h / n, inset = '#ddd4c2', glass = mat('#9ccbe6', { rough: .2, emissive: '#ffcf7a' }); g.position.set(x, 0, z); g.rotation.y = rot; parent.add(g);
+    const leaves = Array.from({ length: n }, (_, i) => {
+      const p = new T.Group(); g.add(p); box(w, ph - .025, .07, col, 0, .0125, 0, p); box(w, ph, .04, '#bdb4a2', 0, 0, 0, p); const k = Math.max(3, Math.round(w / .85)), cw = w / k;
+      for (let j = 0; j < k; j++) box(cw - .16, ph * .56, .095, i === n - 2 ? glass : inset, -w / 2 + cw * (j + .5), ph * .22, 0, p);
+      if (!i) box(.42, .05, .14, '#5a6066', 0, ph * .5, 0, p); return p;
+    });
+    const axle = drum ? mesh(G.cyl, '#5a6066', 0, h + .17, 0, .17, w + .1, .17, g) : null; if (axle) { axle.rotation.z = Math.PI / 2; for (const s of [-1, 1]) box(.05, .44, .44, '#4a5257', s * (w / 2 + .06), h - .05, 0, g); }
+    g.userData.roll = k => { g.userData.up = k; leaves.forEach((p, i) => { const y = i * ph + k * (h - .1), left = Math.min(1, (h - y) / ph); p.visible = left > .02; p.position.y = y; p.scale.y = Math.max(.02, left); }); };
+    g.userData.roll(0); return g;
   }
   // A shop or public building: a flat roof, big glass front and a sign with its name.
   function building(parent, { x = 0, z = 0, rot = 0, w = 12, d = 8, h = 4.2, wall = '#f3efe6', roof = '#5a6066', accent = '#63a83a', name = '', fg = '#ffffff', glassW = .6, doorX = 0 } = {}) {
@@ -376,6 +394,6 @@ export function createKit(T) {
     for (const m of glowMats) m.emissiveIntensity = clamp((n - .15) * 1.6) * 1.4;
     for (const s of lampSprites) s.material.opacity = clamp((n - .2) * 1.5) * .8;
   }
-  return { T, setSoft(on) { soft = on; }, get soft() { return cylHi ? [...softBoxes.values(), cylHi] : [...softBoxes.values()]; }, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
+  return { T, setSoft(on) { soft = on; }, get soft() { return cylHi ? [...softBoxes.values(), cylHi] : [...softBoxes.values()]; }, slab, lines, streets, asphalt, RUT, LINE, season, get winter() { return W; }, get christmas() { return X; }, blink, lights, christmasTree, gift, snowman, SNOW, cap, mound, shared, forget, mat, G, mesh, box, cyl, ball, prism, textTexture, sign, ground, path, water, house, rollDoor, building, tree, bush, flowers, fence, lampPost, rock, bench, mailbox, setNight, glowTex,
     kiwiLogo, kiwiSign, kiwiStore, cellPanel, poster };
 }

@@ -112,7 +112,7 @@ export function createSkate({ engine, ui, kit, T, group, rink, onDone }) {
     if (idx >= word[0].length) return; // the word is whole: the letters left over trip nobody
     for (const b of [...blocks]) {
       const far = Math.hypot(s.pos.x - b.x, s.pos.z - b.z); if (b.met && far > 1.5) b.met = false;
-      if (far > .9 || b.met) continue;
+      if (far > .9 || b.met && b.ch !== word[0][idx]) continue; // (the right letter always counts, also one she has just tripped over)
       if (b.ch === word[0][idx]) {
         slotEls[idx].textContent = b.ch; slotEls[idx].classList.remove('on'); slotEls[idx].classList.add('good', 'filled'); sfx.ladder(idx); idx++; slotEls[idx]?.classList.add('on');
         if (readHelp()) say(idx >= word[0].length ? word[0] : b.ch, { rate: .85 }); // the letter she skated to (and the whole word at the end)

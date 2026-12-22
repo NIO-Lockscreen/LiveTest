@@ -70,7 +70,7 @@ export function createEngine({ canvas }) {
     const ctx = {
       T, kit, group: levelGroup, scene, sofia, engine: api,
       collide: (x, z, r) => { grid = null; colliders.push({ x, z, r }); },
-      wall: (x0, z0, x1, z1) => (grid = null, boxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) })),
+      wall: (x0, z0, x1, z1) => { const b = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), open: false }; grid = null; boxes.push(b); return b; }, // open: one may walk through it just now (the garage)
       thing: it => addThing(it),
       // A prop: something to tap that has no button (a tree, a bench, a toy). kind says what happens (interact.js); word is shown over it.
       prop: (obj, kind, o = {}) => addProp(obj, kind, o),
@@ -96,7 +96,7 @@ export function createEngine({ canvas }) {
   function resolve(p, r = .35) {
     for (const c of colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r; if (d < m && d > 1e-6) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; } }
     for (const b of boxes) {
-      if (p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r) {
+      if (!b.open && p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r) {
         const l = p.x - (b.x0 - r), rr = (b.x1 + r) - p.x, u = p.z - (b.z0 - r), d = (b.z1 + r) - p.z, m = Math.min(l, rr, u, d);
         if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === u) p.z = b.z0 - r; else p.z = b.z1 + r;
       }
@@ -254,17 +254,18 @@ export function createEngine({ canvas }) {
 
   // ---- Animations for using things (poke) ----
   // squash: a springy bounce; wobble: a sway; shake: a tree's rustle; hop: a jump; spin: round once; open: a door on its hinge
-  // (rotation.y, out and back); slideOpen: sliding glass doors (children apart and back); roll: a garage door (up and back down).
-  const pokes = new Map(), DUR = { squash: .7, wobble: 1, shake: .9, hop: .8, spin: .9, open: 1.9, slideOpen: 1.9, roll: 2.4, nod: .7 };
+  // (rotation.y, out and back); slideOpen: sliding glass doors (children apart and back); roll: a garage door (props.js: rollDoor; up and
+  // back down; up and down: how large a part of the time each takes).
+  const pokes = new Map(), DUR = { squash: .7, wobble: 1, shake: .9, hop: .8, spin: .9, open: 1.9, slideOpen: 1.9, roll: 4.6, nod: .7 };
   function poke(obj, kind = 'squash', o = {}) {
     if (!obj) return;
     let a = pokes.get(obj);
     if (a) restore(obj, a.base);
     else a = { base: { p: obj.position.clone(), r: obj.rotation.clone(), s: obj.scale.clone(), kids: new Map(obj.children.map(c => [c, c.position.clone()])) } };
-    Object.assign(a, { kind, t: 0, dur: o.dur ?? DUR[kind] ?? .8, amp: o.amp ?? 1, fn: o.fn || null });
+    Object.assign(a, { kind, t: 0, dur: o.dur ?? DUR[kind] ?? .8, amp: o.amp ?? 1, fn: o.fn || null, up: o.up ?? .27, down: o.down ?? .27 });
     pokes.set(obj, a);
   }
-  function restore(obj, b) { obj.position.copy(b.p); obj.rotation.copy(b.r); obj.scale.copy(b.s); for (const [c, p] of b.kids) c.position.copy(p); }
+  function restore(obj, b) { obj.position.copy(b.p); obj.rotation.copy(b.r); obj.scale.copy(b.s); for (const [c, p] of b.kids) c.position.copy(p); obj.userData.roll?.(0); }
   const env = (k, i = .18, o = .3) => Math.min(1, k / i, (1 - k) / o); // out, hold, back
   function stepPokes(dt) {
     for (const [obj, a] of pokes) {
@@ -278,7 +279,7 @@ export function createEngine({ canvas }) {
       else if (a.kind === 'nod') obj.rotation.x = b.r.x - Math.sin(k * Math.PI * 2) * .15 * A;
       else if (a.kind === 'open') obj.rotation.y = b.r.y - 1.35 * env(k) * A;
       else if (a.kind === 'slideOpen') { let i = 0; for (const [c, p] of b.kids) c.position.x = p.x + Math.sign(p.x || (i++ ? 1 : -1)) * .8 * env(k) * A; }
-      else if (a.kind === 'roll') obj.position.y = b.p.y + 2 * env(k, .25, .3) * A;
+      else if (a.kind === 'roll') { const u = env(k, a.up, a.down); obj.userData.roll(u * u * (3 - 2 * u) * A); }
       a.fn?.(obj, k, a.t, b);
       if (k >= 1) { restore(obj, b); pokes.delete(obj); }
     }
@@ -343,9 +344,10 @@ export function createEngine({ canvas }) {
 
   // Through a door the camera goes along: it closes in on her as she walks into the doorway, and draws back from her in the new room (main.js).
   // near is how close it is just now: 1 is where it always stands, .5 is half way in to her.
-  const camAt = new T.Vector3(), dl = { a: 1, b: 1, t: 1, ms: 1, near: 1 };
-  function dolly(a, b, ms) { Object.assign(dl, { a, b, ms, t: 0, near: a }); }
-  function stepDolly(dt) { if (dl.t >= 1) return; dl.t = Math.min(1, dl.t + dt * 1000 / dl.ms); const k = dl.b > dl.a ? 1 - Math.pow(1 - dl.t, 3) : dl.t * dl.t * (3 - 2 * dl.t); dl.near = dl.a + (dl.b - dl.a) * k; }
+  // low: how high it stands over her, 1 is as always; at the garage door it sinks, to look in under it.
+  const camAt = new T.Vector3(), dl = { a: 1, b: 1, t: 1, ms: 1, near: 1, low: 1, la: 1, lb: 1 };
+  function dolly(a, b, ms, la = 1, lb = la) { Object.assign(dl, { a, b, ms, t: 0, near: a, la, lb, low: la }); }
+  function stepDolly(dt) { if (dl.t >= 1) return; dl.t = Math.min(1, dl.t + dt * 1000 / dl.ms); const k = dl.b > dl.a ? 1 - Math.pow(1 - dl.t, 3) : dl.t * dl.t * (3 - 2 * dl.t); dl.near = dl.a + (dl.b - dl.a) * k; dl.low = dl.la + (dl.lb - dl.la) * k; }
   const tmpC = new T.Vector3();
   function placeCamera(k) {
     if (camOverride) return;
@@ -355,9 +357,9 @@ export function createEngine({ canvas }) {
     camTarget.lerp(tmpC.set(tx, 1, tz), k);
     const f = frameShift; // a game panel low on the screen: look at a point nearer the camera, so Sofia shows above the panel
     const zoom = camera.aspect < 1 ? 1 + (1 / camera.aspect - 1) * .6 : 1; // a tall screen sees less width: step back
-    if (dl.near === 1) camAt.copy(camera.position);
+    if (dl.near === 1 && dl.low === 1) camAt.copy(camera.position);
     camAt.lerp(tmpC.set(camTarget.x, camTarget.y + camHeight * f.k * zoom, camTarget.z + camDist * f.k * zoom + f.z), k);
-    tmpC.set(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 * dl.near + f.z); camera.position.copy(camAt).sub(tmpC).multiplyScalar(dl.near).add(tmpC); camera.lookAt(tmpC);
+    tmpC.set(camTarget.x, camTarget.y + .2, camTarget.z - 1.5 * dl.near + f.z); camera.position.copy(camAt).sub(tmpC).multiplyScalar(dl.near); camera.position.y *= dl.low; camera.position.add(tmpC); camera.lookAt(tmpC);
   }
 
   // Quality steps down by itself if the frame rate stays low (a slower iPad): first the resolution and the finest shadows, then the shadows

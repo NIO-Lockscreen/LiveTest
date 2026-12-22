@@ -340,8 +340,22 @@ const PARTS = {
     // The garage: in through the garage door, the car on the turntable, a model for every ride. Buy the cat with stars and the car is the cat;
     // tap the car's own model and it is a car again. Out again, and she is by the garage door.
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);
-    await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'garage')); });
-    await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 8000 }).catch(() => { });
+    // Shut, the door covers the opening and nothing sticks out through it; up, it is gone behind the lintel (not out through the roof), and one sees into the
+    // garage. Rays from the drive, all over the opening.
+    const gate = await S(() => {
+      const { engine } = window.sofiaby, T = engine.T, t = engine.things.find(q => q.id === 'garage'), door = t.pokes[0][0], ray = new T.Raycaster(), list = [], of = o => { for (; o; o = o.parent) if (o === door) return true; return false; };
+      const look = k => {
+        door.userData.roll(k); engine.scene.updateMatrixWorld(true); list.length = 0; door.parent.traverseVisible(o => { if (o.isMesh) list.push(o); }); let on = 0, deep = 0, n = 0;
+        for (let x = 5.71; x <= 8.7; x += .247) for (let y = .133; y <= 2.4; y += .187) { ray.set(new T.Vector3(x, y, -2.6), new T.Vector3(0, 0, -1)); const hit = ray.intersectObjects(list, false)[0]; n++; if (hit && of(hit.object)) on++; if (hit && !of(hit.object) && hit.distance > .85) deep++; }
+        const b = new T.Box3(); door.traverseVisible(o => { if (o.isMesh) b.expandByObject(o); }); return { on: on / n, deep: deep / n, top: b.max.y };
+      };
+      const view = door.parent.getObjectByName('garasjen innenfra'), shut = { ...look(0), view: view.visible }, up = { ...look(1), view: view.visible }; door.userData.roll(0); return { shut, up, tris: view.geometry.attributes.position.count / 3 };
+    });
+    check(gate.shut.on === 1, `the garage door is shut, with nothing sticking out through it (${Math.round(gate.shut.on * 100)} %)`); check(gate.up.deep === 1 && gate.up.top < 2.9, `rolled up it is out of the way, under the roof (${gate.up.top.toFixed(2)} m), and one sees into the garage`);
+    check(!gate.shut.view && gate.up.view && gate.tris < 20000, `what one sees is a simple copy of the room (${gate.tris} triangles, one mesh), drawn only while the door is up`);
+    await S(() => { window.gateUp = 0; const e = window.sofiaby.engine, t = e.things.find(q => q.id === 'garage'), d = t.pokes[0][0].userData; e.use(t); const f = () => { if (e.level.id === 'hjem') { window.gateUp = Math.max(window.gateUp, d.up); requestAnimationFrame(f); } }; f(); });
+    await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 12000 }).catch(() => { });
+    check(await S(() => window.gateUp > .8), 'it rolls up before she goes in');
     check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 17; }), 'the garage: the car on its turntable and a model for each of the 17 rides (the duckling car and the rubber duck too)');
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
@@ -353,7 +367,10 @@ const PARTS = {
     check(await S(() => window.sofiaby.SAVE.ride === 'car' && window.sofiaby.SAVE.colour === '#14171c'), 'a tap on the car model and the black paint: back to the black car');
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'out')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'hjem', null, { timeout: 8000 }).catch(() => { });
-    check(await S(() => { const e = window.sofiaby.engine; return e.level.id === 'hjem' && Math.hypot(e.sofia.pos.x - 7.2, e.sofia.pos.z + 1.7) < 1.5; }), 'out of the garage, by the garage door');
+    await page.waitForFunction(() => window.sofiaby.engine.sofia.pos.z > -2.2, null, { timeout: 8000 }).catch(() => { });
+    check(await S(() => { const e = window.sofiaby.engine; return e.level.id === 'hjem' && Math.hypot(e.sofia.pos.x - 7.2, e.sofia.pos.z + 1.7) < .8; }), 'out of the garage, by the garage door');
+    await page.waitForFunction(() => { const t = window.sofiaby.engine.things.find(q => q.id === 'garage'); return !t.pokes[0][0].userData.up && !t.gate.box.open; }, null, { timeout: 12000 }).catch(() => { });
+    check(await S(() => { const e = window.sofiaby.engine, t = e.things.find(q => q.id === 'garage'); return !t.pokes[0][0].userData.up && !t.gate.box.open && ![e.sofia, ...e.party.members].some(a => a.pos.z < -3.2 && a.pos.x > 4.9 && a.pos.x < 9.5); }), 'and it comes down behind her, with nobody left inside');
     await S(() => { const s = window.sofiaby; s.SAVE.stars = 0; s.enterPlace(s.HOUSE); });
   } },
   // Reading and writing
@@ -453,9 +470,18 @@ const PARTS = {
     const [bx, bz] = await at(false); await page.waitForFunction(() => window.__k.falls === 1, null, { timeout: 8000 }).catch(() => { });
     await page.waitForFunction(([x, z]) => window.__k.blocks.every(b => Math.hypot(b.x - x, b.z - z) > .9), [bx, bz], { timeout: 8000 }).catch(() => { });
     check(await S(([x, z]) => { const k = window.__k; return k.falls === 1 && [...document.querySelectorAll('body > .panel .slot')].every(s => !s.textContent) && k.blocks.every(b => Math.hypot(b.x - x, b.z - z) > .9); }, [bx, bz]), 'a wrong letter on the ice: she falls once, and the letter slides away from her');
-    for (let i = 0; i < 3; i++) { await page.waitForTimeout(i ? 0 : 1700); const left = await S(() => window.__k.blocks.length); await at(true); await page.waitForFunction(n => window.__k.blocks.length < n, left, { timeout: 15000 }).catch(() => { }); }
-    await S(() => { const s = window.sofiaby, b = window.__k.blocks[0]; if (b) s.engine.sofia.pos.set(b.x, 0, b.z); }); await page.waitForTimeout(250);
-    const calm = await S(() => window.__k.falls <= 1); await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME); }); await page.waitForTimeout(1500);
+    // A letter she tripped over while it was wrong, and has not moved away from: when its turn comes, it counts at once.
+    await page.waitForTimeout(1700); const before = await S(() => { const k = window.__k, n = k.blocks.length, b = k.blocks.find(q => q.ch === k.next); b.met = true; window.sofiaby.engine.sofia.pos.set(b.x, 0, b.z); return n; });
+    await page.waitForFunction(n => window.__k.blocks.length < n, before, { timeout: 8000 }).catch(() => { });
+    check(await S(n => window.__k.blocks.length === n - 1, before), 'a letter she has just tripped over counts at once when it is the right one');
+    const left = await S(() => window.__k.blocks.length); await at(true); await page.waitForFunction(n => window.__k.blocks.length < n, left, { timeout: 15000 }).catch(() => { });
+    // The last letter, and then straight on to one that is left over, before the next word comes. (What she tripped over on the way does not count.)
+    const calm = await S(async () => {
+      const k = window.__k, s = window.sofiaby, frame = () => new Promise(requestAnimationFrame), t0 = performance.now(), b = k.blocks.find(q => q.ch === k.next), word = k.word; if (!b) return false; s.engine.sofia.pos.set(b.x, 0, b.z);
+      while (k.next !== undefined && performance.now() - t0 < 15000) await frame(); const falls = k.falls, left = k.blocks[0]; if (k.next !== undefined || !left) return false;
+      s.engine.sofia.pos.set(left.x, 0, left.z); for (let i = 0; i < 6 && k.word === word && k.next === undefined; i++) await frame(); const now = k.word === word && k.next === undefined ? k.falls : falls; return now === falls;
+    });
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME); }); await page.waitForTimeout(1500);
     check(calm && await S(() => !window.__k.active && window.__k.blocks.length === 0 && !document.querySelector('body > .panel .slots')), 'the letters left over trip nobody, and leaving brings no new word');
   } },
   // The sound: every recording can be played, the effects and the horns use them, every tune adds up, the carols come at Christmas, and the rides hum
@@ -571,6 +597,31 @@ const PARTS = {
       if (r.lumps > 1) loose.push(`${id} (${r.lumps})`); if (r.nan || r.n < 5) bad.push(id);
     }
     check(loose.length === 0, 'no ride has a part floating loose' + (loose.length ? ': ' + loose.join(', ') : '')); check(bad.length === 0, 'every ride is whole, with no broken shapes' + (bad.length ? ': ' + bad.join(', ') : ''));
+    // The KIWI paint: every ride has the shop's logo on both sides, with nothing in front of it, and none of it is left with another paint. (Rays from
+    // eight metres to the side towards points all over each logo, with Sofia riding: how many of them get there.)
+    const kiwi = await S(ids => {
+      const { vehicle: v, engine } = window.sofiaby, T = engine.T, ray = new T.Raycaster(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), eye = new T.Vector3(), out = []; v.setRider(true); v.setBehind('none');
+      const seen = () => { const list = []; v.car.traverseVisible(o => { if (o.isMesh) list.push(o); }); return list; }, logo = o => o.material.name === 'KIWI';
+      for (const id of ids) {
+        v.setModel(id); v.setSkin(null); v.place(0, 0, 0); for (let i = 0; i < 3; i++) v.update(.016, 1 + i * .016); const plain = seen().filter(logo).length; v.setSkin('kiwi'); v.update(.016, 2); v.car.updateMatrixWorld(true);
+        const all = seen(), solid = all.filter(o => !o.material.transparent || logo(o)), free = [-1, 1].map(s => {
+          let best = 0; eye.set(s * 8, 1.8, 0);
+          for (const o of all.filter(logo)) {
+            const P = o.geometry.attributes.position, I = o.geometry.index, tris = I.count / 3, step = Math.max(1, Math.floor(tris / 60)), k = tris < 9 ? 6 : 1; let n = 0, ok = 0;
+            for (let t = 0; t < tris; t += step) {
+              for (const [q, j] of [[a, 0], [b, 1], [c, 2]]) q.fromBufferAttribute(P, I.getX(t * 3 + j)).applyMatrix4(o.matrixWorld);
+              const side = b.clone().sub(a), up = c.clone().sub(a); if (side.clone().cross(up).dot(a.clone().sub(eye)) > 0) continue; // it faces the other way
+              for (let x = 0; x < k; x++) for (let y = 0; y < k - x; y++) { n++; ray.set(eye, a.clone().addScaledVector(side, (x + 1 / 3) / k).addScaledVector(up, (y + 1 / 3) / k).sub(eye).normalize()); if (ray.intersectObjects(solid, false)[0]?.object === o) ok++; }
+            }
+            if (n > 5) best = Math.max(best, ok / n);
+          }
+          return best;
+        });
+        out.push({ id, plain, free: Math.min(...free) });
+      }
+      v.setSkin(null); v.setRider(false); v.setModel('car'); return out;
+    }, ids);
+    const hidden = kiwi.filter(r => r.free < .9); check(!hidden.length, 'the KIWI paint shows its logo on both sides of every ride, with nothing in front of it' + (hidden.length ? ': ' + hidden.map(r => `${r.id} ${Math.round(r.free * 100)} %`).join(', ') : ` (${Math.round(Math.min(...kiwi.map(r => r.free)) * 100)} % or more is seen)`)); check(kiwi.every(r => !r.plain), 'and no other paint has it');
     await S(() => window.sofiaby.engine.setDrawing(true));
     // The hard ones are a little jelly: they lean out and slant in a turn, grow in a jump, go flat as they land, and come to rest; the wheels stay on the road.
     const soft = await S(() => {

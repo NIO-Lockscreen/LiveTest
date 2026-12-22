@@ -3,8 +3,8 @@ import { roundBox, glow } from '../models/ride-kit.js';
 // that stands on the farm. Big rear wheels with a tread, small front wheels, a long bonnet with a grille and two lamps, a cab with windows on
 // four posts, mudguards over the rear wheels, a seat and a steering wheel inside, and an exhaust that puffs when it drives.
 // Built the way rides.js builds the rides: car-sized, facing −z, the ground at y = 0, and update(dt, speed, time, colour) paints the body in
-// the car's colour and turns the wheels at speed m/s. With the KIWI paint it wears the shop's logo on both sides of the bonnet (logos.kiwi).
-export function createTractor(T, { logos = {} } = {}) {
+// the car's colour and turns the wheels at speed m/s. With the KIWI paint it has a sign on its roof (kiwi-paint.js): the loader's arms would hide one on the bonnet.
+export function createTractor(T) {
   const group = new T.Group(); group.name = 'tractor';
   const paint = new T.MeshStandardMaterial({ color: '#d33a2c', roughness: .45, metalness: .15 });
   const mat = (c, r = .8, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -53,9 +53,6 @@ export function createTractor(T, { logos = {} } = {}) {
     wheels.push({ g, r }); return g;
   }
   for (const s of [-1, 1]) { wheel(.85, .45, s * .95, .75); wheel(.48, .3, s * .72, -1.45); }
-  // The KIWI logo on the bonnet's sides, shown with the KIWI paint.
-  const kiwi = [];
-  if (logos.kiwi) for (const s of [-1, 1]) { const o = add(new T.PlaneGeometry(1.1, .34), logos.kiwi, s * .51, 1.2, -1.05); o.rotation.y = s * Math.PI / 2; o.visible = false; kiwi.push(o); }
   // Exhaust puffs: a few grey balls that rise from the pipe and fade while the engine runs.
   const puffs = Array.from({ length: 6 }, (_, i) => { const m = new T.Mesh(new T.SphereGeometry(.12, 8, 6), new T.MeshBasicMaterial({ color: '#d7dcdf', transparent: true, opacity: 0, depthWrite: false })); m.position.set(.32, 2.8, -1.55); body.add(m); return { m, t: i / 6 }; });
   let lift = 0;
@@ -69,5 +66,5 @@ export function createTractor(T, { logos = {} } = {}) {
     for (const p of puffs) { p.t = (p.t + dt * rate) % 1; p.m.position.set(.32 + Math.sin(p.t * 5) * .08, 2.8 + p.t * 1.1, -1.55 + p.t * (speed > .3 ? .9 : .15)); p.m.scale.setScalar(.6 + p.t * 1.8); p.m.material.opacity = (1 - p.t) * .5; }
   }
   update(0, 0, 0);
-  return { group, update, paint, wheels, seat, skins: { kiwi }, honk() { lift = 1; } };
+  return { group, update, paint, wheels, seat, skins: {}, honk() { lift = 1; } };
 }

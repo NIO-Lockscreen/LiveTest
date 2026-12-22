@@ -6,7 +6,7 @@ import {addSantaHat} from './santa-hat.js';
 
 // A logo bent onto an ellipsoid body (centre cy, cz, radii rx, ry, rz), 2 cm off it, one on each flank: tail to head on the right,
 // head to tail on the left, as on the car's doors.
-export function flankLogos(T,body,logos,{cy,cz,rx,ry,rz,w,h,y=cy,z=cz}){ // exported for the spider (spider.js)
+export function flankLogos(T,body,logos,{cy,cz,rx,ry,rz,w,h,y=cy,z=cz}){ // exported for the machines (machines.js)
  const skins={};
  for(const [name,material] of Object.entries(logos))skins[name]=[-1,1].map(s=>{const g=new T.PlaneGeometry(w,h,16,4),p=g.attributes.position;
   for(let i=0;i<p.count;i++){const yy=y+p.getY(i),zz=z-s*p.getX(i),e=1-((yy-cy)/ry)**2-((zz-cz)/rz)**2;p.setXYZ(i,s*(rx*Math.sqrt(Math.max(0,e))+.02),yy,zz);}
@@ -59,7 +59,7 @@ export function createDog(T,{logos={}}={}){
 }
 
 // ---- The duck: a mallard on orange webbed feet, waddling, its body in the car's colour, the green head and yellow bill as a drake's ----
-export function createRideDuck(T,{logos={}}={}){
+export function createRideDuck(T){
  const group=new T.Group();group.name='And';group.scale.setScalar(.85); // about 3 m tall with its head up, 4 m long
  const plumage=new T.MeshStandardMaterial({color:'#9a9186',roughness:.75}),chestnut=new T.MeshStandardMaterial({color:'#6e3a26',roughness:.75});
  const green=new T.MeshStandardMaterial({color:'#17643a',roughness:.35,metalness:.25}),white=new T.MeshStandardMaterial({color:'#f3f0e6',roughness:.7});
@@ -83,7 +83,6 @@ export function createRideDuck(T,{logos={}}={}){
  // legs from the hips, orange webbed feet
  const legs=[-1,1].map(s=>{const hip=new T.Group();hip.position.set(s*.42,.95,.15);body.add(hip);
   part(limb,orange,[0,-.45,0],[.08,.9,.08],hip);const foot=part(new T.ConeGeometry(1,1,3),orange,[0,-.9,-.22],[.32,.44,.06],hip);foot.rotation.x=-Math.PI/2;return hip;});
- const skins=flankLogos(T,body,logos,{cy:1.45,cz:.1,rx:.95,ry:.78,rz:1.55,w:1.05,h:.36,y:1.08,z:.35}); // 7 October 2026: smaller, below the folded wings (they cover the flank above y 1.3) and above the belly
  let phase=0,quackT=9; // quackT: seconds since the horn (9: not quacking)
  function update(dt,speed,time,colour){
   if(colour)plumage.color.copy(colour);
@@ -98,7 +97,7 @@ export function createRideDuck(T,{logos={}}={}){
   tail.rotation.y=Math.sin(time*6)*.2;hat.update(time);
  }
  update(0,0,0);
- return {group,update,skins,beak,head,hat,honk(){quackT=0;}};
+ return {group,update,skins:{},beak,head,hat,honk(){quackT=0;}};
 }
 
 // ---- More rewards (3 October 2026, trips 8, 10, 12 and 13): a unicorn, a fire engine, a hot-air balloon and, last of all, a T. rex ----

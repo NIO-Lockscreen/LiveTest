@@ -118,7 +118,7 @@ export function createDucklingCar(T, { logos = {} } = {}) {
 
 // ---------- the rubber duck ----------
 // The bath duck, as big as a car: smooth and shiny, with an orange bill that smiles, sitting in a ring of foam. It rocks as it goes and squeaks.
-export function createRubberDuck(T, { logos = {} } = {}) {
+export function createRubberDuck(T) {
   const group = new T.Group(); group.name = 'badeand';
   const paint = new T.MeshStandardMaterial({ color: '#ffd21f', roughness: .2, metalness: 0 }), bill = new T.MeshStandardMaterial({ color: '#ff7f1f', roughness: .22 }), ink = new T.MeshStandardMaterial({ color: '#15181b', roughness: .12 }), white = new T.MeshBasicMaterial({ color: '#ffffff' }), blush = new T.MeshStandardMaterial({ color: '#ff9f6b', roughness: .4 }), foam = new T.MeshStandardMaterial({ color: '#fdfeff', roughness: .35 });
   const ball = new T.SphereGeometry(1, 40, 28), low = new T.SphereGeometry(1, 16, 12), body = new T.Group(); group.add(body);
@@ -139,10 +139,9 @@ export function createRubberDuck(T, { logos = {} } = {}) {
   // The foam it sits in: a ring of bubbles in all sizes.
   const suds = []; for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, r = .2 + ((i * 7) % 5) * .055, o = part(low, foam, [Math.cos(a) * 1.06, r * .7, .12 + Math.sin(a) * 1.72], [r, r, r], group); suds.push(o); }
   const seat = new T.Group(); seat.position.set(0, 1.72, .42); body.add(seat);
-  const kiwi = []; if (logos.kiwi) for (const s of [-1, 1]) { const o = new T.Mesh(new T.PlaneGeometry(1.1, .35), logos.kiwi); o.position.set(s * 1.29, 1.12, .35); o.rotation.y = s * Math.PI / 2; o.visible = false; body.add(o); kiwi.push(o); }
   let squeeze = 0;
   const api = {
-    group, paint, seat, head, skins: { kiwi }, honk() { squeeze = 1; },
+    group, paint, seat, head, skins: {}, honk() { squeeze = 1; },
     update(dt, speed = 0, time = 0, colour = null) {
       if (colour) { paint.color.copy(colour); paint.emissive.copy(colour).multiplyScalar(.14); } squeeze = Math.max(0, squeeze - dt / .7);
       const run = Math.min(1, speed / 9), k = Math.sin(clamp((1 - squeeze) * 1.3) * Math.PI) * (squeeze > 0 ? 1 : 0), beat = Math.sin(time * (2 + run * 7)) * (.012 + .03 * run), y = 1 - k * .26 + beat;

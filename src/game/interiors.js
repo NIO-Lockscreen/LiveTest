@@ -18,22 +18,29 @@ const tween = (ms, fn) => new Promise(res => { const t0 = performance.now(); con
 
 // The room: floor, back and side walls, a door out on the left (on its hinge), skirting, and windows that show the sky. Returns what the
 // engine needs (spawn, bounds, camera) and an update for the windows.
-function room(ctx, { floor = '#c99a6b', tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1', straw = false, paper = null, gloss = null, strips = 0, lampCol = trim } = {}) {
+function room(ctx, { floor = '#c99a6b', tiles = false, wall = '#f6e7d2', side = '#f3dcc6', trim = '#fbf7ee', doorCol = '#8a5a3b', windows = [], stripe = null, curtain = '#f48fb1', straw = false, paper = null, gloss = null, strips = 0, lampCol = trim, garage = false } = {}) {
   const { T, kit, group } = ctx, W = 14, D = 9;
   layFloor(ctx, floor, { kind: tiles ? 'tiles' : straw ? 'straw' : 'planks', rough: tiles ? .45 : .72, plinth: hexMix(trim, '#6b4a33', .55) });
   kit.box(W, 4, .2, wall, 0, 0, -D / 2, group); kit.box(.2, 4, D * .55, side, -W / 2, 0, -D * .225, group); kit.box(.2, 4, D * .55, side, W / 2, 0, -D * .225, group);
-  kit.box(.2, 1.1, 1.95, side, -W / 2, 0, 1.42, group); kit.box(.2, 1.1, .9, side, -W / 2, 0, 4.05, group); kit.box(.2, 1.1, D * .45, side, W / 2, 0, D * .275, group);
+  // The way out in the left wall, from z0 to z1: a door on its hinge, or in the garage a door that rolls up on to a drum, with the daylight outside.
+  const z0 = garage ? 1.95 : 2.395, z1 = garage ? 4.05 : 3.6; kit.box(.2, 1.1, z0 - .445, side, -W / 2, 0, (z0 + .445) / 2, group); kit.box(.2, 1.1, 4.5 - z1, side, -W / 2, 0, (4.5 + z1) / 2, group); kit.box(.2, 1.1, D * .45, side, W / 2, 0, D * .275, group);
   if (stripe) { kit.box(W, .35, .04, stripe, 0, 1.2, -D / 2 + .12, group); for (const s of [-1, 1]) kit.box(.04, .35, D * .55, stripe, s * (W / 2 - .12), 1.2, -D * .225, group); }
-  kit.box(.26, 2.3, .14, trim, -W / 2, 0, 2.38, group); kit.box(.26, 2.3, .14, trim, -W / 2, 0, 3.62, group); kit.box(.26, .16, 1.38, trim, -W / 2, 2.25, 3, group);
-  const exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
-  kit.box(1.1, 2.2, .1, doorCol, .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor);
+  for (const z of garage ? [z0, z1] : [2.38, 3.62]) kit.box(.26, 2.3, .14, trim, -W / 2, 0, z, group); if (!garage) kit.box(.26, .16, 1.38, trim, -W / 2, 2.25, 3, group);
+  let exitDoor;
+  if (garage) {
+    exitDoor = kit.rollDoor(group, z1 - z0 - .14, 2.1, { x: -W / 2, z: (z0 + z1) / 2, rot: Math.PI / 2, col: doorCol, drum: true });
+    kit.mesh(new T.PlaneGeometry(z1 - z0 - .1, 2.1), ctx.engine.indoors.view, -W / 2 - .09, 1.05, (z0 + z1) / 2, 1, 1, 1, group, false).rotation.y = Math.PI / 2;
+  } else {
+    exitDoor = new T.Group(); exitDoor.position.set(-W / 2, 0, 2.45); exitDoor.rotation.y = -Math.PI / 2; group.add(exitDoor);
+    kit.box(1.1, 2.2, .1, doorCol, .55, 0, 0, exitDoor); kit.ball(.06, '#d9b45a', .95, 1.05, .08, exitDoor);
+  }
   kit.box(W, .3, .25, trim, 0, 0, -D / 2 + .12, group);
   // A cornice along the top of the walls, skirting along the sides, a mat at the door, and a lamp hanging from above.
   kit.box(W, .14, .18, trim, 0, 3.86, -D / 2 + .1, group); for (const sx of [-1, 1]) { kit.box(.18, .14, D * .55, trim, sx * (W / 2 - .1), 3.86, -D * .225, group); kit.box(.12, .22, D * .55, trim, sx * (W / 2 - .12), 0, -D * .225, group); }
   kit.mesh(kit.G.box, kit.mat('#8a5a3b', { rough: 1 }), -6.1, .015, 3, 1, .02, 1.3, group, false);
-  hangLamp(ctx, 0, -.6, lampCol);
+  if (!garage) hangLamp(ctx, 0, -.6, lampCol); // (it would hang in front of the models)
   ctx.wall(-W / 2, -D / 2 - 1, W / 2, -D / 2 + .25); ctx.wall(-W / 2 - 1, -D / 2, -W / 2 + .25, D / 2); ctx.wall(W / 2 - .25, -D / 2, W / 2 + 1, D / 2);
-  ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, door: exitDoor, gesture: false, action: () => GAME.goOutside() });
+  ctx.thing({ id: 'out', x: -6, z: 3, r: 1.8, h: 1.2, sign: 'UT', emoji: '🚪', label: 'GÅ UT', cls: 'sky', obj: exitDoor, anim: false, ...(garage ? { pokes: [[exitDoor, 'roll']], gate: { front: { x: -5.7, z: 3 } }, enter: { x: -6.6, z: 3 } } : { door: exitDoor }), gesture: false, action: () => GAME.goOutside() });
   // Windows in the back wall, with the view outside (indoors.js).
   for (const [x, w = 2.2, h = 1.4] of windows) {
     const g = new T.Group(); group.add(g); 
@@ -626,7 +633,7 @@ const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'uni
 export const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
-    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', tiles: true, strips: .2, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#8d9399', stripe: '#ffd34d' }), D = R.D;
+    const { T, kit, group } = ctx, R = room(ctx, { floor: '#b4b8bc', tiles: true, strips: .2, wall: '#dfe2e4', side: '#d3d7da', trim: '#5a3d2b', doorCol: '#f3ede0', stripe: '#ffd34d', garage: true }), D = R.D;
     const s = ctx.sofia;
     // The turntable with the car on it.
     const TT = { x: 0, z: .5 }, table = new T.Group(); table.position.set(TT.x, 0, TT.z); group.add(table);
@@ -635,17 +642,18 @@ export const GARAGE_INSIDE = {
     ctx.collide(TT.x, TT.z, 2.6);
     ctx.prop(table, 'custom', { word: 'BIL', h: 1.8, r: 3.2, use: (p, fx) => { s.act('reach', .5); GAME.honk?.(); fx.emote(p, '✨'); } });
     // The pedestals: nine along the back, six down the right, and two in front (she steps up to those from behind).
-    const spots = [...Array.from({ length: 9 }, (_, i) => [-5.5 + i * 11.4 / 8, -3.55, 0]), ...[-2.3, -1.1, .1, 1.3, 2.5, 3.7].map(z => [5.9, z, -.8]), [2.2, 4, 0, true], [3.9, 4, 0, true]];
+    const spots = [...Array.from({ length: 9 }, (_, i) => [-5.6 + i * 10.6 / 8, -3.55, 0]), ...[-2, -.84, .32, 1.48, 2.64, 3.8].map(z => [5.95, z, -.8]), [.9, 4, 0, true], [2.6, 4, 0, true]];
     const peds = GARAGE_RIDES.map((id, i) => {
-      const [x, z, rot, front0] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
+      const [x, z, rot, front0] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped); // the name in front of it; in the row along the wall to the left of it, where the next model does not hide it
+      const sign = new T.Group(); if (rot) { sign.rotation.y = -rot; sign.position.set(-1.15, 0, -.45).applyAxisAngle(new T.Vector3(0, 1, 0), -rot); } ped.add(sign);
       kit.cyl(.56, .5, '#f4f1ea', 0, 0, 0, ped); kit.cyl(.6, .06, '#5a3d2b', 0, .5, 0, ped);
       const ring = kit.mesh(kit.G.torus, kit.mat('#ffd34d', { emissive: '#ffd34d' }), 0, .6, 0, .62, .62, .62, ped, false); ring.rotation.x = Math.PI / 2;
       const c = document.createElement('canvas'); c.width = 512; c.height = 200; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      const lab = kit.mesh(new T.PlaneGeometry(1.34, .53), new T.MeshBasicMaterial({ map: tex, transparent: true }), 0, .42, .72, 1, 1, 1, ped, false); lab.rotation.x = -.75;
-      kit.box(1.3, .3, .12, '#5a3d2b', 0, 0, .66, ped);
+      const lab = kit.mesh(new T.PlaneGeometry(1.28, .5), new T.MeshBasicMaterial({ map: tex, transparent: true }), 0, .37, .81, 1, 1, 1, sign, false); lab.rotation.x = -.75;
+      kit.box(1.24, .28, .12, '#5a3d2b', 0, 0, .72, sign);
       const stand = new T.Group(); stand.position.y = .56; ped.add(stand);
       ctx.collide(x, z, .62);
-      const front = front0 ? [x, z - 1.15] : rot ? [x - 1.15, z + .5] : [x, z + 1.15], P = { id, u, ped, ring, c, tex, stand, model: null, locked: null, at: { pos: ped.position, h: 2.1 } };
+      const front = front0 ? [x, z - 1.15] : rot ? [x - 2, z + .45] : [x, z + 1.15], P = { id, u, ped, ring, c, tex, stand, model: null, locked: null, at: { pos: ped.position, h: 2.1 } };
       ctx.thing({ id: 'ride_' + id, x: front[0], z: front[1], r: 1.3, h: 1.8, emoji: u.emoji, cls: 'sun', obj: ped, anim: 'squash', glow: .6,
         label: () => (SAVE.ride === id ? '✔️ ' : has(id) ? '' : '🔒 ') + u.name, action: () => GAME.chooseRide(id, P.at) });
       return P;

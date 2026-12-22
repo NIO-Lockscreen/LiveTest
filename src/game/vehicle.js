@@ -52,6 +52,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
     else if (r.seat) passenger(name, r.seat, S.sit || r.sit || 1.6, S.pose || 'seat');
     // Ludvig in the T. rex's mouth hangs in the LEFT corner (the model has him in the right): the drive's camera follows from behind on the left.
     if (name === 'trex') r.grip.position.x = -Math.abs(r.grip.position.x);
+    const k = kiwiPaint(T, name, r.group, logos.kiwi); r.skins = { ...r.skins, kiwi: [...(r.skins.kiwi || []), ...k.list] }; r.flag = k.flag;
     polish(T, r.group); r.weld = weld(T, r.group, { mix: () => false }); dress(r); return r;
   }
   function dress(r) { for (const [k, list] of Object.entries(r.skins)) for (const m of list) m.visible = k === skin; }
@@ -163,7 +164,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
       turn += (clamp(dh / Math.max(dt, .004) * (pos ? .55 : 0), -1, 1) - turn) * ease(6); roll += ((S.air || !S.wheels ? 1 : -1) * turn * S.lean - roll) * ease(5); pitch += ((gas * .06) - pitch) * ease(5);
       trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly, TALL[model] || 1.5); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
-      if (r) { r.lift = jy + fly; r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
+      if (r) { r.lift = jy + fly; r.update(dt, run, time, paint.color); r.weld.step(); if (r.flag?.group.visible) r.flag.update(dt, time, Math.min(1, run / 9), Math.min(1, cheer * 2)); } else cab.step();
       if (riding) { poseRider(dt, time, run); if (model === 'spider') girls.spider.girl.weld?.step(); }
       if (carrying) {
         if (model !== 'trex') setCarry(false);

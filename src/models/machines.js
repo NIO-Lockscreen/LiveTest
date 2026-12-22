@@ -43,7 +43,7 @@ export function createRocket(T,{logos={}}={}){
  const cone=new T.ConeGeometry(1,1,18,1,true);cone.translate(0,-.5,0);cone.rotateX(-Math.PI/2);cone.rotateY(Math.PI); // the wide end at 0, the tip towards +z
  const flames=[[0,Y,1.98,.4,1],[-.6,Y-.42,1.72,.13,.5],[.6,Y-.42,1.72,.13,.5]].flatMap(([x,y,z,r,k])=>[[outerM,1,1],[innerM,.6,.62]].map(([m,rr,ll])=>{const f=new T.Mesh(cone,m);f.position.set(x,y,z);f.renderOrder=3;body.add(f);return {f,r:r*rr,k:k*ll};}));
  const heat=glow(T,'#ff9a3d',2.6);heat.position.set(0,Y,2.4);body.add(heat);
- const skins=flankLogos(T,body,logos,{cy:Y,cz:0,rx:R,ry:R,rz:40,w:1.3,h:.4,y:Y-.34,z:.1});
+ const skins=flankLogos(T,body,logos,{cy:Y,cz:0,rx:R,ry:R,rz:40,w:1.3,h:.4,y:Y-.34,z:-.5});
  let boost=0;
  function update(dt,speed,time,colour){
   if(colour)paint.color.copy(colour);boost=Math.max(0,boost-dt*.8);

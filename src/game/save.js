@@ -81,6 +81,7 @@ export function loadSave() {
         friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { ...base.friends[k], ...((s.friends || {})[k] || {}) }])) });
       // (22 December 2026) As many as she likes may come along. Those who were left in the room as guests when only three could, come too.
       SAVE.party = [...new Set([...(SAVE.party || []), ...(Array.isArray(SAVE.guests) ? SAVE.guests : [])])].filter(k => FRIENDS[k] && SAVE.friends[k].met); delete SAVE.guests;
+      if (SAVE.ride === 'spider' && SAVE.colour === '#7b4cc2' && !SAVE.unlocked.col_LILLA) SAVE.colour = '#14171c'; // the spider is black now, unless she painted it purple herself
       // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
       if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
       SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 5) : [];

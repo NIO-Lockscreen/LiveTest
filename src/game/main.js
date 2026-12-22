@@ -40,7 +40,7 @@ let saidMorning = false, saidEvening = false, saidNight = false;
 // ---------- applying the unlocks to the car ----------
 // Each ride's own colours (as in the car game and the dream): changing ride puts them back, and the KIWI paint comes off; a paint
 // from the garage's shelf can be put on afterwards.
-const RIDE_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE, andebil: '#ffd63f', badeand: '#ffd21f' };
+const RIDE_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_BLACK, andebil: '#ffd63f', badeand: '#ffd21f' };
 function setRide(id) { SAVE.ride = id; SAVE.colour = RIDE_PAINT[id] || '#14171c'; SAVE.skin = null; }
 function applyCar() {
   vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
@@ -443,38 +443,47 @@ function throughDoor() {
   const s = engine.sofia; let best = null, bd = 3.5;
   for (const t of engine.things) { if (!(t.door || t.slide || t.pokes)) continue; const d = Math.hypot(t.x - s.pos.x, t.z - s.pos.z); if (d < bd) { bd = d; best = t; } }
   const dp = doorPoint(best); if (!dp) return;
-  if (best.door) engine.poke(best.door, 'open'); if (best.slide) engine.poke(best.slide, 'slideOpen'); for (const [o, k, opt] of best.pokes || []) engine.poke(o, k, opt);
-  const to = { x: s.pos.x, z: s.pos.z }, dx = to.x - dp.x, dz = to.z - dp.z, d = Math.hypot(dx, dz) || 1, back = Math.min(d, 1.1);
-  s.pos.set(to.x - dx / d * back, 0, to.z - dz / d * back); s.heading = Math.atan2(-dx, -dz); engine.party.reset(s.pos, s.heading + Math.PI);
-  engine.walkTo(to.x, to.z, null, .1, { direct: true });
+  if (best.door) engine.poke(best.door, 'open'); if (best.slide) engine.poke(best.slide, 'slideOpen'); for (const [o, k, opt] of best.pokes || []) engine.poke(o, k, best.gate ? { dur: 3.6, up: .001, down: .36 } : opt); // the garage door is up already, and comes down behind her
+  const to = { x: s.pos.x, z: s.pos.z }, dx = to.x - dp.x, dz = to.z - dp.z, d = Math.hypot(dx, dz) || 1, back = Math.min(d, best.gate ? 2.6 : 1.1), box = best.gate?.box; s.heading = Math.atan2(-dx, -dz);
+  if (box) { engine.party.reset(s.pos, s.heading + Math.PI); box.open = true; setTimeout(() => { box.open = false; }, 6000); } // out of the garage, under the door; the friends wait outside
+  s.pos.set(to.x - dx / d * back, 0, to.z - dz / d * back); if (!box) engine.party.reset(s.pos, s.heading + Math.PI);
+  engine.walkTo(to.x, to.z, () => { if (box) box.open = false; }, .1, { direct: true });
+}
+// In or out by the garage door: it takes a good second to roll up. She goes up to it, and when it is high enough in under it. (It waits for the door and
+// for her, however slowly the game runs, but never for long.)
+async function underGate(t) {
+  const s = engine.sofia, { x, z } = t.gate.front, door = t.pokes[0][0].userData, till = async (ok, ms) => { const t0 = performance.now(); while (!ok() && performance.now() - t0 < ms) await new Promise(requestAnimationFrame); };
+  sfx.roll(); engine.dolly(1, .62, 1500, 1, t.gate.box ? .5 : 1); engine.walkTo(x + clamp(s.pos.x - x, -.8, .8), z, null, .2, { direct: true });
+  await till(() => door.up > .8, 2600); if (t.gate.box) t.gate.box.open = true; engine.walkTo(t.enter.x, t.enter.z, null, .2, { direct: true });
+  await till(() => Math.hypot(s.pos.x - t.enter.x, s.pos.z - t.enter.z) < (t.gate.box ? 1.5 : .6), 1400);
 }
 // Through the door: the camera follows her in, the picture closes round her, and opens on the other side with the camera close to her, drawing back
 // to show the new room (or the town) as she walks out of the doorway.
-async function intoRoom(enter, hinge = false) {
-  engine.dolly(1, .5, 900); await wait(420);
-  await ui.fade(() => { enter(); engine.dolly(.5, .5, 1); throughDoor(); if (hinge) sfx.shut(); }, () => engine.dolly(.5, 1, 1100));
+async function intoRoom(enter, hinge = false, gate = null) {
+  if (gate) await underGate(gate); else { engine.dolly(1, .5, 900); await wait(420); }
+  await ui.fade(() => { enter(); const low = gate && !gate.gate.box ? .5 : 1; engine.dolly(.5, .5, 1, low); throughDoor(); if (hinge) sfx.shut(); }, () => engine.dolly(.5, 1, gate ? 1900 : 1100, gate && !gate.gate.box ? .5 : 1, 1));
 }
 GAME.goIn = async def => {
   if (busy || doorBusy) return;
   if (isNight() && def.outer !== 'hjem') return closedNow();
   doorBusy = true; engine.setInput(false);
-  const lu = engine.lastUsed; (lu?.slide ? sfx.slide : lu?.pokes ? sfx.roll : sfx.door)(); // sliding glass, the garage door, or a door on its hinge
-  const dp = doorPoint(lu); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true }); // into the doorway as the door opens
+  const lu = engine.lastUsed, gate = lu?.gate ? lu : null; if (!gate) (lu?.slide ? sfx.slide : sfx.door)(); // sliding glass, or a door on its hinge (the garage door: underGate)
+  const dp = doorPoint(lu); if (dp && !gate) engine.walkTo(dp.x, dp.z, null, .2, { direct: true }); // into the doorway as the door opens
   // Going in to Ludvig: he comes in with her (and so he is with her afterwards, to come home with her).
   if (def.outer === 'ludvig' && !SAVE.party.includes('ludvig') && !isNight()) {
     const L = engine.npcs.find(n => n.id === 'ludvig');
     if (L) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
   }
-  await intoRoom(() => enterPlace(def), !lu?.slide && !lu?.pokes);
+  await intoRoom(() => enterPlace(def), !lu?.slide && !gate, gate);
   doorBusy = false; engine.setInput(true);
   if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
 };
 GAME.goInside = () => GAME.goIn(HOUSE);
 GAME.goOutside = async () => {
   if (busy || doorBusy) return;
-  doorBusy = true; sfx.door(); engine.setInput(false);
-  const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true });
-  const from = engine.level; await intoRoom(() => enterPlace(place, from?.exitAt || 'exit'), true);
+  const gate = engine.lastUsed?.gate && engine.things.includes(engine.lastUsed) ? engine.lastUsed : null; doorBusy = true; if (!gate) sfx.door(); engine.setInput(false);
+  const dp = doorPoint(engine.lastUsed); if (dp && !gate) engine.walkTo(dp.x, dp.z, null, .2, { direct: true });
+  const from = engine.level; await intoRoom(() => enterPlace(place, from?.exitAt || 'exit'), !gate, gate);
   doorBusy = false; engine.setInput(true);
 };
 
@@ -651,6 +660,8 @@ GAME.showModel = (id, locked = false) => {
   if (m) { const w = weld(T, m.group, { mix: k => locked || !k.envMap && id !== 'car' }), tick = m.tick; m.tick = locked ? null : (dt, time) => { tick(dt, time); w.step(); }; } // few meshes, for there are fifteen of them in the room; a grey one stands still
   return m;
 };
+// What one sees of it from the drive (garage-view.js): her ride in its paint, the rides' own colours, which of them she has, and the paints on the shelf.
+GAME.garageLook = () => { const ride = has(SAVE.ride) ? SAVE.ride : 'car', kiwi = SAVE.skin === 'kiwi' && has('kiwi'); return { ride, colour: kiwi ? '#5fae36' : SAVE.colour === 'rainbow' ? '#e5373a' : SAVE.colour, paint: id => RIDE_PAINT[id], mine: has, tins: [...CAR_COLOURS.map(([, hex]) => hex === 'rainbow' ? '#b98cf0' : hex), '#5fae36'] }; };
 GAME.garage = () => {
   let tab = 'ride';
   ui.panel('GARASJEN', (body) => {
@@ -761,7 +772,7 @@ GAME.bed = async () => {
 // The dream (Sofiatur's dream.js, itself from the bedtime in her space game): when she has fallen asleep, Z's rise from the pillow and a
 // bubble of night sky swells over her, with her car, a rainbow, the friends she has met and the rides she has unlocked floating in it,
 // three at a time, and a comet now and then. Tap one in the dream and its name is said; tap the comet for a sparkle.
-const DREAM_PAINT = { andebil: '#ffd63f', badeand: '#ffd21f', sleigh: '#c62828', pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const DREAM_PAINT = { andebil: '#ffd63f', badeand: '#ffd21f', sleigh: '#c62828', pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_BLACK };
 const DREAM_RIDES = { andebil: createDucklingCar, badeand: createRubberDuck, sleigh: createSleigh, pram: createPram, tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
 // A model fitted to a metre, standing on y = 0, turning in its holder (as inside.js does it in Sofiatur).
 function fitted(group, tick) {

@@ -5,14 +5,14 @@
 import { el, clamp, wait, pick } from './util.js';
 
 // The house and the garage (also seen at the end of the drive home).
-function homeFacade(kit, T, g) {
+function homeFacade(kit, T, g, view = false) {
   const H = kit.house(g, { x: 0, z: -6.2, w: 9, d: 6.5, h: 3.4, wall: '#5a3d2b', roof: '#585d66', trim: '#fbf7ee', door: '#2a2f33', windows: 2, roofH: 2.1 });
-  const garage = kit.house(g, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 2.8, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2 });
-  garage.hinge.visible = false;
-  // The garage door rolls up (poke 'roll'): a grey door with ribs.
-  const gd = new T.Group(); gd.position.set(7.2, 0, -3.35); g.add(gd);
-  kit.box(3.4, 2.3, .1, '#8d9399', 0, 0, 0, gd); for (let i = 0; i < 6; i++) kit.box(3.4, .04, .12, '#71777d', 0, .3 + i * .36, .02, gd);
-  kit.box(3.5, 2.35, .05, '#2b2f33', 7.2, 0, -3.42, g);
+  // The garage: an opening with a white frame, and a door that rolls up behind the lintel (poke 'roll'). At home (view) one sees into it then, and it
+  // looks like the room she goes into (garage-view.js); nothing of that is drawn while the door is shut.
+  const DEEP = -3.56, garage = kit.house(g, { x: 7.2, z: -6.4, w: 4.6, d: 6, h: 3, wall: '#5a3d2b', roof: '#585d66', windows: 0, chimney: false, roofH: 1.2, gate: { w: 3.5, h: 2.5 } });
+  for (const s of [-1, 1]) kit.box(.16, 2.5, .22, '#fbf7ee', 7.2 + s * 1.75, 0, -3.42, g); kit.box(3.82, .16, .22, '#fbf7ee', 7.2, 2.5, -3.42, g);
+  const gd = kit.rollDoor(g, 3.4, 2.5, { x: 7.2, z: -3.5 }), roll = gd.userData.roll;
+  if (view) { const inside = garageView(T, { w: 4.26, h: 2.78, ...GAME.garageLook() }); inside.position.set(7.2, 0, DEEP); inside.visible = false; g.add(inside); gd.userData.roll = k => { roll(k); inside.visible = k > .001; if (inside.visible) inside.material.color.set(SAVE.t > .72 ? '#ffe6c4' : '#ffffff'); }; } // (in the evening by lamplight)
   return { H, garage, gd };
 }
 
@@ -57,8 +57,8 @@ export const HOME = {
     const { T, kit, group } = ctx, D = decorate(ctx);
     kit.ground(group, { color: '#86c266', color2: '#a2d27b', ...this.ground });
     kit.streets(group, this.ground.street);
-    const { H, garage, gd } = homeFacade(kit, T, group);
-    ctx.wall(-4.5, -9.45, 4.5, -2.95); ctx.wall(4.9, -9.4, 9.5, -3.3);
+    const { H, garage, gd } = homeFacade(kit, T, group, true);
+    ctx.wall(-4.5, -9.45, 4.5, -2.95); const gate = ctx.wall(4.9, -9.4, 9.5, -3.3);
     const { stones, ball, gift } = homeGarden(kit, T, group, D);
     if (gift) { ctx.collide(-2.5, 3.3, 1); ctx.thing({ id: 'gave', x: -2.5, z: 3.3, r: 2.2, h: 1.9, sign: 'GAVE', emoji: '🎁', label: 'ÅPNE', cls: 'pink', obj: gift.group, anim: 'none', when: () => !has('sleigh'), action: () => GAME.openPresent(gift) }); }
     let hopT = 2;
@@ -68,7 +68,7 @@ export const HOME = {
     const mb = kit.mailbox(group, -3.2, 9.3, 0); ctx.collide(-3.2, 9.3, .4);
     ctx.thing({ id: 'post', x: -3.2, z: 9.3, r: 2, h: 1.6, sign: 'POSTKASSE', emoji: '💌', label: 'POST', cls: 'pink', obj: mb.group, action: () => GAME.mailbox() });
     ctx.thing({ id: 'door', x: H.door.x, z: H.door.z - .4, r: 1.8, h: 2.4, sign: 'DØR', emoji: '🚪', label: 'GÅ INN', cls: 'sky', obj: H.group, anim: false, door: H.hinge, action: () => GAME.goIn(HOUSE) });
-    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], enter: { x: 7.2, z: -3.3 }, action: () => GAME.goIn(GARAGE_INSIDE) });
+    ctx.thing({ id: 'garage', x: 7.2, z: -2.6, r: 2.2, h: 2.6, sign: 'GARASJE', emoji: '🔧', label: 'GARASJE', cls: 'mint', obj: garage.group, anim: false, pokes: [[gd, 'roll']], gate: { box: gate, front: { x: 7.2, z: -2.3 } }, enter: { x: 7.2, z: -4.05 }, action: () => GAME.goIn(GARAGE_INSIDE) });
     ctx.prop(stones, 'thing', { word: 'MUR', x: -6, z: 10.2, h: .8, r: 1.6, anim: 'none', sound: 'tap', icon: '🐌', spread: true });
     // Pusen the cat lives here.
     if (!SAVE.party.includes('pusen')) ctx.npc('pusen', -3.5, 0, { wander: 3.5, talk: n => GAME.talkFriend('pusen', n) });

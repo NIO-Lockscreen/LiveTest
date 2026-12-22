@@ -87,7 +87,7 @@ export function createET5(T){
  // Secret KIWI paint (unlocked by parking at KIWI Dalgård): the shop's logo on both front doors, hidden until chosen.
  const kiwi=[];{const c=document.createElement('canvas');c.width=512;c.height=160;const q=c.getContext('2d');q.clearRect(0,0,512,160);q.fillStyle='#1f2424';q.beginPath();q.roundRect?.(6,10,500,140,34);if(!q.roundRect)q.rect(6,10,500,140);q.fill();
   q.fillStyle='#8dc63f';q.font='900 104px Arial';q.textAlign='center';q.textBaseline='middle';q.fillText('KIWI',210,84);q.fillStyle='#ffffff';q.font='bold 32px Arial';q.fillText('mini',420,62);q.fillText('pris',420,104);
-  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tx,transparent:true,side:T.FrontSide});
+  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tx,transparent:true,side:T.FrontSide});m.name='KIWI';
   for(const side of [-1,1]){const o=new T.Mesh(new T.PlaneGeometry(1.25,.39),m);o.position.set(side*.99,.6,.12);o.rotation.y=side*Math.PI/2;o.visible=false;car.add(o);kiwi.push(o);}}
  // The yellow cab (5 October 2026, unlocked by visiting KIWI, Ludvig, Dalgård ishall, Rema 1000 and the kindergarten): a lit TAXI sign on the roof, a black-and-white
  // checker band along both sides and TAXI on the front doors. Hidden until world.js shows it with the taxi. Choosing the taxi paints it yellow (game.js), but it takes

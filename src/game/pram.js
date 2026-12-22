@@ -58,7 +58,7 @@ export function createPram(T, { logos = {} } = {}) {
   const seat = new T.Group(); seat.position.set(0, .46, .15); body.add(seat);
   // The KIWI logo on both sides of the basket.
   const kiwi = [];
-  if (logos.kiwi) for (const s of [-1, 1]) { const o = add(new T.PlaneGeometry(1.4, .44), logos.kiwi, s * 1.07, .25, -.2, body); o.rotation.y = s * Math.PI / 2; o.visible = false; kiwi.push(o); }
+  if (logos.kiwi) for (const s of [-1, 1]) { const o = add(new T.PlaneGeometry(1.4, .44), logos.kiwi, s * 1.07, .19, -.2, body); o.rotation.y = s * Math.PI / 2; o.visible = false; kiwi.push(o); }
   let coo = 0;
   function update(dt, speed = 0, time = 0, colour = null) {
     if (colour) paint.color.copy(colour);
