@@ -485,6 +485,28 @@ const PARTS = {
     const seen = await S(async () => { const { ctx } = window.sofiaby.audioOut(), wait = () => new Promise(r => setTimeout(r, 700)), show = h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }; show(true); await wait(); const a = ctx.state; show(false); await wait(); delete document.hidden; return [a, ctx.state]; });
     check(seen[0] === 'suspended' && seen[1] === 'running', `the sound stops when the game is out of sight, and comes back (${seen.join(', ')})`);
   } },
+  // Brushing teeth: with a real finger, and children who brush in other ways. However she does it, she gets there, and sooner if she finds the teeth.
+  teeth: { async run({ page, S, shot, check }) {
+    await S(() => { const s = window.sofiaby; s.SAVE.t = .1; s.enterPlace(s.HOUSE); s.engine.setDrawing(false); s.engine.sofia.pos.set(s.engine.info.sinkPos.x, 0, s.engine.info.sinkPos.z + .7); s.GAME.brush(); });
+    await page.waitForSelector('#teethWrap:not(.hidden)', { timeout: 20000 });
+    const at = (u, v) => S(([u, v]) => { const l = window.sofiaby.toothGame.layout(); return [l.cx + u * l.a, l.cy + v * l.b]; }, [u, v]), step = (s, ms) => page.waitForFunction(s => window.sofiaby.toothGame.step === s, s, { timeout: ms }).then(() => true, () => false);
+    const tube = await S(() => { const t = window.sofiaby.toothGame.layout().tube; return [t.x, t.y]; }); await page.mouse.click(...tube); check(await step('brush', 15000), 'a tap on the tube puts toothpaste on the brush');
+    // She only ever scrubs one tooth on the left: the foam cleans the others for her, and the handle does not cover the mouth.
+    const [x, y] = await at(-.52, -.42); await page.mouse.move(x, y); await page.mouse.down(); let i = 0, side = 1; const t0 = Date.now();
+    while (Date.now() - t0 < 70000 && await S(() => window.sofiaby.toothGame.step === 'brush')) { await page.mouse.move(x + 22 * Math.sin(i++), y + 4 * Math.cos(i * .7)); await page.waitForTimeout(25); if (i === 60) side = await S(() => window.sofiaby.toothGame.brush.side); if (i === 200) await shot('09-teeth'); }
+    await page.mouse.up(); check(await S(() => window.sofiaby.toothGame.step === 'rinse'), `scrubbing only one tooth, she still gets them all clean (${((Date.now() - t0) / 1000).toFixed(0)} s)`); check(side < -.8, 'on the left side the handle points to the left, out of the way');
+    await page.waitForTimeout(900); await page.mouse.click(...await S(() => { const c = window.sofiaby.toothGame.layout().cup; return [c.x, c.y - c.h * .5]; }));
+    check(await page.waitForFunction(() => window.sofiaby.SAVE.brushedMorning && document.getElementById('teethWrap').classList.contains('hidden'), null, { timeout: 20000 }).then(() => true, () => false) && await S(() => window.sofiaby.SAVE.streak === 1), 'then she rinses, smiles, and it counts');
+    // Other ways to brush, stepped by hand (60 steps a second): seconds until all are clean.
+    const r = await S(() => {
+      const g = window.sofiaby.toothGame, out = {}; document.getElementById('teethWrap').classList.remove('hidden');
+      const ways = { well: t => [-.85 + 1.7 * (t % 5 / 5) + .06 * Math.sin(t * 14), Math.floor(t / 5) % 2 ? .62 : -.5], top: t => [Math.sin(t * 3) * .85, -.45], tongue: t => [Math.sin(t * 3) * .3, .1], still: t => [((Math.floor(t / 3) * .37) % 1) * 1.7 - .85, Math.floor(t / 3) % 2 ? .55 : -.45] };
+      for (const [k, way] of Object.entries(ways)) { g.start({ loop: false, seed: 7 }); const l = g.layout(); g.press(l.tube.x, l.tube.y); while (g.step === 'paste') g.update(1 / 60); g.release(); let t = 0, most = 0, last = 0; const p0 = way(0); g.press(l.cx + p0[0] * l.a, l.cy + p0[1] * l.b);
+        while (g.step === 'brush' && t < 120) { t += 1 / 60; const p = way(t); g.move(l.cx + p[0] * l.a, l.cy + p[1] * l.b); g.update(1 / 60); const rest = g.total() - g.cleanCount(); if (rest <= 3 && rest > 0) { most = Math.max(most, rest); if (g.hints.length !== rest) last++; } } out[k] = { t: Math.round(t), most, last }; }
+      g.stop(); document.getElementById('teethWrap').classList.add('hidden'); return out; });
+    check(r.well.t < 14 && r.top.t < 35 && r.tongue.t < 35 && r.still.t < 35, `brushing well is quickest, and nobody is stuck (well ${r.well.t} s, only the top ${r.top.t} s, on the tongue ${r.tongue.t} s, holding still ${r.still.t} s)`);
+    check(Object.values(r).every(q => !q.last), 'the last three teeth are pointed out');
+  } },
   // The boombox, teeth and the night
   bed: { async run({ page, S, shot, check, errors, begin }) {
     // The boombox: at 12 stars it turns up at home; switched on, everyone squish-bounces to the beat, in another place too; bed, and it stops.
@@ -649,15 +671,18 @@ const PARTS = {
     await page.waitForFunction(() => { const h = document.getElementById('drivehud'); return h && !h.classList.contains('hidden'); }, null, { timeout: 20000 });
     const across = () => S(() => { const s = window.sofiaby, c = s.vehicle.position; return s.engine.screen(c.x, 1, c.z).x / innerWidth; }), press = sel => S(q => document.querySelector(q).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), sel);
     check(await page.waitForFunction(() => window.sofiaby.ambience.motor === 'ev' && window.sofiaby.soundtrack.theme === 'veien', null, { timeout: 15000 }).then(() => true, () => false), 'the car hums as it drives, to the road\'s own tune');
-    await page.mouse.move(1080, 300); await page.mouse.down(); await page.waitForTimeout(1100); const right = await across(); await shot('06-drive'); await page.mouse.move(100, 300); await page.waitForTimeout(1400); const left = await across(); await page.mouse.up();
+    await page.mouse.move(1080, 300); await page.mouse.down(); await page.waitForTimeout(1100); const right = await across(); await shot('06-drive'); await S(() => window.sofiaby.engine.setDrawing(false)); await page.mouse.move(100, 300); await page.waitForTimeout(1400); const left = await across(); await page.mouse.up();
     check(right - left > .04, `the car goes where her finger is (right ${right.toFixed(2)}, left ${left.toFixed(2)})`);
     // The treats she runs into fill the ring round SUPER. Then SUPER lifts the car off the road.
-    let flew = 0, hopped = 0, full = false; const t0 = Date.now();
+    // (The page itself watches the ring and taps SUPER as soon as it is full, as her finger would: from out here a tap may come seconds late.)
+    await S(() => { const s = window.sofiaby, q = document.querySelector('#drivehud .super'), W = window.__drive = { flew: 0, hopped: 0, full: false }; const id = setInterval(() => { const v = s.vehicle; if (s.SAVE.visits.kiwi) return clearInterval(id); if (v.powered) W.flew = Math.max(W.flew, v.air); else W.hopped = Math.max(W.hopped, v.air); if (q.classList.contains('full')) { W.full = true; if (!v.powered && W.hopped > .3) q.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9 })); } }, 50); });
+    const t0 = Date.now();
     while (Date.now() - t0 < 45000 && !await S(() => window.sofiaby.SAVE.visits.kiwi === 1)) {
-      const now = await S(() => ({ full: document.querySelector('#drivehud .super').classList.contains('full'), hud: !document.getElementById('drivehud').classList.contains('hidden'), air: window.sofiaby.vehicle.air, power: window.sofiaby.vehicle.powered }));
-      if (now.power) flew = Math.max(flew, now.air); else hopped = Math.max(hopped, now.air); full ||= now.full;
-      if (now.hud && !now.power) await press(now.full && hopped > .3 ? '#drivehud .super' : '#drivehud .jump'); const x = Math.floor((Date.now() - t0) / 900) % 2 ? 380 : 800; await page.mouse.move(x, 300); await page.mouse.down(); await page.mouse.move(x + 2, 300); await page.waitForTimeout(90); if (now.power && now.air > 2) await shot('06-super'); await page.mouse.up();
+      const now = await S(() => ({ hud: !document.getElementById('drivehud').classList.contains('hidden'), air: window.sofiaby.vehicle.air, power: window.sofiaby.vehicle.powered }));
+      if (now.hud && !now.power) await press('#drivehud .jump'); const x = Math.floor((Date.now() - t0) / 900) % 2 ? 380 : 800; await page.mouse.move(x, 300); await page.mouse.down(); await page.mouse.move(x + 2, 300); await page.waitForTimeout(90);
+      if (now.power && now.air > 2) { await S(() => window.sofiaby.engine.setDrawing(true)); await shot('06-super'); await S(() => window.sofiaby.engine.setDrawing(false)); } await page.mouse.up();
     }
+    const { flew, hopped, full } = await S(() => { window.sofiaby.engine.setDrawing(true); return window.__drive; });
     check(hopped > .3, 'HOPP lifts the car a little'); check(full, 'the treats fill the ring round SUPER'); check(flew > 2, `SUPER makes the car fly (${flew.toFixed(1)} m up)`);
     await page.waitForTimeout(1500);
     await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.kiwi, null, { timeout: 8000 }).catch(() => { });

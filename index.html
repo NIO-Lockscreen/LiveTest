@@ -2034,13 +2034,13 @@ const __m_models_teeth_js=(function(){
    in the foam), rinsing (tap the cup), and a big smile with shining teeth. It cannot be lost: there is no clock, and the voice helps along the way.
    Brushing well means every tooth, the back ones too: each tooth needs a few seconds of brushing, and too fast does not clean faster. */
 // Two new teeth (24 November 2026): Sofia has lost her two lower front teeth, and the grown-up ones are on their way. On 24 November 2026 they were 5 % out.
-// They grow as real ones do: a permanent tooth comes up about 4 mm in 14 weeks (0.04 mm a day), and a lower front tooth's crown is about 9 mm, so 0.44 % more
-// each real day (counted in whole days on the device's own calendar), fully out about seven months later, at the end of June 2027. Until they are 40 % out
-// they are too small to brush: no plaque, no germ, and they are not counted among the teeth to clean.
-const NEW_TEETH={from:[2026,10,24],start:.05,perDay:.04/9,brush:.4};
+// On 22 December 2026 they were about 20 % out in real life. The game shows a little more, 30 %, so that they are easy to see, and goes on from there at her own
+// pace, 15 % in those 28 days: 0.54 % more each real day (counted in whole days on the device's own calendar), fully out at the beginning of May 2027. Until
+// they are 40 % out (around 10 January) they are too small to brush: no plaque, no germ, and they are not counted among the teeth to clean.
+const NEW_TEETH={from:[2026,11,22],start:.3,perDay:.15/28,brush:.4};
 function newToothGrowth(date=new Date()){const days=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(...NEW_TEETH.from))/864e5);
  return Math.max(NEW_TEETH.start,Math.min(1,NEW_TEETH.start+days*NEW_TEETH.perDay));}
-function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()=>{},reduced=()=>false,insets=()=>({top:0,bottom:0}),skin='#f6d1a8',hair='#77523c',growth=()=>newToothGrowth(),rate=.16,cap=.3,reach=.2,doneAfter=3.4}={}){
+function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()=>{},reduced=()=>false,insets=()=>({top:0,bottom:0}),skin='#f6d1a8',hair='#77523c',growth=()=>newToothGrowth(),rate=.16,cap=.3,reach=.2,doneAfter=3.4,enough=.02,help=null}={}){
  // The eight teeth of each row that show from the front, from the viewer's left: first molar, canine, the two incisors, and the same again.
  // u: the middle of the tooth across the mouth (−1..1 of its half width); w: width (of the half width); h: height (of the half height).
  const ROW=[['molar',.724,.21],['canine',.517,.165],['lateral',.327,.176],['central',.114,.209]];
@@ -2051,9 +2051,12 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
  // RATE: how much one tooth-width of brushing cleans; CAP: the most a tooth can be cleaned in a second (so it takes about four seconds of brushing each).
  // (27 November 2026, Sofiaby) rate, cap, reach and doneAfter can be set by the game around it: Sofiaby brushes twice a day and wants it quicker.
  // The defaults are the old values, so the car game and the space game brush as before.
+ // (22 December 2026, Sofiaby) enough: how little dirt still counts as clean. help: {from, full}, seconds of brushing: from then on it gets easier and
+ // easier, so that nobody is stuck looking for the last bit. The brush cleans faster, reaches further, works even when it is held still, and the foam
+ // cleans the nearest tooth that is left, wherever in the mouth she brushes. Without it (the default) every tooth has to be found.
  const RATE=rate,CAP=cap,REACH=reach,GERMS=['#7fcf5c','#a873e6','#f39a4a','#5cc6d8'];
  let step='idle',time=0,stepTime=0,seed=1,running=false,raf=0,last=0;
- let squeeze=-1,rinse=-1,smile=0,popped=0,lastTalk=-9,lastClean=0,hintTalk=-9,hint=null,half=false,missed=0,scrubSound=0,doneSent=false,brushOut=0;
+ let squeeze=-1,rinse=-1,smile=0,popped=0,lastTalk=-9,lastClean=0,hintTalk=-9,hints=[],half=false,helped=false,away=0,lastAsk=0,missed=0,scrubSound=0,doneSent=false,brushOut=0;
  // The brush: where its head is, whether a finger holds it, how much toothpaste is on it, which way the handle points (side −1 left .. 1 right) and
  // which way the bristles face (flip 1 up .. −1 down). scrub: how far it has moved since the last frame. move: a flight from one place to another.
  const brush={x:0,y:0,held:false,paste:0,side:1,flip:1,scrub:0,move:null,inCup:true};
@@ -2072,9 +2075,10 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   if(t.row==='up')return {x,y:topY(l,t.u)+l.gum*.45,w,h};return {x,y:botY(l,t.u)-l.gum*.45-h,w,h};}
  const centre=(l,t)=>{const r=rect(l,t);return {x:r.x+r.w/2,y:t.row==='up'?r.y+r.h*.58:r.y+r.h*.42};};
  // ---- The steps ----
- function setStep(s){step=s;stepTime=0;hint=null;onStep(s);}
+ function setStep(s){step=s;stepTime=0;hints=[];lastAsk=time;onStep(s);}
+ const easier=()=>help&&step==='brush'?clamp((stepTime-help.from)/Math.max(1,help.full-help.from),0,1):0;
  function talk(text,force=false){if(!force&&time-lastTalk<2.6)return;lastTalk=time;say(text);}
- function start(opts={}){measure();seed=(seed+(opts.seed??Math.floor(Math.random()*1e6)))>>>0||1;const g=Math.max(0,Math.min(1,opts.growth??growth()));time=0;squeeze=-1;rinse=-1;smile=0;popped=0;lastTalk=-9;lastClean=0;hintTalk=-9;half=false;missed=0;scrubSound=0;doneSent=false;brushOut=0;
+ function start(opts={}){measure();seed=(seed+(opts.seed??Math.floor(Math.random()*1e6)))>>>0||1;const g=Math.max(0,Math.min(1,opts.growth??growth()));time=0;squeeze=-1;rinse=-1;smile=0;popped=0;lastTalk=-9;lastClean=0;hintTalk=-9;half=false;helped=false;away=0;missed=0;scrubSound=0;doneSent=false;brushOut=0;
   foam.length=sparks.length=flying.length=0;Object.assign(brush,{held:false,paste:0,side:1,flip:1,scrub:0,move:null,inCup:true,up:false});
   for(const t of teeth){t.grow=t.isNew?g:1;t.dirt=!counts(t)?0:clamp((t.kind==='molar'?1:t.kind==='canine'?.86:.74)+(rnd()-.5)*.16,.6,1);t.clean=false;t.shine=-9;t.germ=null;
    t.spots=Array.from({length:3},()=>({x:.2+rnd()*.6,y:.25+rnd()*.55,r:.1+rnd()*.07,crumb:rnd()<.3?(rnd()<.5?'#86b84e':'#e58a44'):null}));}
@@ -2090,9 +2094,9 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
  // ---- Taps and the finger ----
  const near=(x,y,p,r)=>Math.hypot(x-p.x,y-p.y)<r;
  function press(x,y){if(step==='idle')return;const l=L();
-  if(step==='paste'){if(squeeze>=0){brush.held=true;brush.tx=x;brush.ty=y;return;}if(near(x,y,l.tube,l.a*.48)||near(x,y,{x:l.cup.x,y:l.cup.y-l.cup.h*.6},l.a*.42)||missed>=2){startPaste(l);return;}missed++;sound('tap');talk('Først tannkrem! Trykk på tuben.');return;}
+  if(step==='paste'){if(squeeze>=0){brush.held=true;brush.tx=x;brush.ty=y;return;}if(near(x,y,l.tube,l.a*.48)||near(x,y,{x:l.cup.x,y:l.cup.y-l.cup.h*.6},l.a*.42)||missed>=2||help&&stepTime>12){startPaste(l);return;}missed++;sound('tap');talk('Først tannkrem! Trykk på tuben.');return;}
   if(step==='brush'){brush.held=true;brush.tx=x;brush.ty=y;if(!(brush.move&&brush.move.lock))brush.move={from:{x:brush.x,y:brush.y},to:null,t:0,d:.08};return;}
-  if(step==='rinse'){if(rinse>=0)return;if(near(x,y,{x:l.cup.x,y:l.cup.y-l.cup.h*.4},l.a*.5)||missed>=2){startRinse();return;}missed++;sound('tap');talk('Trykk på koppen med vann!');return;}
+  if(step==='rinse'){if(rinse>=0)return;if(near(x,y,{x:l.cup.x,y:l.cup.y-l.cup.h*.4},l.a*.5)||missed>=2||help&&stepTime>12){startRinse();return;}missed++;sound('tap');talk('Trykk på koppen med vann!');return;}
   if(step==='done'){sound('ding',sparks.length%8);for(let i=0;i<5;i++)sparks.push({x:x+(rnd()-.5)*40,y:y+(rnd()-.5)*40,t:0,s:.5+rnd()*.6});}}
  function moveTo(x,y){if(!brush.held)return;if(step!=='brush'||(brush.move&&brush.move.lock)){brush.tx=x;brush.ty=y;return;}const l=L(),d=Math.min(Math.hypot(x-brush.tx,y-brush.ty),l.a*.3);brush.scrub+=d;brush.tx=x;brush.ty=y;}
  function release(){brush.held=false;}
@@ -2105,30 +2109,42 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,release);}
  // ---- Every frame ----
  function update(dt){measure();time+=dt;stepTime+=dt;const l=L(),calm=reduced();
+  away+=((step==='brush'?1:0)-away)*Math.min(1,dt*7); // while she brushes, the tube and the cup are out of the way (the cup hid a back tooth)
+  // She has not found the tube or the cup: the voice says it again.
+  if((step==='paste'&&squeeze<0||step==='rinse'&&rinse<0)&&time-lastAsk>8){lastAsk=time;talk(step==='paste'?'Trykk på tuben, så får du tannkrem.':'Trykk på koppen, så skyller vi munnen.',true);}
   // The brush: flying somewhere, following the finger, or waiting. Its handle points away from the middle of the mouth, its bristles towards the teeth.
   const home=cupBrush(l);
   if(brush.inCup){brush.x=home.x;brush.y=home.y;}
   else if(brush.move){const m=brush.move;m.t+=dt;const k=ease(Math.min(1,m.t/m.d)),to=m.to||{x:brush.tx,y:brush.ty};brush.x=mix(m.from.x,to.x,k);brush.y=mix(m.from.y,to.y,k)-Math.sin(k*Math.PI)*(m.to?l.a*.12:0);if(m.t>=m.d){brush.move=null;if(m.home)brush.inCup=true;else if(brush.held&&m.to&&step==='brush')brush.move={from:{x:brush.x,y:brush.y},to:null,t:0,d:.1};}}
   else if(brush.held){brush.x=brush.tx;brush.y=brush.ty;}
-  if(!brush.inCup){const want=brush.x<l.cx-l.a*.25?-1:brush.x>l.cx+l.a*.25?1:Math.sign(brush.side)||1; // the handle changes side only well past the middlebrush.side+=(want-brush.side)*Math.min(1,dt*9);
+  if(!brush.inCup){const want=brush.x<l.cx-l.a*.25?-1:brush.x>l.cx+l.a*.25?1:Math.sign(brush.side)||1; // the handle changes side only well past the middle
+   brush.side+=(want-brush.side)*Math.min(1,dt*9);
    const gap=(topY(l,0)+botY(l,0))/2+l.b*.12,face=brush.y>gap?-1:1;brush.flip+=(face-brush.flip)*Math.min(1,dt*12);}
   // Toothpaste: the brush flies to the tube, a ribbon of paste comes out onto the bristles, and the brush comes up to the mouth.
   if(squeeze>=0){squeeze+=dt;brush.paste=clamp((squeeze-.35)/.55,0,1);
    if(squeeze>=1.05&&!brush.move&&!brush.up&&step==='paste'){brush.up=true;brush.move={from:{x:brush.x,y:brush.y},to:{x:l.cx,y:(topY(l,0)+botY(l,0))/2+l.b*.05},t:0,d:.4,lock:true};}
    if(squeeze>=1.5&&step==='paste'){squeeze=-1;setStep('brush');lastClean=time;talk('Sånn! Nå pusser vi. Dra tannbørsten over alle tennene, både oppe og nede.',true);}}
   // Brushing: every tooth under the bristles gets cleaner the further the brush moves, up to CAP a second. Foam comes as it moves.
-  if(step==='brush'){const tip=bristles(l),reach=l.a*REACH,moved=brush.scrub;brush.scrub=0;let cleaned=0;
-   if(moved>0&&brush.held)for(const t of teeth){if(t.clean||!counts(t))continue;const r=rect(l,t),dx=Math.max(r.x-tip.x,0,tip.x-r.x-r.w),dy=Math.max(r.y-tip.y,0,tip.y-r.y-r.h);if(Math.hypot(dx,dy)>reach)continue;
-    const c=Math.min(moved/(t.w*l.a)*RATE,CAP*dt);t.dirt=Math.max(0,t.dirt-c);cleaned+=c;
-    if(t.germ&&!t.germ.gone&&t.dirt<.45)popGerm(l,t);
-    if(t.dirt<=.02){t.dirt=0;t.clean=true;t.shine=time;const n=cleanCount();sound('ding',n-1);const p=centre(l,t);for(let i=0;i<6;i++)sparks.push({x:p.x+(rnd()-.5)*t.w*l.a,y:p.y+(rnd()-.5)*t.h*l.b*.6,t:-i*.05,s:.4+rnd()*.5});}}
+  if(step==='brush'){const tip=bristles(l),h=easier(),reach=l.a*(REACH+.14*h),moved=Math.max(brush.scrub,help&&brush.held&&!brush.move?dt*l.a*(.08+.5*h):0);brush.scrub=0;let cleaned=0;
+   const left=teeth.filter(t=>!t.clean&&counts(t)),gap=t=>{const r=rect(l,t);return Math.hypot(Math.max(r.x-tip.x,0,tip.x-r.x-r.w),Math.max(r.y-tip.y,0,tip.y-r.y-r.h));};
+   const scour=(t,c)=>{t.dirt=Math.max(0,t.dirt-c);if(t.germ&&!t.germ.gone&&t.dirt<.45)popGerm(l,t);
+    if(t.dirt<=enough+.2*h){if(t.germ&&!t.germ.gone)popGerm(l,t);t.dirt=0;t.clean=true;t.shine=time;const n=cleanCount();sound('ding',n-1);const p=centre(l,t);for(let i=0;i<6;i++)sparks.push({x:p.x+(rnd()-.5)*t.w*l.a,y:p.y+(rnd()-.5)*t.h*l.b*.6,t:-i*.05,s:.4+rnd()*.5});}};
+   if(moved>0&&brush.held)for(const t of left){if(gap(t)>reach)continue;const c=Math.min(moved/(t.w*l.a)*RATE,CAP*dt)*(1+1.5*h);cleaned+=c;scour(t,c);}
+   if(cleaned>0)lastClean=time;
+   // The help: the foam finds the nearest tooth that is left. One at a time, so it still goes tooth by tooth, with a ding for each.
+   if(h>0&&moved>0&&brush.held){const t=left.filter(t=>!t.clean).sort((p,q)=>gap(p)-gap(q))[0];if(t){const c=Math.min(moved/(.2*l.a)*RATE,CAP*dt)*h,p=centre(l,t);cleaned+=c;scour(t,c);
+     if(foam.length<140&&rnd()<dt*22*(.3+h))foam.push({u:(p.x-l.cx)/l.a+(rnd()-.5)*t.w,v:(p.y-l.cy)/l.b+(rnd()-.5)*t.h,r:.016+rnd()*.03,life:0,max:2.5+rnd()*2,du:(rnd()-.5)*.02,dv:.01+rnd()*.02});}}
    if(moved>0&&brush.held&&brush.paste>0){const n=Math.min(4,Math.ceil(moved/(l.a*.06)));for(let i=0;i<n&&foam.length<140;i++)foam.push({u:(tip.x-l.cx)/l.a+(rnd()-.5)*.22,v:(tip.y-l.cy)/l.b+(rnd()-.5)*.25,r:.014+rnd()*.028,life:0,max:4.5+rnd()*4,du:(rnd()-.5)*.02,dv:.01+rnd()*.02});brush.paste=Math.max(.35,brush.paste-moved/(l.a*120));}
-   if(cleaned>0){lastClean=time;hint=null;scrubSound-=dt;if(scrubSound<=0){sound('scrub');scrubSound=.2;}}
-   const n=cleanCount();
+   if(cleaned>0){scrubSound-=dt;if(scrubSound<=0){sound('scrub');scrubSound=.2;}}
+   const n=cleanCount(),rest=left.filter(t=>!t.clean);
    if(!half&&n>=total()/2){half=true;talk('Kjempebra, Sofia! Husk tennene helt bak også.',true);}
-   // Stuck for a while: the dirtiest tooth left blinks, and the voice says so now and then.
-   if(time-lastClean>4.5&&n<total()){hint=teeth.filter(t=>!t.clean&&counts(t)).sort((p,q)=>q.dirt-p.dirt)[0];if(time-hintTalk>9){hintTalk=time;talk('Se der det blinker. Der er det litt igjen!',true);}}
-   if(n===total()){setStep('rinse');missed=0;brush.held=false;brush.move={from:{x:brush.x,y:brush.y},to:cupBrush(l),t:0,d:.5,lock:true,home:true};talk('Alle tennene er rene! Nå skyller vi munnen. Trykk på koppen.',true);}}
+   // Which teeth are left: the last three are always pointed out. Before that the dirtiest one, when the brush has not found any for a while; the same one
+   // until it is clean. And the voice says so now and then.
+   const lost=time-lastClean>(help?2.5:4.5);
+   if(rest.length<=3&&help)hints=rest;else if(!lost)hints=[];else if(!hints.length||hints[0].clean||hints.length>1)hints=rest.sort((p,q)=>q.dirt-p.dirt).slice(0,1);
+   if(lost&&n<total()&&time-hintTalk>9){hintTalk=time;talk('Se der det blinker. Der er det litt igjen!',true);}
+   else if(!helped&&h>.35&&brush.held&&n<total()&&time-lastTalk>=2.6){helped=true;talk('Nå hjelper skummet deg! Bare puss videre.');}
+   if(n===total()){setStep('rinse');missed=0;brush.held=false;brush.move={from:{x:brush.x,y:brush.y},to:cupBrush(l,0),t:0,d:.5,lock:true,home:true};talk('Alle tennene er rene! Nå skyller vi munnen. Trykk på koppen.',true);}}
   // Rinsing: the cup comes up to her mouth, the water swirls round and the foam goes with it.
   if(rinse>=0){rinse+=dt;if(rinse>.5)for(const f of foam)f.life=Math.max(f.life,f.max-.6);
    if(rinse>=1.9&&step==='rinse'){rinse=-1;setStep('done');sound('done');talk('Så rene og fine tenner! Du pusset kjempebra, Sofia!',true);for(const t of teeth)t.shine=time+rnd()*.6;}}
@@ -2142,9 +2158,9 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   const left=teeth.filter(q=>q.germ&&!q.germ.gone).length;talk(popped===1?'Hade, bakterie!':!left?'Alle bakteriene er borte!':left<=2?'Snart er alle borte!':popped%2?'Bort med deg, bakterie!':'Pling! Den ble med skummet.');}
  // Where the brush stands in the cup, and where its bristles touch.
  // The cup comes up to her mouth and tips while she rinses, with the brush in it.
- function cupPose(l){const c=l.cup;if(rinse<0)return {x:c.x,y:c.y,tilt:0};const k=ease(Math.min(1,rinse/.45))*(1-ease(clamp((rinse-1.45)/.45,0,1)));return {x:mix(c.x,l.cx+l.a*.55,k),y:mix(c.y,botY(l,.55)+c.h*.75,k),tilt:-.9*k};}
+ function cupPose(l,off=away){const c=l.cup;if(rinse<0)return {x:c.x,y:c.y+off*(H-c.y+c.h*1.3),tilt:0};const k=ease(Math.min(1,rinse/.45))*(1-ease(clamp((rinse-1.45)/.45,0,1)));return {x:mix(c.x,l.cx+l.a*.55,k),y:mix(c.y,botY(l,.55)+c.h*.75,k),tilt:-.9*k};}
  const turn=(p,a)=>({x:p.x*Math.cos(a)-p.y*Math.sin(a),y:p.x*Math.sin(a)+p.y*Math.cos(a)});
- function cupBrush(l){const c=cupPose(l),o=turn({x:-l.cup.r*.15,y:-l.cup.h-l.a*.2},c.tilt);return {x:c.x+o.x,y:c.y+o.y};}
+ function cupBrush(l,off){const c=cupPose(l,off),o=turn({x:-l.cup.r*.15,y:-l.cup.h-l.a*.2},c.tilt);return {x:c.x+o.x,y:c.y+o.y};}
  function axes(){if(brush.inCup||(brush.move&&brush.move.home)){const t=rinse>=0?cupPose(L()).tilt:0;return {d:turn({x:.18,y:.98},t),n:turn({x:-.98,y:.18},t),f:1};}const s=brush.side,len=Math.hypot(s,.3)||1,d={x:s/len,y:.3/len};let n={x:-d.y,y:d.x};if(n.y<0)n={x:-n.x,y:-n.y};return {d,n,f:brush.flip};}
  function bristles(l){const {f}=axes(),k=l.a*.11*.5+l.a*.06;return {x:brush.x,y:brush.y-Math.sign(f||1)*k};} // straight up or down from the brush, whichever way the handle points
  // ---- Drawing ----
@@ -2156,12 +2172,14 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   if(t.isNew&&t.grow<1){const bh=Math.min(r.h*.25,l.b*.025);for(let i=0;i<3;i++){const x0=r.x+rf+(r.w-2*rf)*i/3,x1=r.x+rf+(r.w-2*rf)*(i+1)/3;g.quadraticCurveTo((x0+x1)/2,free+s*bh*1.6,x1,free);}} // a new grown-up tooth has three little bumps on its edge
   if(t.kind==='molar'){g.lineTo(r.x+r.w*.45,free);g.quadraticCurveTo(r.x+r.w*.5,free-s*r.h*.06,r.x+r.w*.55,free);}
   g.lineTo(r.x+r.w-rf,free);g.quadraticCurveTo(r.x+r.w,free,r.x+r.w,free-s*rf);g.lineTo(r.x+r.w,root-s*r.h*.2);g.closePath();return r;}
- function drawTooth(g,l,t){const r=toothPath(g,l,t),up=t.row==='up',edge=Math.abs(t.u)>.5;
+ // (22 December 2026) A tooth that is not clean yet always looks it: the yellow fades only halfway and one spot stays, and then it turns white at once.
+ const looks=t=>t.dirt>0?.45+.55*t.dirt:0;
+ function drawTooth(g,l,t){const dirt=looks(t),r=toothPath(g,l,t),up=t.row==='up',edge=Math.abs(t.u)>.5;
   const grad=g.createLinearGradient(r.x,0,r.x+r.w,0);grad.addColorStop(0,edge?'#e9e1cf':'#f3eddf');grad.addColorStop(.45,'#fffdf7');grad.addColorStop(1,edge?'#e4dbc7':'#efe8d8');g.fillStyle=grad;g.fill();
   g.lineWidth=Math.max(1,l.a*.006);g.strokeStyle='#dccfb4';g.stroke();
   if(t.dirt>0){g.save();toothPath(g,l,t);g.clip();const gum=up?r.y:r.y+r.h,free=up?r.y+r.h:r.y,p=g.createLinearGradient(0,gum,0,free);
-   p.addColorStop(0,`rgba(214,180,72,${.72*t.dirt})`);p.addColorStop(.55,`rgba(222,196,96,${.36*t.dirt})`);p.addColorStop(1,`rgba(226,204,120,${.14*t.dirt})`);g.fillStyle=p;g.fillRect(r.x,r.y,r.w,r.h);
-   for(const s of t.spots){const a=s.crumb?Math.max(0,(t.dirt-.35)/.65):t.dirt;if(a<=0)continue;g.globalAlpha=a;g.fillStyle=s.crumb||'#c9a43a';g.beginPath();g.ellipse(r.x+s.x*r.w,r.y+(up?s.y:1-s.y)*r.h,s.r*r.w*(s.crumb?.8:1),s.r*r.w*(s.crumb?.65:.8),s.x*3,0,Math.PI*2);g.fill();}
+   p.addColorStop(0,`rgba(214,180,72,${.72*dirt})`);p.addColorStop(.55,`rgba(222,196,96,${.4*dirt})`);p.addColorStop(1,`rgba(226,204,120,${.2*dirt})`);g.fillStyle=p;g.fillRect(r.x,r.y,r.w,r.h);
+   for(const s of t.spots){const a=s===t.spots[0]?dirt:s.crumb?Math.max(0,(t.dirt-.35)/.65):t.dirt;if(a<=0)continue;g.globalAlpha=a;g.fillStyle=s.crumb||'#c9a43a';g.beginPath();g.ellipse(r.x+s.x*r.w,r.y+(up?s.y:1-s.y)*r.h,s.r*r.w*(s.crumb?.8:1),s.r*r.w*(s.crumb?.65:.8),s.x*3,0,Math.PI*2);g.fill();}
    g.restore();g.globalAlpha=1;}
   else{g.fillStyle='rgba(255,255,255,.75)';rr(g,r.x+r.w*.18,r.y+r.h*.15,r.w*.14,r.h*.5,r.w*.07);g.fill();}}
  function drawGerm(g,x,y,s,c,p,spin=0,alpha=1){g.save();g.translate(x,y);g.rotate(spin);g.globalAlpha=alpha;const wob=reduced()?0:Math.sin(p*5)*.06;
@@ -2181,7 +2199,7 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   if(brush.paste>0){const p=brush.paste,w=hw*.85*Math.min(1,p+.15),y=-hh/2-hh*.95;g.fillStyle='#ffffff';g.beginPath();g.moveTo(-w/2,y+hh*.12);
    for(let i=0;i<=8;i++){const x=-w/2+w*i/8;g.lineTo(x,y-hh*.42*p-Math.sin(i*1.3)*hh*.1);}g.lineTo(w/2,y+hh*.12);g.closePath();g.fill();g.strokeStyle='rgba(90,170,230,.9)';g.lineWidth=hh*.14;g.beginPath();g.moveTo(-w*.42,y-hh*.12*p);g.quadraticCurveTo(0,y-hh*.5*p,w*.42,y-hh*.15*p);g.stroke();}
   g.restore();}
- function drawTube(g,l){const t=l.tube,k=l.a,s=squeeze>=0?Math.sin(Math.min(1,squeeze/.9)*Math.PI):0,glow=step==='paste'&&squeeze<0?.5+.5*Math.sin(time*5):0;g.save();g.translate(t.x,t.y);g.rotate(-.12);
+ function drawTube(g,l){const t={x:l.tube.x,y:l.tube.y+away*(H-l.tube.y+l.a*.3)},k=l.a,s=squeeze>=0?Math.sin(Math.min(1,squeeze/.9)*Math.PI):0,glow=step==='paste'&&squeeze<0?.5+.5*Math.sin(time*5):0;g.save();g.translate(t.x,t.y);g.rotate(-.12);
   if(glow){g.fillStyle=`rgba(255,232,120,${.35*glow})`;g.beginPath();g.ellipse(0,0,k*.42,k*.2,0,0,Math.PI*2);g.fill();}
   g.fillStyle='#ffffff';g.beginPath();g.moveTo(-k*.3,-k*.1);g.lineTo(k*.2,-k*.09*(1-.45*s));g.lineTo(k*.2,k*.09*(1-.45*s));g.lineTo(-k*.3,k*.1);g.closePath();g.fill();
   g.strokeStyle='#cfd8e3';g.lineWidth=k*.01;g.stroke();g.fillStyle='#e8434f';g.fillRect(-k*.31,-k*.105,k*.05,k*.21);g.fillStyle='#4aa3df';g.fillRect(-k*.18,-k*.06*(1-.2*s),k*.28,k*.035);g.fillStyle='#e8434f';g.fillRect(-k*.18,k*.025,k*.28,k*.035);
@@ -2224,23 +2242,25 @@ function createToothGame({canvas,say=()=>{},sound=()=>{},onStep=()=>{},onDone=()
   // How far the new teeth have come, on the chin under the mouth, while they are still growing.
   {const gr=g0();if(gr<1&&H>260){const fs=Math.max(12,Math.round(Math.min(22,(W-40)/17)*.62)),text=`🦷 Nye tenner: ${Math.round(gr*100)} %`;g.font=`800 ${fs}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
    const tw=g.measureText(text).width+fs*1.4,y=botY(l,0)+l.lip+fs*1.4;g.fillStyle='rgba(255,255,255,.85)';rr(g,l.cx-tw/2,y-fs*.85,tw,fs*1.7,fs*.85);g.fill();g.fillStyle='#5a4a3a';g.fillText(text,l.cx,y+fs*.05);}}
-  // The tooth that still needs brushing blinks with a ring.
-  if(hint&&step==='brush'){const p=centre(l,hint),pulse=calm?.8:.6+.4*Math.sin(time*7);g.strokeStyle=`rgba(255,214,64,${pulse})`;g.lineWidth=l.a*.025;g.beginPath();g.ellipse(p.x,p.y,hint.w*l.a*.8,hint.h*l.b*.75,0,0,Math.PI*2);g.stroke();}
   // Sparkles on clean teeth, and germs floating away in their bubbles.
   for(const s of sparks){if(s.t<0)continue;const k=Math.sin(Math.min(1,s.t)*Math.PI);g.fillStyle=`rgba(255,248,190,${k})`;star(g,s.x,s.y,l.a*.05*s.s*(.5+k),s.t*3);}
   if(step==='done'){for(const t of teeth){const k=(time-t.shine)%2.2;if(k<0||k>.6)continue;const p=centre(l,t),a=Math.sin(k/.6*Math.PI);g.fillStyle=`rgba(255,255,255,${a})`;star(g,p.x+t.w*l.a*.25,p.y-t.h*l.b*.2*(t.row==='up'?1:-1),l.a*.045*a,k*4);}}
   for(const f of flying){const a=1-Math.max(0,(f.t-1)/.6),s=l.a*.05;drawGerm(g,f.x,f.y,s,f.c,time,f.t*f.spin,a);g.globalAlpha=a*.7;g.strokeStyle='#bfe6ff';g.lineWidth=2;g.beginPath();g.arc(f.x,f.y,s*1.9,0,Math.PI*2);g.stroke();g.globalAlpha=1;}
   // The tube, the cup with the brush in it (or the brush in her hand), and the tally of clean teeth at the top.
   drawTube(g,l);drawCup(g,l,false);if(brush.inCup||(brush.move&&brush.move.home)){const c=cupPose(l);g.save();g.translate(c.x,c.y);g.rotate(c.tilt);g.beginPath();g.rect(-W*2,-H*2,W*4,H*2-l.cup.h*.3);g.clip();drawBrush(g,l);g.restore();}drawCup(g,l,true);if(!(brush.inCup||(brush.move&&brush.move.home)))drawBrush(g,l);
+  // A tooth that still needs brushing: a ring that blinks, and an arrow to it from the dark of the mouth, in front of the brush.
+  if(step==='brush')for(const t of hints){if(t.clean)continue;const p=centre(l,t),r=rect(l,t),up=t.row==='up',k=l.a*.075,bob=calm?0:Math.sin(time*6)*k*.3,y=up?r.y+r.h+k*1.1+bob:r.y-k*1.1-bob,s=up?1:-1;
+   g.lineJoin='round';for(const [c,w] of [['rgba(255,255,255,.9)',.034],[`rgba(255,196,20,${calm?1:.7+.3*Math.sin(time*7)})`,.02]]){g.strokeStyle=c;g.lineWidth=l.a*w;g.beginPath();g.ellipse(p.x,r.y+r.h/2,t.w*l.a*.66,t.h*l.b*.62,0,0,Math.PI*2);g.stroke();}
+   g.beginPath();g.moveTo(p.x,y);g.lineTo(p.x+k,y+s*k);g.lineTo(p.x+k*.42,y+s*k);g.lineTo(p.x+k*.42,y+s*k*1.9);g.lineTo(p.x-k*.42,y+s*k*1.9);g.lineTo(p.x-k*.42,y+s*k);g.lineTo(p.x-k,y+s*k);g.closePath();g.strokeStyle='#ffffff';g.lineWidth=k*.36;g.stroke();g.fillStyle='#ffc414';g.fill();}
   if(step==='paste'&&squeeze>=0&&squeeze<1.05){const k=clamp((squeeze-.3)/.5,0,1),t=l.tube,from={x:t.x+l.a*.3,y:t.y-l.a*.06};g.strokeStyle='#ffffff';g.lineWidth=l.a*.045;g.lineCap='round';g.beginPath();g.moveTo(from.x,from.y);g.lineTo(mix(from.x,brush.x,k),mix(from.y,brush.y-l.a*.1,k));g.stroke();}
   const n=cleanCount(),all=total(),size=Math.min(22,(W-40)/17),x0=W/2-size*8,y0=l.top+12;g.fillStyle='rgba(255,255,255,.82)';rr(g,x0-10,y0-6,size*16+20,size+12,(size+12)/2);g.fill();
   teeth.forEach((t,i)=>{const x=x0+i*size+size*.15,w=size*.7,clean=t.clean;
    if(!counts(t)){const h=size*Math.max(.3,t.grow);g.fillStyle='#eef8ff';rr(g,x,y0+size-h,w,h,w*.35);g.fill();g.strokeStyle='#8ccbf0';g.lineWidth=1.5;g.stroke();return;} // a new tooth still too small to brush
-   g.fillStyle=clean?'#ffffff':`rgb(${mix(255,226,t.dirt)|0},${mix(255,200,t.dirt)|0},${mix(255,110,t.dirt)|0})`;rr(g,x,y0,w,size,w*.35);g.fill();g.strokeStyle=clean?'#ffcf3d':'#d9c9a6';g.lineWidth=clean?2:1;g.stroke();});
+   g.fillStyle=clean?'#ffffff':`rgb(${mix(255,226,looks(t))|0},${mix(255,200,looks(t))|0},${mix(255,110,looks(t))|0})`;rr(g,x,y0,w,size,w*.35);g.fill();g.strokeStyle=clean?'#ffcf3d':'#d9c9a6';g.lineWidth=clean?2:1;g.stroke();});
   if(H>260){const text=n===all?'Alle tennene er rene!':`${n} av ${all} tenner er rene`,fs=Math.round(size*.62);g.font=`800 ${fs}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';const tw=g.measureText(text).width+fs*1.4;
   g.fillStyle='rgba(255,255,255,.82)';rr(g,W/2-tw/2,y0+size+9,tw,fs*1.7,fs*.85);g.fill();g.fillStyle='#5a4a3a';g.fillText(text,W/2,y0+size+9+fs*.87);}}
  function g0(){const t=teeth.find(t=>t.isNew);return t?t.grow:1;}
- return {start,stop,update,draw,press,move:moveTo,release,get step(){return step;},get growth(){return g0();},total,counts,get running(){return running;},teeth,brush,foam,cleanCount,layout:L,rect:t=>rect(L(),t),centre:t=>centre(L(),t),bristles:()=>bristles(L()),
+ return {start,stop,update,draw,press,move:moveTo,release,get step(){return step;},get easier(){return easier();},get hints(){return hints.slice();},get growth(){return g0();},total,counts,get running(){return running;},teeth,brush,foam,cleanCount,layout:L,rect:t=>rect(L(),t),centre:t=>centre(L(),t),bristles:()=>bristles(L()),
   measure,canvas};
 }
 
@@ -9353,7 +9373,8 @@ async function driveTo({ engine, ui, vehicle, place, from = null, party, onHorn 
   let driving = false, down = null; const keys = new Set();
   const left = () => len - s, ready = () => charge >= FULL && !vehicle.powered && left() > 62;
   const jump = v0 => { if (!driving || left() < 30 || vehicle.powered) return false; if (!vehicle.leap(v0)) return false; sfx.jump(); return true; };
-  const boost = () => { if (!driving || !ready()) return; charge = 0; H.sup.classList.remove('full'); vehicle.power(clamp((left() - 38) / FAST, 1.2, 4)); sfx.power(); ui.hideHint(); SAVE.flights = (SAVE.flights || 0) + 1; persist(); if (SAVE.flights <= 3 && !has('universe')) ui.toast('🌌 ' + '🪐'.repeat(SAVE.flights) + '▫️'.repeat(3 - SAVE.flights)); };
+  // Too near the end of the road to fly: the button still answers, and the full ring waits for the next drive.
+  const boost = () => { if (!driving || !ready()) { if (driving && charge >= FULL && !vehicle.powered) { sfx.boing(); vehicle.hop(); ui.hint('Snart fremme! SUPER er klar til neste tur ' + vehicle.gift, 2600); } return; } charge = 0; H.sup.classList.remove('full'); vehicle.power(clamp((left() - 38) / FAST, 1.2, 4)); sfx.power(); ui.hideHint(); SAVE.flights = (SAVE.flights || 0) + 1; persist(); if (SAVE.flights <= 3 && !has('universe')) ui.toast('🌌 ' + '🪐'.repeat(SAVE.flights) + '▫️'.repeat(3 - SAVE.flights)); };
   const steer = e => { want = clamp((e.clientX / innerWidth - .5) * 2.7, -1, 1) * HALF; };
   on(canvas, 'pointerdown', e => { e.preventDefault(); if (!driving) return; const c = engine.screen(vehicle.position.x, 1 + vehicle.air, vehicle.position.z); down = { x: e.clientX, y: e.clientY, t: performance.now(), car: Math.hypot(c.x - e.clientX, c.y - e.clientY) < Math.min(innerWidth, innerHeight) * .15 }; if (!down.car) steer(e); });
   on(canvas, 'pointermove', e => { if (!driving || !down) return; if (!down.car || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 16) { down.car = false; steer(e); } });
@@ -10234,9 +10255,10 @@ GAME.brush = async () => {
   await walkThere(info.sinkPos.x, info.sinkPos.z + .6);
   engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
   // Brushing twice a day should not take long: each tooth cleans about four times faster than in the car game, the brush reaches the
-  // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too.
+  // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too, but the longer she
+  // is at it, the more the foam helps (teeth.js, help), so she is never stuck on a last bit that she cannot find.
   if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => { if (!(n === 'scrub' ? sfx.scrub() : n === 'rinse' ? sfx.gargle() : n === 'ding' ? sfx.ding(i || 0) : n === 'pop' ? (sfx.pop(), true) : n === 'done' ? (sfx.fanfare(), true) : false)) music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n); },
-    rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5,
+    rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5, enough: .12, help: { from: 8, full: 30 }, insets: () => ({ bottom: innerHeight < 560 ? $('teethTip').offsetHeight + 8 : 0 }), // (on a phone the text would hide the lower teeth)
     onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 250) });
   $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden'); brushingNow = true;
   toothGame.start();
@@ -10620,7 +10642,7 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { sfx, honk, sampleState, loadInstruments, createBand, THEMES, isChristmas, ambience, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { get toothGame() { return toothGame; }, sfx, honk, sampleState, loadInstruments, createBand, THEMES, isChristmas, ambience, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
 
 return{};})();
 const {}=__m_game_main_js;

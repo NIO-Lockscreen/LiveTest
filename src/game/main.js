@@ -701,9 +701,10 @@ GAME.brush = async () => {
   await walkThere(info.sinkPos.x, info.sinkPos.z + .6);
   engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
   // Brushing twice a day should not take long: each tooth cleans about four times faster than in the car game, the brush reaches the
-  // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too.
+  // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too, but the longer she
+  // is at it, the more the foam helps (teeth.js, help), so she is never stuck on a last bit that she cannot find.
   if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => { if (!(n === 'scrub' ? sfx.scrub() : n === 'rinse' ? sfx.gargle() : n === 'ding' ? sfx.ding(i || 0) : n === 'pop' ? (sfx.pop(), true) : n === 'done' ? (sfx.fanfare(), true) : false)) music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n); },
-    rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5,
+    rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5, enough: .12, help: { from: 8, full: 30 }, insets: () => ({ bottom: innerHeight < 560 ? $('teethTip').offsetHeight + 8 : 0 }), // (on a phone the text would hide the lower teeth)
     onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 250) });
   $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden'); brushingNow = true;
   toothGame.start();
@@ -1087,4 +1088,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { sfx, honk, sampleState, loadInstruments, createBand, THEMES, isChristmas, ambience, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { get toothGame() { return toothGame; }, sfx, honk, sampleState, loadInstruments, createBand, THEMES, isChristmas, ambience, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
