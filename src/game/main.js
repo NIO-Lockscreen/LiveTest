@@ -1,7 +1,7 @@
 // Sofiaby: the game itself. A day lasts ten minutes, from 07:00 to 21:00. Sofia wakes up at home, brushes her teeth, walks about,
 // visits friends and plays their games, and drives to the places she has found. In the evening she is asked to drive home, brush her
 // teeth and go to bed. Brushing morning and evening builds a streak: ten in a row gives a prize; forgetting breaks it, clearly.
-import { $, el, clamp, wait, pick, shuffle } from './util.js';
+import { $, el, clamp, wait, pick, shuffle, lerp, smooth } from './util.js';
 
 const T = THREE;
 lockZoom();
@@ -39,7 +39,7 @@ let saidMorning = false, saidEvening = false, saidNight = false;
 // ---------- applying the unlocks to the car ----------
 // Each ride's own colours (as in the car game and the dream): changing ride puts them back, and the KIWI paint comes off; a paint
 // from the garage's shelf can be put on afterwards.
-const RIDE_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const RIDE_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE, andebil: '#ffd63f', badeand: '#ffd21f' };
 function setRide(id) { SAVE.ride = id; SAVE.colour = RIDE_PAINT[id] || '#14171c'; SAVE.skin = null; }
 function applyCar() {
   vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
@@ -49,7 +49,7 @@ function applyCar() {
   vehicle.setBehind(has(SAVE.behind) ? SAVE.behind : 'none');
   vehicle.setHover(SAVE.hover && has('hover'));
 }
-const RIDE_TEXT = { sleigh: 'Nå kan du fly med nissens slede!', pram: 'Nå kan bilen bli en barnevogn!', tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
+const RIDE_TEXT = { andebil: 'Andungene ble til en bil!', badeand: 'En kjempestor badeand! Klem den, så piper den!', sleigh: 'Nå kan du fly med nissens slede!', pram: 'Nå kan bilen bli en barnevogn!', tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
 const UNLOCK_TEXT = { kiwi: 'Bilen er grønn som KIWI!', trail: 'Et regnbuespor bak bilen!', bubbles: 'Såpebobler bak bilen!', universe: 'Stjerner og planeter følger bilen!', horn: 'Trykk TUT når du kjører!', hover: 'Bilen svever over veien!', boombox: 'Den står hjemme i rommet ditt. Trykk på den, så danser alle!' };
 async function unlock(id, { quiet = false } = {}) {
   if (!UNLOCKS[id]) return false;
@@ -76,7 +76,7 @@ const LINES = {
   vilde: ['Hei, Sofia!', 'Skal vi plante blomster?', 'Jeg er fem år, akkurat som deg!', 'Jeg liker rosa!', 'Se på huset mitt! Det er rødt.'],
   gris: ['Nøff nøff!', 'Nøff! Har du mat?', 'Jeg liker gjørme!', 'Nøøøff!'],
   pusen: ['Mjau!', 'Mjau … kos?', 'Purr purr.', 'Mjau! Fisk?'],
-  anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!'],
+  anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!', 'Kvakk! Kjør som en and, så roper vi på alle andungene!'],
   fido: ['Voff!', 'Voff! Skal vi skrive?', 'Voff voff!', 'Jeg kan bokstaver!'],
   stjerne: ['Ihihi!', 'Se, jeg skøyter!', 'Ihihi! Glitter!', 'Hei, Sofia!'],
 };
@@ -286,6 +286,8 @@ function enterPlace(def, spawn) {
   SAVE.place = place.id; SAVE.inside = inside; SAVE.room = inside ? def.id : null; persist();
   tune();
   hud(); updateGerm(true);
+  if (SAVE.flock && !inside) flock.follow(); else flock.off(); // the ducklings wait outside
+  if (def.id === 'lianvannet') setTimeout(() => { if (engine.level === def && !busy) duckHint(); }, 1600);
   if (engine.things.some(t => t.id === 'gave')) setTimeout(() => { if (engine.level === def && !busy) ui.hint('Se! En stor gave ved juletreet! 🎁', 5000); }, 1500);
   return info;
 }
@@ -333,7 +335,99 @@ async function enterCar() {
     onCancel: () => { busy = false; engine.refreshNear(); },
   });
 }
-function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (m === 'sleigh') sfx.jingle(); else if (m === 'tractor') { sfx.engine(); setTimeout(() => sfx.engine(), 220); setTimeout(() => sfx.coin(), 440); } else if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (m === 'sleigh') sfx.jingle(); else if (m === 'badeand') sfx.squeak(); else if (m === 'andebil') { music.horn('duck'); chorus(900); } else if (m === 'tractor') { sfx.engine(); setTimeout(() => sfx.engine(), 220); setTimeout(() => sfx.coin(), 440); } else if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+// ---------- the ducklings of Lianvannet (ducklings.js) ----------
+// Here as the duck, with a little duck along, there is a button: KVAKK! The whole flock comes flying and follows her, on foot and along the road,
+// and at home they turn into a car made of ducklings. That one, driven to the lake, brings up the great rubber duck out of the water.
+const flock = createFlock({ T, scene: engine.scene, blocked: engine.blocked });
+const littleDuck = () => SAVE.party.find(id => id === 'kylling' || id === 'anda');
+GAME.canKvakk = () => place.id === 'lianvannet' && !inside && vehicle.model === 'duck' && !!littleDuck() && flock.mode === 'off';
+// Peeps and quacks from all of them at once, for a while.
+function chorus(ms, every = 130) { const t0 = performance.now(), pip = () => { if (performance.now() - t0 > ms) return; sfx.animal(Math.random() < .8 ? 'kylling' : 'and'); setTimeout(pip, every * (.6 + Math.random())); }; pip(); }
+function duckHint() {
+  if (GAME.canKvakk()) { ui.hint('Trykk på KVAKK! 🦆', 6000); say('Trykk på kvakk, og rop på alle andungene!'); }
+  else if (vehicle.model === 'duck' && !SAVE.flock && !has('andebil') && !littleDuck()) { const n = engine.npcs.find(x => x.id === 'anda' || x.id === 'kylling'); if (n) ui.emote(n.actor, '🤝', 2600); ui.hint('Ta med en liten and! 🐥🤝', 6000); say('Ta med deg en liten and, så kan dere rope kvakk sammen!'); }
+}
+// A camera of its own for a surprise: it glides to where it sees (x, z), and stays till shot(null).
+function shot(x, z, { dist = 13, up = 7.5, y = 1.4 } = {}) {
+  if (x == null) return engine.setCamera(null);
+  const zoom = engine.camera.aspect < 1 ? 1.45 : 1, to = new T.Vector3(x, y + up * zoom, z + dist * zoom), look = new T.Vector3(x, y, z), aim = new T.Vector3(engine.camera.position.x, 1.2, engine.sofia.pos.z - 1.5);
+  engine.setCamera((c, dt) => { const k = 1 - Math.exp(-dt * 2.4); c.position.lerp(to, k); aim.lerp(look, k); c.lookAt(aim); }, engine.sofia.pos);
+}
+const stage = () => { busy = true; engine.stop(); interact.standUp(); engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint(); };
+const curtain = () => { shot(null); engine.setInput(true); busy = false; engine.refreshNear(); };
+const poof = (x, z, n = 26, y = 1) => { engine.fx.emit('puff', x, y, z, { n, at: 1.3, spread: 2.2, life: 1, size: 1.3, grow: 1.2, drag: 2 }); engine.fx.emit('star', x, y + .4, z, { n: Math.round(n * .8), spread: 5, v: [0, 5, 0], g: 7, life: 1.5, size: .45, colour: '#ffe27a' }); };
+// The thing beside the car says what it is now.
+function resign() { const t = engine.things.find(x => x.id === 'car'); if (t) { engine.removeThing('car'); engine.addThing({ ...t, sign: rideWord(), emoji: UNLOCKS[vehicle.model]?.emoji || '🚗' }); } }
+GAME.kvakk = async () => {
+  if (busy || mg.active || !GAME.canKvakk()) return;
+  stage();
+  const s = engine.sofia, d = friendActor(littleDuck()), voice = d.id === 'anda' ? 'and' : 'kylling';
+  s.heading = Math.PI; shot(s.pos.x, s.pos.z, { dist: 14.5, up: 8.5 });
+  await wait(350); s.act('hop', .9); sfx.kvakk(); ui.word({ pos: s.pos, h: 3.6 }, 'KVAKK!', 1500, true); engine.fx.emit('ring', s.pos.x, 1.4, s.pos.z, { n: 3, spread: .1, life: .8, size: 1.4, grow: 5, colour: '#ffe27a' });
+  await wait(1000); d.act('hop', .8); sfx.animal(voice); ui.emote(d, '❗', 1100);
+  // It is quite still. Then one answers, far away, and another …
+  await wait(900); for (const ms of [420, 320, 240, 180, 140, 110]) { sfx.animal('kylling'); await wait(ms); }
+  const all = flock.come(s.pos); sfx.whoosh(); chorus(4600, 95); setTimeout(() => sfx.whoosh(), 700); setTimeout(() => sfx.whoosh(), 1500); s.act('spin', 1);
+  const feathers = setInterval(() => engine.fx.emit('puff', s.pos.x, 2, s.pos.z, { n: 2, at: 2.6, spread: 1.6, v: [0, .6, 0], g: 1.4, life: 1.3, size: .3, colour: '#ffe27a' }), 90); setTimeout(() => s.act('laugh', 1.4), 1200); for (const id of SAVE.party) setTimeout(() => friendActor(id).act('hop'), 900 + Math.random() * 700);
+  await all; clearInterval(feathers); SAVE.flock = true; persist();
+  engine.fx.emit('heart', s.pos.x, 1.6, s.pos.z, { n: 16, at: 1.2, spread: 1.6, v: [0, 2.4, 0], g: 1, life: 1.8, size: .45, colour: '#ff6f9f' }); sfx.fanfare(); ui.confetti(40); s.act('dance', 1.5); chorus(700);
+  await wait(1500); curtain();
+  ui.hint('🐥🐥🐥 ➜ 🏠 Ta med andungene hjem!', 8000); say('Så mange andunger! De vil bli med deg hjem.');
+};
+async function flockHome() {
+  stage();
+  const s = engine.sofia, car = engine.info.car, again = has('andebil');
+  shot((s.pos.x + car.x) / 2 + .4, car.z, { dist: 11.5, up: 6.2 }); s.face(car.x, car.z); chorus(900);
+  await wait(900);
+  if (again) { // she has the car already: once round her, and home to the lake they go
+    chorus(1800); s.act('wave', 1.6); const away = flock.leave(); SAVE.flock = false; persist(); await away; addStars(3); ui.toast('🐥 +3 ⭐'); sfx.sparkle(); return curtain();
+  }
+  // The ride gives a hop and is gone in a cloud; in its place, one after the other, sit the ducklings, and they are a car.
+  vehicle.hop(); sfx.boing(); await wait(420); poof(car.x, car.z); sfx.whoosh(); vehicle.setVisible(false); s.act('laugh', 1);
+  chorus(2000, 80); await flock.gather(carSpots(car.x, car.z, car.heading));
+  poof(car.x, car.z, 30, .7); sfx.power(); await unlock('andebil', { quiet: true }); SAVE.flock = false; persist(); vehicle.setVisible(true); flock.off(); vehicle.squash(.3); resign();
+  await wait(350); honk(); ui.confetti(); s.act('dance', 1.8); for (const id of SAVE.party) friendActor(id).act('hop'); await wait(1700);
+  await ui.banner({ icon: '🐥', title: 'ANDEBIL!', text: RIDE_TEXT.andebil, speak: RIDE_TEXT.andebil });
+  curtain(); ui.hint('🐥🚗 ➜ 🦆 Kjør andebilen til Lianvannet!', 8000); say('Kjør andebilen til Lianvannet, så skjer det noe!');
+}
+async function rubberDuck() {
+  stage();
+  const s = engine.sofia, car = engine.info.car, spots = carSpots(car.x, car.z, car.heading), pond = { x: -2.2, z: -5.4, splash: (x, z) => { engine.fx.emit('drop', x, .2, z, { n: 5, spread: 1, v: [0, 2.4, 0], g: 9, life: .8, size: .2, colour: '#d6f0fb' }); if (Math.random() < .3) sfx.splash(); } };
+  shot((car.x + pond.x) / 2, -.5, { dist: 15, up: 9 }); s.face(car.x, car.z); honk(); await wait(1000);
+  // The ducklings let go of each other, and off they hop to the water, where they swim in a ring.
+  poof(car.x, car.z, 16); sfx.whoosh(); vehicle.setVisible(false); chorus(2600, 90);
+  const ring = spots.map((_, i) => { const a = i / spots.length * Math.PI * 2, r = 3.7 + (i % 3) * .55; return { x: pond.x + Math.cos(a) * r, y: -.2, z: pond.z + Math.sin(a) * r * .62, yaw: Math.atan2(Math.sin(a), -Math.cos(a) * .62) }; });
+  s.face(pond.x, pond.z); await flock.gather(ring, { from: spots, swim: pond }); s.face(pond.x, pond.z);
+  // Bubbles in the middle … more bubbles … and up it comes.
+  for (let i = 0; i < 6; i++) { engine.fx.emit('bubble', pond.x, .1, pond.z, { n: 4 + i * 3, at: .5 + i * .2, spread: .6, v: [0, 1.3 + i * .15, 0], life: 1.2, size: .35 + i * .04 }); sfx.pop(); await wait(330 - i * 35); }
+  const R = createRubberDuck(T), g = R.group; polish(T, g); const swell = { t: 0, dur: 1, fn: null, done: null }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(pond.x, -4, pond.z); g.rotation.y = Math.PI; engine.scene.add(g);
+  sfx.splash(); sfx.whoosh(); engine.fx.emit('drop', pond.x, .3, pond.z, { n: 50, at: 1.6, spread: 4, v: [0, 6, 0], g: 9, life: 1.6, size: .34, colour: '#d6f0fb' }); chorus(1200, 90);
+  const move = (dur, fn) => new Promise(res => { swell.t = 0; swell.dur = dur; swell.fn = fn; swell.done = res; }); let clock = 0;
+  rubber = dt => { clock += dt; R.update(dt, 0, clock); if (!swell.fn) return; swell.t = Math.min(1, swell.t + dt / swell.dur); swell.fn(swell.t); if (swell.t >= 1) { const d = swell.done; swell.fn = null; d(); } };
+  await move(1.5, k => { const e = 1 - Math.pow(1 - k, 3); g.position.y = -3.6 + e * 3.35 + Math.sin(k * Math.PI) * .9; g.rotation.y = Math.PI + (1 - e) * 5; g.scale.setScalar(.75 + e * .25); });
+  R.honk(); sfx.squeak(); sfx.splash(); flock.cheer(); s.act('hop', .8); await wait(900); R.honk(); sfx.squeak(); s.act('laugh', 1); await wait(900);
+  // One great leap over to where the car stood.
+  shot((car.x + s.pos.x) / 2 - .2, car.z - .6, { dist: 13, up: 7.5 });
+  const y0 = g.position.y, h0 = g.rotation.y, h1 = h0 + Math.atan2(Math.sin(car.heading - h0), Math.cos(car.heading - h0)) + Math.PI * 2; sfx.jump(); sfx.whoosh(); engine.fx.emit('drop', pond.x, .3, pond.z, { n: 30, at: 1.4, spread: 3, v: [0, 4.5, 0], g: 9, life: 1.3, size: .3, colour: '#d6f0fb' });
+  await move(1.3, k => { const e = smooth(k); g.position.set(lerp(pond.x, car.x, e), lerp(y0, 0, e) + Math.sin(k * Math.PI) * 4.2, lerp(pond.z, car.z, e)); g.rotation.y = lerp(h0, h1, e); });
+  rubber = null; poof(car.x, car.z, 22, .5); sfx.land(); await unlock('badeand', { quiet: true }); vehicle.setVisible(true); engine.scene.remove(g); vehicle.squash(.4); vehicle.honk(); sfx.squeak(); resign(); flock.cheer(); chorus(900);
+  ui.confetti(); s.face(car.x, car.z); s.act('dance', 1.8); await wait(1700);
+  await ui.banner({ icon: '🛁', title: 'BADEAND!', text: RIDE_TEXT.badeand, speak: RIDE_TEXT.badeand });
+  curtain(); ui.hint('Gå til badeanda og kjør en tur! 🛁', 5000);
+}
+let rubber = null, flockV = 0; const lastLead = new T.Vector3();
+function flockFrame(dt, time) {
+  rubber?.(dt); if (flock.mode === 'off') return;
+  const road = !!engine.info?.curve, at = road ? vehicle.position : engine.sofia.pos, v = dt > 0 ? Math.min(30, at.distanceTo(lastLead) / dt) : 0; lastLead.copy(at); flockV += (v - flockV) * Math.min(1, dt * 6);
+  flock.update(dt, time, { x: at.x, z: at.z, h: road ? vehicle.heading : engine.sofia.heading, v: flockV, lift: road ? vehicle.air : 0, key: engine.info });
+}
+// Come home with the flock, or to the lake with the car it became: the surprise begins as soon as she is out of the car and nothing else is going on.
+function surprises() {
+  if (busy || paused || inside || doorBusy || sleeping || mg.active || !engine.input || !engine.info?.car || engine.info.curve) return;
+  if (place.id === 'hjem' && SAVE.flock) flockHome();
+  else if (place.id === 'lianvannet' && vehicle.model === 'andebil' && !has('badeand')) rubberDuck();
+}
 // Going in and out of a building: the door swings (or slides) open first, then the room. Every place has an inside (interiors.js);
 // at night only home is open.
 let doorBusy = false;
@@ -666,8 +760,8 @@ GAME.bed = async () => {
 // The dream (Sofiatur's dream.js, itself from the bedtime in her space game): when she has fallen asleep, Z's rise from the pillow and a
 // bubble of night sky swells over her, with her car, a rainbow, the friends she has met and the rides she has unlocked floating in it,
 // three at a time, and a comet now and then. Tap one in the dream and its name is said; tap the comet for a sparkle.
-const DREAM_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
-const DREAM_RIDES = { sleigh: createSleigh, pram: createPram, tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
+const DREAM_PAINT = { andebil: '#ffd63f', badeand: '#ffd21f', sleigh: '#c62828', pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const DREAM_RIDES = { andebil: createDucklingCar, badeand: createRubberDuck, sleigh: createSleigh, pram: createPram, tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
 // A model fitted to a metre, standing on y = 0, turning in its holder (as inside.js does it in Sofiatur).
 function fitted(group, tick) {
   const spin = new T.Group(); spin.add(group); group.updateWorldMatrix(true, true);
@@ -696,7 +790,7 @@ function dreamBuild(id) {
 }
 function dreamList() {
   const friends = ['kylling', 'ludvig', 'william', 'vilde', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id]?.met);
-  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'pram', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'sleigh'].filter(has);
+  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'pram', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'sleigh', 'andebil', 'badeand'].filter(has);
   return ['car', 'arc', ...friends, ...rides];
 }
 const DREAM_NAME = { car: 'BILEN', arc: 'REGNBUEN' };
@@ -870,6 +964,7 @@ engine.on('frame', (dt, time) => {
   if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   vehicle.setNight(engine.look.last?.night || 0);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
+  flockFrame(dt, time); surprises();
   // The boombox's beat for everyone's bounce (the actors, and the car in drive.js).
   GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
@@ -968,4 +1063,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { sfx, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { sfx, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

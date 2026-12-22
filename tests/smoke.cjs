@@ -285,7 +285,7 @@ const PARTS = {
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.stars = 100; s.enterPlace(s.HOME); }); await page.waitForTimeout(500);
     await S(() => { const e = window.sofiaby.engine; e.use(e.things.find(t => t.id === 'garage')); });
     await page.waitForFunction(() => window.sofiaby.engine.level.id === 'garasje', null, { timeout: 8000 }).catch(() => { });
-    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 15; }), 'the garage: the car on its turntable and a model for each of the 15 rides (the tractor, the pram and the sleigh too)');
+    check(await S(() => { const s = window.sofiaby; return s.engine.level.id === 'garasje' && s.vehicle.car.visible && s.engine.things.filter(t => t.id.startsWith('ride_')).length === 17; }), 'the garage: the car on its turntable and a model for each of the 17 rides (the duckling car and the rubber duck too)');
     await shot('10-garage');
     await S(() => { window.sofiaby.GAME.chooseRide('cat'); });
     await page.waitForSelector('.bubble .choices button', { timeout: 8000 }); await page.click('.bubble .choices button');
@@ -377,7 +377,7 @@ const PARTS = {
   // Every ride: all its parts hold together (nothing floats beside it), and what can be behind the car.
   vehicles: { async run({ page, S, shot, check, errors, begin }) {
     await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'kiwi'), 'arrive'); s.vehicle.setHover(false); s.engine.setDrawing(false); });
-    const ids = await S(() => ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'tractor', 'pram', 'sleigh']), loose = [], bad = [];
+    const ids = await S(() => ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'tractor', 'pram', 'sleigh', 'andebil', 'badeand']), loose = [], bad = [];
     for (const id of ids) {
       // The triangles are split into the pieces that share corners. Two pieces hang together when they come within 3 to 6 cm of each other; then there may
       // be only one lump. (The sleigh's second reindeer counts as its own: it walks by itself between the shafts.)
@@ -388,10 +388,14 @@ const PARTS = {
         (function walk(o) {
           if (!o.visible) return;
           if (o.isMesh && o.geometry.attributes.position && o.material.blending !== T.AdditiveBlending) {
+            // (One drawn many times, like the ducklings of the duckling car, counts once for each that is there.)
+            for (let k = 0, one = new T.Matrix4(); k < (o.isInstancedMesh ? o.count : 1); k++) {
             const P = o.geometry.attributes.position, I = o.geometry.index, ids = new Map(), pts = [], at = []; m.multiplyMatrices(inv, o.matrixWorld);
+            if (o.isInstancedMesh) { o.getMatrixAt(k, one); if (!one.determinant()) continue; m.multiply(one); }
             for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(m); if (!(p.x + p.y + p.z < 1e9)) nan = true; const k = [p.x, p.y, p.z].map(q => Math.round(q * 2000)).join(); if (!ids.has(k)) { ids.set(k, pts.length); pts.push(p.toArray()); } at.push(ids.get(k)); }
             const u = top(pts.length), n = I ? I.count : P.count, tri = []; for (let t = 0; t < n; t += 3) { const q = [0, 1, 2].map(j => at[I ? I.getX(t + j) : t + j]); tri.push(q); u.join(q[0], q[1]); u.join(q[1], q[2]); }
             const by = new Map(); for (const q of tri) { if (q[0] === q[1] && q[1] === q[2]) continue; const k = u.f(q[0]); if (!by.has(k)) by.set(k, []); by.get(k).push(q.map(i => pts[i])); } pieces.push(...by.values());
+            }
           }
           o.children.forEach(walk);
         })(root);
@@ -409,7 +413,7 @@ const PARTS = {
     // The hard ones are a little jelly: they lean out and slant in a turn, grow in a jump, go flat as they land, and come to rest; the wheels stay on the road.
     const soft = await S(() => {
       const s = window.sofiaby, V = s.vehicle, T = s.engine.T, out = [], pos = new T.Vector3(), face = new T.Vector3(), w = new T.Vector3(), dt = 1 / 60; let t = 0;
-      for (const id of ['car', 'taxi', 'firetruck', 'tractor', 'pram', 'rocket', 'sleigh']) {
+      for (const id of ['car', 'taxi', 'firetruck', 'tractor', 'pram', 'rocket', 'sleigh', 'andebil', 'badeand']) {
         V.setModel(id); V.place(0, 0, 0); let h = 0, x = 0, z = 0, side = 0, long = 0, flat = 0, off = 0; const r = V.rides[id], wheels = id === 'car' || id === 'taxi' ? V.wheelsOf() : r?.hinges || r?.wheels?.map(q => q.g) || [];
         const go = (v, turn) => { h += turn * dt; x -= Math.sin(h) * v * dt; z -= Math.cos(h) * v * dt; V.update(dt, t += dt, pos.set(x, 0, z), face.set(-Math.sin(h), 0, -Math.cos(h)), v); };
         for (let i = 0; i < 20; i++) go(9, 0); V.car.updateMatrixWorld(true); const rest = wheels.map(q => q.getWorldPosition(w).y);
@@ -429,6 +433,37 @@ const PARTS = {
     check(await has('Planeter') >= 3 && await has('Såpebobler') === 0, 'the universe: planets round the car, and the bubbles are gone');
     await S(() => window.sofiaby.vehicle.setVisible(false)); check(await has('Planeter') === 0, 'nothing is left in the air when the car is put away');
     check(await S(() => !document.getElementById('party')), 'the round friend icons are gone from the screen');
+  } },
+  // KVAKK at the lake: as the duck, with a little duck along, the flock comes, follows her home and is a car; that car brings up the rubber duck.
+  flock: { async run({ page, S, shot, check }) {
+    const go = o => S(o => { const s = window.sofiaby; Object.assign(s.SAVE, o); for (const id of ['duck', 'horn']) s.SAVE.unlocked[id] = true; s.SAVE.friends.kylling.met = true; s.enterPlace(s.places.find(p => p.id === 'lianvannet')); }, o), button = () => page.locator('#actions .quack').count();
+    const ok = async text => { await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 45000 }); const t = await S(() => document.getElementById('banner').textContent); await page.click('#bannerOk'); await page.waitForTimeout(300); return t.includes(text); }, ride = () => S(() => { const s = window.sofiaby; return [s.vehicle.model, s.SAVE.ride].join(); });
+    await go({ t: .3, ride: 'car', party: ['kylling'] }); await page.waitForTimeout(500); const asCar = await button();
+    await go({ ride: 'duck', party: [] }); await page.waitForTimeout(500); const alone = await button();
+    await go({ ride: 'duck', party: ['kylling'] }); await page.waitForTimeout(500); check(!asCar && !alone && await button() === 1, 'KVAKK is there only when she comes as the duck with a little duck along');
+    await S(() => { window.sofiaby.engine.sofia.pos.set(3, 0, 8); }); await page.waitForTimeout(400); check(await button() === 1, 'and wherever she stands at the lake');
+    await page.click('#actions .quack'); await page.waitForFunction(() => window.sofiaby.flock.mode === 'swarm', null, { timeout: 20000 }); let most = 0;
+    for (let i = 0; i < 24 && await S(() => window.sofiaby.flock.mode === 'swarm'); i++) { most = Math.max(most, await S(() => window.sofiaby.flock.birds.filter(b => b.y > -1).length)); if (i === 8) await shot('16-flock'); await page.waitForTimeout(300); }
+    await page.waitForFunction(() => window.sofiaby.flock.mode === 'follow' && window.sofiaby.engine.input, null, { timeout: 30000 }).catch(() => { });
+    check(most >= 40 && await S(() => window.sofiaby.SAVE.flock && window.sofiaby.engine.input), `a whole flock comes flying in from every side (${most}), and she can walk again`);
+    await S(() => window.sofiaby.engine.walkTo(-2, 5)); await page.waitForFunction(() => !window.sofiaby.engine.walking, null, { timeout: 15000 }).catch(() => { }); await page.waitForTimeout(3500);
+    const far = await S(() => { const s = window.sofiaby, p = s.engine.sofia.pos; return Math.max(...s.flock.birds.slice(0, s.flock.count).map(b => Math.hypot(b.x - p.x, b.z - p.z))); }); check(far < 9, `the ducklings follow her (the last one ${far.toFixed(1)} m behind)`);
+    // The drive home, with the flock flying along; at home they turn into the car.
+    await S(() => { const s = window.sofiaby; s.engine.things.find(t => t.id === 'car').action(); }); await page.waitForSelector('#panelBody .card', { timeout: 8000 });
+    check(await S(() => { const c = [...document.querySelectorAll('#panelBody .calls')]; return c.length === 1 && c[0].textContent.includes('HJEM'); }), 'the map shows that the ducklings want to go home'); await S(() => document.querySelector('#panelBody .calls').click()); await page.waitForTimeout(6000);
+    const along = await S(() => { const s = window.sofiaby, c = s.vehicle.position, m = s.flock.birds.slice(0, s.flock.count); return s.engine.info.curve ? [Math.max(...m.map(b => Math.hypot(b.x - c.x, b.z - c.z))), Math.min(...m.map(b => b.y))] : null; }); await shot('16-flock-drive');
+    check(!!along && along[0] < 16 && along[1] > .2, 'on the road they fly along with the car'); check(await ok('ANDEBIL') && await ride() === 'andebil,andebil', 'at home the flock turns into the duckling car, and it is hers'); await shot('16-andebil');
+    check(await S(() => { const s = window.sofiaby; return !s.SAVE.flock && s.flock.mode === 'off' && s.engine.input && s.engine.things.find(t => t.id === 'car').sign === 'ANDEBIL'; }), 'the flock is the car now, and she can walk again');
+  } },
+  // The duckling car at the lake brings up the rubber duck; and the flock once more, when she has both.
+  badeand: { async run({ page, S, shot, check }) {
+    const ok = async text => { await page.waitForSelector('#bannerOk', { state: 'visible', timeout: 45000 }); const t = await S(() => document.getElementById('banner').textContent); await page.click('#bannerOk'); await page.waitForTimeout(300); return t.includes(text); }, ride = () => S(() => { const s = window.sofiaby; return [s.vehicle.model, s.SAVE.ride].join(); });
+    await S(() => { const s = window.sofiaby; Object.assign(s.SAVE, { t: .3, ride: 'andebil', colour: '#ffd63f', party: [] }); for (const id of ['duck', 'horn', 'andebil']) s.SAVE.unlocked[id] = true; });
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'lianvannet'), 'arrive'); }); check(await ok('BADEAND') && await ride() === 'badeand,badeand', 'the duckling car at the lake brings up the rubber duck, and it is hers'); await shot('16-badeand');
+    check(await S(() => { const s = window.sofiaby, n = s.engine.scene.children.filter(o => o.name === 'badeand').length; return n === 0 && s.vehicle.car.visible && s.engine.input && s.flock.mode === 'swim'; }), 'the ducklings stay and swim, and everything is tidied up');
+    // Once more, now that she has both: they come, and at home they fly back to the lake.
+    await S(() => { const s = window.sofiaby; Object.assign(s.SAVE, { ride: 'duck', party: ['anda'], flock: true, stars: 0 }); s.enterPlace(s.HOME); }); await page.waitForFunction(() => !window.sofiaby.SAVE.flock && window.sofiaby.flock.mode === 'off' && window.sofiaby.engine.input, null, { timeout: 30000 }).catch(() => { });
+    check(await S(() => { const s = window.sofiaby; return s.flock.mode === 'off' && s.SAVE.stars === 3 && s.vehicle.model === 'duck'; }), 'with the car already hers, the flock goes home to the lake and leaves three stars');
   } },
   // The big duck of Lianvannet: it answers a tap at once, also one just beside it, and takes off on the fifth.
   duck: { async run({ page, S, shot, check }) {

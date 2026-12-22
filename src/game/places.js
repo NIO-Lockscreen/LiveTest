@@ -478,6 +478,8 @@ export const LAKE = {
       calls = 0; duck.quack(); sfx.kvakk(); spray(26, 4.5, 1.4); setTimeout(() => { if (group.parent) { sfx.whoosh(); GAME.ui.word({ pos: { x: D0.x + (D0.x > 1 ? -8.5 : 8.5), y: 0, z: D0.z + .01 }, h: 2.4 }, 'KVAKK!', 2600, true); } }, 260);
       duck.leap(() => { if (!group.parent) return; sfx.splash(); sfx.land(); spray(60, 5.5, 2.2); if (s.seat == null && !ctx.engine.walking) s.act('laugh'); answer(); });
     } });
+    // Here as the duck, with a little duck along: KVAKK! And the whole flock comes (ducklings.js, main.js).
+    ctx.thing({ id: 'kvakk', x: 0, z: 0, always: true, gesture: false, emoji: '🦆', label: 'KVAKK!', cls: 'quack', when: () => !!GAME.canKvakk?.(), action: () => GAME.kvakk() });
     ctx.thing({ id: 'fish', x: -5, z: -2.2, r: 2, h: 1.2, sign: 'FISKE', emoji: '🎣', label: 'FISKE', cls: 'sky', obj: rod, anim: 'wobble', action: () => GAME.play('fiske') });
     // The reeds along the shore, and the little yellow chick hiding in them (the first time).
     ctx.prop(reeds, 'thing', { word: 'SIV', x: -9, z: -3, h: 1.4, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🐸', spread: true });

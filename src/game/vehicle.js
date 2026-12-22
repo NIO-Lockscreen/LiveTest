@@ -12,15 +12,16 @@
 
 // size: the shadow's width and length. sit: how Sofia sits, in a seat or astride the saddle. lean: how far it leans over in a turn. rear: where
 // the dust comes from. gift: what it throws when it uses its power.
-const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2 }; // how high a ride is, where the planets of the universe trail circle
+const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2, andebil: 2.2, badeand: 3.2 }; // how high a ride is, where the planets of the universe trail circle
 // How soft: how far the top goes to the side in a full turn, for each metre of height. (The animals bend by themselves.)
-const JELLY = { car: .15, taxi: .15, firetruck: .105, tractor: .1, pram: .12, rocket: .12, sleigh: .12, balloon: .1 };
+const JELLY = { car: .15, taxi: .15, firetruck: .105, tractor: .1, pram: .12, rocket: .12, sleigh: .12, balloon: .1, andebil: .1, badeand: .17 };
 const SPEC = {
   car: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '⚡', wheels: true, lights: true }, taxi: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '🪙', wheels: true, lights: true },
   firetruck: { size: [2.5, 5.8], lean: .035, rear: 1.9, gift: '💧', wheels: true, lights: true }, tractor: { size: [2.5, 4.6], lean: .04, rear: 1, gift: '🌽', lights: true, sit: 1.6 },
   pram: { size: [2.4, 4.4], lean: .06, rear: 1.4, gift: '🧸', sit: 1.6 }, rocket: { size: [2, 4.6], lean: .32, rear: 2.4, gift: '✨', air: true }, sleigh: { size: [2, 5.4], lean: .2, rear: 1.8, gift: '🎁', air: true, lights: true },
   balloon: { size: [2.6, 2.6], lean: .1, rear: 0, gift: '❤️', air: true, sit: 1.75, pose: 'stand' }, cat: { size: [1.7, 3.9], lean: .16, rear: 1, gift: '🐟' }, dog: { size: [1.7, 3.9], lean: .16, rear: 1, gift: '🦴' },
   duck: { size: [1.9, 3.4], lean: .14, rear: .5, gift: '💧' }, pig: { size: [2.1, 3.9], lean: .13, rear: 1, gift: '🌸' }, unicorn: { size: [1.6, 3.9], lean: .16, rear: 1, gift: '🌈' }, trex: { size: [1.9, 5.4], lean: .1, rear: .4, gift: '🔥' }, spider: { size: [4.4, 4.4], lean: .05, rear: .8, gift: '🕸️' },
+  andebil: { size: [2.6, 5.2], lean: .1, rear: 1.8, gift: '🐥', sit: 1.6 }, badeand: { size: [2.7, 4.4], lean: .14, rear: 1.4, gift: '🛁', sit: 1.6, pose: 'astride' },
 };
 export const RIDE_GIFT = Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s.gift]));
 
@@ -30,7 +31,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
   // The car itself, always there: its KIWI logos are lent to all the others.
   const { car: et5, wheels, hinges, paint, skins, taxi, hover: carHover, seat: carSeat, brake, lamps } = createET5(T);
   const logos = Object.fromEntries(Object.entries(skins).map(([k, list]) => [k, list[0].material]));
-  const MAKE = { cat: createCat, dog: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, spider: createSpider, tractor: createTractor, pram: createPram, sleigh: createSleigh };
+  const MAKE = { cat: createCat, dog: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, spider: createSpider, tractor: createTractor, pram: createPram, sleigh: createSleigh, andebil: createDucklingCar, badeand: createRubberDuck };
   const rides = {}, girls = {};
   // Sofia, who rides along where she can be seen (setRider): at the wheel, astride the saddle, or standing in the balloon's basket.
   function passenger(name, seat, scale, pose) {
@@ -71,7 +72,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
       if (pose === 'seat') { girl.legs[i].rotation.set(1.35, 0, s * .08); girl.arms[i].rotation.set(1.1, 0, -s * .18 + turn * .5); } // sitting, hands on the wheel
       else { girl.legs[i].rotation.set(.25, 0, s * .95); girl.arms[i].rotation.set(.95, 0, -s * .32); } // astride, holding on
       if (joy > 0) { girl.arms[i].rotation.x = lerp(girl.arms[i].rotation.x, -.1, joy); girl.arms[i].rotation.z = lerp(girl.arms[i].rotation.z, s * (2.5 + Math.sin(time * 14 + i) * .25), joy); } // arms in the air: hooray!
-      girl.pigtails[i].rotation.x += (pose === 'seat' && model !== 'pram' && model !== 'tractor' && model !== 'sleigh' ? 0 : 1) * (-.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2));
+      girl.pigtails[i].rotation.x += (pose === 'seat' && model !== 'pram' && model !== 'tractor' && model !== 'sleigh' && model !== 'andebil' ? 0 : 1) * (-.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2));
     }
     girl.setLaugh?.(joy > .3); girl.head.rotation.y = girl.head.rotation.y * (1 - wind) - turn * .5; girl.head.rotation.z *= 1 - wind; girl.weld.step();
   }
@@ -162,7 +163,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
       turn += (clamp(dh / Math.max(dt, .004) * (pos ? .55 : 0), -1, 1) - turn) * ease(6); roll += ((S.air || !S.wheels ? 1 : -1) * turn * S.lean - roll) * ease(5); pitch += ((gas * .06) - pitch) * ease(5);
       trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly, TALL[model] || 1.5); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
-      if (r) { r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
+      if (r) { r.lift = jy + fly; r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
       if (riding) { poseRider(dt, time, run); if (model === 'spider') girls.spider.girl.weld?.step(); }
       if (carrying) {
         if (model !== 'trex') setCarry(false);

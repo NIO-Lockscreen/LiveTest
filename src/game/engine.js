@@ -214,7 +214,7 @@ export function createEngine({ canvas }) {
   function use(it) {
     if (it.when && !it.when()) return;
     api.lastUsed = it;
-    if (Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
+    if (!it.always && Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
     if (it.gesture !== false && !sofia.busy) sofia.act(it.gesture || 'reach', .5);
     if (it.obj && it.anim !== false) poke(it.obj, it.anim || 'squash');
     if (it.door) poke(it.door, 'open');
@@ -294,7 +294,7 @@ export function createEngine({ canvas }) {
   const glows = [0, 1].map(() => { const m = new T.Mesh(new T.CircleGeometry(1, 32), new T.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); return m; });
   function stepGlows(time) {
     glows.forEach((g, i) => {
-      const it = input ? nearList[i] : null; g.visible = !!it; if (!it) return;
+      const it = input && !nearList[i]?.always ? nearList[i] : null; g.visible = !!it; if (!it) return;
       const r = it.glow ?? Math.min(1.3, it.r * .5); g.position.set(it.x, .045, it.z); g.scale.setScalar(r * (1 + Math.sin(time * 4 + i) * .06)); g.material.opacity = .32 + Math.sin(time * 4 + i) * .08;
     });
   }
@@ -305,7 +305,7 @@ export function createEngine({ canvas }) {
     const e = new T.Mesh(new T.ConeGeometry(.36, .63, 4), new T.MeshBasicMaterial({ color: '#8a5a1b', side: T.BackSide })); e.rotation.x = Math.PI; chevron.add(e); }
   const dest = new T.Mesh(new T.RingGeometry(.2, .3, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8, depthWrite: false })); dest.rotation.x = -Math.PI / 2; dest.renderOrder = 2; scene.add(dest);
   function stepPointer(time) {
-    const f = target && focus ? focus : input && !target && nearList[0] ? nearList[0] : null;
+    const f = target && focus ? focus : input && !target && nearList[0] && !nearList[0].always ? nearList[0] : null;
     chevron.visible = !!f && !camOverride;
     if (f) { chevron.position.set(f.x, Math.min(f.h ?? 1.2, 3.2) + 1.45 + Math.abs(Math.sin(time * 4)) * .25, f.z); chevron.rotation.y = time * 1.5; } // (high enough to clear the word label)
     dest.visible = !!target && !focus && !target.direct && !camOverride;
@@ -435,9 +435,10 @@ export function createEngine({ canvas }) {
     levelInfo?.update?.(dt, time);
     stepPokes(dt); stepMarks(dt); stepPuffs(dt); levelWeld?.step();
     // What is near enough to use? A thing already shown stays a little longer as she walks away, so the buttons do not flicker.
-    const near = [];
-    for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
-    near.sort((a, b) => a[0] - b[0]); nearList = near.slice(0, 2).map(x => x[1]);
+    // (always: a thing with no place of its own, whose button is there wherever she stands, like KVAKK at the lake.)
+    const near = [], always = [];
+    for (const it of interactables) { if (it.when && !it.when()) continue; if (it.always) { always.push(it); continue; } const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
+    near.sort((a, b) => a[0] - b[0]); nearList = [...near.slice(0, 2).map(x => x[1]), ...always];
     const key = nearList.map(i => i.id + ':' + (typeof i.label === 'function' ? i.label() : i.label)).join('|');
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.

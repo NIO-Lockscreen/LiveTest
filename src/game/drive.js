@@ -153,7 +153,10 @@ export function travelMenu({ ui, places, here, night, onPick, onCancel }) {
       const open = p.open(), visited = (SAVE.visits[p.id] || 0) > 0, isHere = p.id === here;
       const c = el('button', 'card' + (open ? '' : ' locked') + (isHere ? ' here' : ''));
       c.innerHTML = `<span class="e">${p.emoji}</span><span class="t">${p.name}</span><span class="s">${isHere ? 'Her er du' : open ? p.blurb : p.lockText()}</span>`;
-      if (open && !visited && !isHere) c.appendChild(el('span', 'badge new', 'NY!'));
+      // Where the ducks want to go: home with the flock, and to the lake with the car they became.
+      const calls = p.id === 'hjem' && SAVE.flock ? '🐥' : p.id === 'lianvannet' && SAVE.ride === 'andebil' && !has('badeand') ? '🦆' : null;
+      if (calls && !isHere) { c.classList.add('calls'); c.appendChild(el('span', 'badge new', calls)); }
+      else if (open && !visited && !isHere) c.appendChild(el('span', 'badge new', 'NY!'));
       else if (visited && !isHere) c.appendChild(el('span', 'badge', '✔️'));
       if (night && p.id !== 'hjem') c.classList.add('locked');
       c.onclick = () => {

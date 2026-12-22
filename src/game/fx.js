@@ -1,8 +1,8 @@
 // All the small things that fly about (22 December 2026): dust and snow from the wheels, water from the fire engine, stars, hearts and the
 // treats a ride throws when it uses its power. One cloud of points with one picture sheet, so however many there are it is a single draw call.
-const CELLS = ['puff', 'star', 'heart', 'drop', 'flake', 'spark', 'ring', 'ball', '🐟', '🦴', '🌸', '🪙', '🌽', '🧸', '🎁', '🎵', '🕸️', '⚡', '🍪', '🍓', '🔥', '🌈', '🎈', '❤️', '⭐', '💧', '🦋', '🍼', '🌾', '💎', '🍎', '✨'];
+const CELLS = ['puff', 'star', 'heart', 'drop', 'flake', 'spark', 'ring', 'ball', '🐟', '🦴', '🌸', '🪙', '🌽', '🧸', '🎁', '🎵', '🕸️', '⚡', '🍪', '🍓', '🔥', '🌈', '🎈', '❤️', '⭐', '💧', '🦋', '🍼', '🌾', '💎', '🍎', '✨', '🐥', '🛁', 'bubble'];
 export function createFx(T, scene, max = 420) {
-  const S = 64, COLS = 8, ROWS = 4, c = document.createElement('canvas'); c.width = COLS * S; c.height = ROWS * S; const q = c.getContext('2d'); q.textAlign = 'center'; q.textBaseline = 'middle';
+  const S = 64, COLS = 8, ROWS = 5, c = document.createElement('canvas'); c.width = COLS * S; c.height = ROWS * S; const q = c.getContext('2d'); q.textAlign = 'center'; q.textBaseline = 'middle';
   CELLS.forEach((k, i) => {
     q.save(); q.translate((i % COLS + .5) * S, (Math.floor(i / COLS) + .5) * S); q.fillStyle = q.strokeStyle = '#fff'; q.lineCap = 'round';
     const soft = (r, a) => { const g = q.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.5, `rgba(255,255,255,${a * .6})`); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(-r, -r, 2 * r, 2 * r); };
@@ -13,6 +13,7 @@ export function createFx(T, scene, max = 420) {
     else if (k === 'drop') { q.beginPath(); q.moveTo(0, -26); q.quadraticCurveTo(20, 4, 14, 14); q.arc(0, 12, 15, .2, Math.PI - .2); q.quadraticCurveTo(-20, 4, 0, -26); q.fill(); }
     else if (k === 'flake') { q.lineWidth = 4; for (let j = 0; j < 6; j++) { q.rotate(Math.PI / 3); q.beginPath(); q.moveTo(0, 0); q.lineTo(0, -26); q.moveTo(-8, -20); q.lineTo(0, -13); q.lineTo(8, -20); q.stroke(); } }
     else if (k === 'ring') { q.lineWidth = 6; q.beginPath(); q.arc(0, 0, 24, 0, 7); q.stroke(); }
+    else if (k === 'bubble') { q.lineWidth = 3; q.globalAlpha = .9; q.beginPath(); q.arc(0, 0, 25, 0, 7); q.stroke(); q.globalAlpha = .16; q.fill(); q.globalAlpha = 1; q.lineWidth = 5; q.beginPath(); q.arc(0, 0, 17, Math.PI * 1.08, Math.PI * 1.42); q.stroke(); }
     else if (k === 'ball') { q.beginPath(); q.arc(0, 0, 26, 0, 7); q.fill(); q.fillStyle = 'rgba(150,190,225,.5)'; q.beginPath(); q.arc(4, 8, 20, 0, 7); q.fill(); q.fillStyle = '#fff'; q.beginPath(); q.arc(-3, -3, 21, 0, 7); q.fill(); }
     else { q.font = '50px sans-serif'; q.fillText(k, 0, 4); }
     q.restore();

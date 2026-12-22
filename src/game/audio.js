@@ -124,6 +124,8 @@ export const sfx = {
   arrive: () => { [392, 523, 659].forEach((f, i) => mallet(f, i * .11, .09)); bell(784, .33, .9, .05); bell(1568, .4, .7, .02); },
   // The big duck's own great call, when it takes off (22 December 2026).
   kvakk: () => { for (const [d, f] of [[0, 330], [.42, 300]]) { cry([[0, f], [.1, f * 1.12], [.36, f * .55]], .4, { cut: 950, q: 3, vol: .15, band: true, d }); cry([[0, f / 2], [.36, f * .28]], .4, { cut: 600, vol: .06, d }); } },
+  // The rubber duck's squeak: squeezed, and let go.
+  squeak: () => { cry([[0, 620], [.06, 1500 * J(.04)], [.15, 1180]], .17, { type: 'square', cut: 2600, vol: .05 }); cry([[0, 900], [.08, 1720 * J(.04)], [.26, 760]], .28, { type: 'square', cut: 2400, vol: .045, d: .2 }); },
   // The animals' own voices: katt, hund, gris, and (duck), kylling, hone, sau, ku, hest.
   animal: kind => ANIMALS[kind]?.(),
 };

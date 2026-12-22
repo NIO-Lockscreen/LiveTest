@@ -52,6 +52,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   (de som er med henne, følger henne). Går hun ut, blir barna som er med henne, med ut igjen.
 - **Ludvig kan bli med hjem og spise**: går hun inn til Ludvig, blir han med henne inn, og da er han med henne videre, også hjem i bilen. Han kan også bli med via 🤝 BLI MED, eller etter «Ludvig sier». Se «Mat og PEG» under.
 - **Kjempeanda på Lianvannet** kvakker med en gang hun trykker på den, uansett hvor Sofia står. Trykker hun fem ganger på rad, letter den med et digert KVAKK!, plasker ned igjen, og anda og kyllingen kvakker tilbake.
+- **KVAKK!** Kommer hun til Lianvannet *som and*, med en liten and i følge (kyllingen eller anda), dukker det opp en stor KVAKK-knapp. Trykker hun, blir det helt stille … og så kommer en hel flokk andunger flygende fra alle kanter (som hønene i Zelda, bare snille). De følger etter henne til fots, flyr ved siden av bilen på veien, og hjemme blir de til en **ANDEBIL**: en bil laget av andunger. Kjører hun andebilen til Lianvannet, hopper andungene ut på vannet, det begynner å boble, og opp kommer en kjempestor **BADEAND** som piper når hun tuter. Kartet i bilen viser hvor andungene vil. (`ducklings.js`)
 - **Den lille gule kyllingen** gjemmer seg i sivet ved Lianvannet (der det står PIP PIP?): sivet rister, kyllingen kikker opp og sier pip pip, og trykker hun der, finner hun den.
 - **Grisen** bor på Bondegården og vil gjerne være med på tur.
 
@@ -65,7 +66,7 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
 | 👦 Ludvig | alltid | Ludvig sier (lese et ord, gjøre det) · fotballmål (sparke ballen i mål) · fuglekasse, vannspreder (hun danser i vannet), sparkesykkel (en runde på grusen) | Rommet hans: seng å hoppe i, sofa, TV, Lego, fotball, gitar, bilbane, bokhylle (en bok i sekken), robot som går og piper, lampe | Ludvig blir med · såpebobler (3 ❤️) · edderkoppen i hagen (5 ❤️) |
 | 🧑‍🦰 William | 3 ⭐ | Hopp med William: han sier HOPP TRE!, hun leser tallet og velger prikkene, og så hopper de like mange ganger sammen på trampolinen · trampolinen (HOPPE) · sykkel, dinosaur, sandkasse med gravemaskin, basketkurv, såpebobler | Rommet hans: seng å hoppe i, lekekasse, dinosaurer, tromme, sittesekk, rakett i taket, togbane, nattlampe med stjerner på veggen, ballkurv | William blir med · oransje lakk (3 ❤️) |
 | 👱‍♀️ Vilde | 8 ⭐ | Vildes blomster: PLANT EN RØD BLOMST, hun leser fargen og velger blomsten, og den vokser opp i blomsterbedet foran det røde huset, og blir stående · vannkanne, lekestue, paradis (hun hopper), dekkhuske, fuglebad · dukkevogna (TRILLE: den trilles foran henne) | Rommet hennes: seng å hoppe i, dukkehus med lys, bamse, piano hun spiller på, teselskap med to stoler, speil, utkledningskiste (krone, tiara), lysslynge, spilledåse med ballerina | Vilde blir med · rosa lakk (3 ❤️) · barnevogna (trill dukkevogna 35 meter) |
-| 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · andebilen (etter to runder) |
+| 🦆 Lianvannet | alltid | Ordfiske | Kiosken: iskrem, akvarium, redningsvester, kano, fiskestenger | Kyllingen · anda · AND (etter to runder) · andeflokken, ANDEBIL og BADEAND (se KVAKK!) |
 | 🚜 Bondegården | 6 ⭐ | Mat dyrene («GRISEN VIL HA EPLE») | Låven: ku, hest, høner og egg, høy, stige | Grisen blir med · grisebilen (3 ❤️) |
 | ⛸️ Ishallen | 15 ⭐ | Skøyteord: skøyt til bokstavene i riktig rekkefølge (kjører hun derfra midt i, slutter leken og ordet forsvinner) | Garderoben og kafeen: kakao, skøyter, skap, pokaler, ismaskin | Enhjørningen |
 | 🚀 Rakettbasen | 25 ⭐ | Fly til …: les hva du ser etter (FLY TIL DEN RØDE, … DEN MED RINGER, … DEN BLÅ MED PRIKKER), og raketten flyr dit | Kontrollrommet: den røde knappen (3, 2, 1 …), skjermer, globus, romdrakt, teleskop, FLY | Raketten |
@@ -110,7 +111,7 @@ Alt som har en pris, kan også kjøpes for stjerner i garasjen, så stjernene al
 
 ## Kjøretøyene
 
-Femten stykker: bil, taxi, brannbil, traktor, barnevogn, rakett, ballong, nissens slede, katt, hund, and, gris, enhjørning, T-rex og edderkopp. De krenger i
+Sytten stykker: bil, taxi, brannbil, traktor, barnevogn, rakett, ballong, nissens slede, andebil, badeand, katt, hund, and, gris, enhjørning, T-rex og edderkopp. De krenger i
 svingene, dupper når de bremser, svinger på forhjulene, klemmes når de lander, virvler opp snø eller støv og lyser på veien når det er mørkt. Hver har sin egen godbit
 i SUPER (fisk, bein, gaver, flammer …). Alt på dem henger sammen: røyktesten måler at ingen del svever løst.
 

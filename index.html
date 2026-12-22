@@ -45,10 +45,12 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;}
 #streakPill.lost{background:#e9e1d6;color:#9a8b7c;}
 @keyframes needPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);box-shadow:0 0 0 6px rgba(255,201,60,.55),var(--shadow);}}
 .roundbtn{width:52px;height:52px;border-radius:50%;background:var(--cream);box-shadow:var(--shadow);font-size:26px;display:flex;align-items:center;justify-content:center;}
-#actions{position:absolute;left:50%;bottom:calc(18px + var(--safe-b));transform:translateX(-50%);display:flex;gap:12px;}
+#actions{position:absolute;left:50%;bottom:calc(18px + var(--safe-b));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;width:max-content;max-width:96vw;gap:12px;}
 .act{background:var(--sun);box-shadow:0 6px 0 var(--sund),var(--shadow);border-radius:999px;padding:14px 28px;font-size:30px;font-weight:900;letter-spacing:1px;display:flex;align-items:center;gap:10px;animation:popIn .35s cubic-bezier(.2,1.6,.4,1);}
 .act:active{transform:translateY(4px);box-shadow:0 2px 0 var(--sund),var(--shadow);}
 .act .e{font-size:36px;}
+.act.quack{font-size:38px;padding:16px 34px;animation:popIn .35s cubic-bezier(.2,1.6,.4,1),quack 1.5s .6s ease-in-out infinite;} .act.quack .e{font-size:46px;}
+@keyframes quack{0%,60%,100%{transform:none}68%{transform:scale(1.1) rotate(-4deg)}76%{transform:scale(1.1) rotate(4deg)}84%{transform:scale(1.06) rotate(-3deg)}}
 .act.mint{background:var(--mint);box-shadow:0 6px 0 var(--mintd),var(--shadow);color:#fff;}
 .act.pink{background:var(--pink);box-shadow:0 6px 0 var(--pinkd),var(--shadow);color:#fff;}
 .act.sky{background:var(--sky);box-shadow:0 6px 0 var(--skyd),var(--shadow);color:#fff;}
@@ -87,6 +89,8 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;}
 .card .s{font-size:15px;color:var(--ink2);font-weight:700;}
 .card.locked{opacity:.55;filter:grayscale(.7);}
 .card.here{outline:4px solid var(--sun);}
+.card.calls{outline:5px solid var(--pink);animation:calls 1.1s ease-in-out infinite;} .card.calls .badge.new{font-size:26px;padding:2px 10px;}
+@keyframes calls{0%,100%{transform:none}50%{transform:scale(1.05)}}
 .card .badge{position:absolute;top:8px;right:10px;font-size:20px;}
 .card .badge.new{background:var(--pink);color:#fff;border-radius:10px;padding:2px 8px;font-size:15px;letter-spacing:1px;}
 .btn{background:var(--mint);color:#fff;box-shadow:0 5px 0 var(--mintd);border-radius:999px;padding:12px 26px;font-size:24px;font-weight:900;letter-spacing:1px;}
@@ -2670,6 +2674,8 @@ const UNLOCKS = {
   tractor: { kind: 'ride', name: 'TRAKTOR', emoji: '🚜', how: 'Bondegården', price: 70 },
   pram: { kind: 'ride', name: 'BARNEVOGN', emoji: '👶', how: 'Trill dukkevogna hos Vilde', price: 0 },
   sleigh: { kind: 'ride', name: 'SLEDE', emoji: '🛷', how: 'Åpne den store gaven hjemme', price: 80 },
+  andebil: { kind: 'ride', name: 'ANDEBIL', emoji: '🐥', how: 'Ta med andeflokken hjem', price: 0 },
+  badeand: { kind: 'ride', name: 'BADEAND', emoji: '🛁', how: 'Kjør andebilen til Lianvannet', price: 0 },
   kiwi: { kind: 'skin', name: 'KIWI-LAKK', emoji: '🥝', how: 'Besøk KIWI', price: 0 },
   trail: { kind: 'behind', name: 'REGNBUESPOR', emoji: '🌈', how: 'Barnehagen', price: 40 },
   bubbles: { kind: 'behind', name: 'SÅPEBOBLER', emoji: '🫧', how: 'Bli venn med Ludvig', price: 40 },
@@ -2708,7 +2714,7 @@ function freshSave() {
     unlocked: { car: true }, ride: 'car', colour: '#14171c', skin: null, behind: 'none', horn: true, hover: false,
     visits: {}, rounds: {}, kindergartenRewards: 0,
     friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { met: false, hearts: 0, fedDay: 0, gifts: 0 }])),
-    party: [], guests: [], pantry: [],
+    party: [], guests: [], pantry: [], flock: false,
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
@@ -3018,6 +3024,8 @@ const sfx = {
   arrive: () => { [392, 523, 659].forEach((f, i) => mallet(f, i * .11, .09)); bell(784, .33, .9, .05); bell(1568, .4, .7, .02); },
   // The big duck's own great call, when it takes off (22 December 2026).
   kvakk: () => { for (const [d, f] of [[0, 330], [.42, 300]]) { cry([[0, f], [.1, f * 1.12], [.36, f * .55]], .4, { cut: 950, q: 3, vol: .15, band: true, d }); cry([[0, f / 2], [.36, f * .28]], .4, { cut: 600, vol: .06, d }); } },
+  // The rubber duck's squeak: squeezed, and let go.
+  squeak: () => { cry([[0, 620], [.06, 1500 * J(.04)], [.15, 1180]], .17, { type: 'square', cut: 2600, vol: .05 }); cry([[0, 900], [.08, 1720 * J(.04)], [.26, 760]], .28, { type: 'square', cut: 2400, vol: .045, d: .2 }); },
   // The animals' own voices: katt, hund, gris, and (duck), kylling, hone, sau, ku, hest.
   animal: kind => ANIMALS[kind]?.(),
 };
@@ -4134,6 +4142,249 @@ function createPram(T, { logos = {} } = {}) {
 
 return{createPram};})();
 const {createPram}=__m_game_pram_js;
+// ---- game/ducklings.js
+const __m_game_ducklings_js=(function(){
+// The ducklings of Lianvannet (22 December 2026). Driving there as the duck with the little duck along, a KVAKK button comes up, and a whole flock
+// of ducklings comes flying in from every side, over and round Sofia, as friendly as can be. They follow her, and the car, all the way home;
+// there they climb together into a car made of ducklings. Drive that one to Lianvannet, and a great rubber duck comes up out of the water.
+//
+// Here are the flock (createFlock) and the two rides (createDucklingCar, createRubberDuck), built as the other rides are: car-sized, facing −z,
+// the ground at y = 0, update(dt, speed, time, colour). The ducklings are the little yellow one of duck-runner.js, drawn many at a time: every
+// body in one mesh, every head in another and so on (crowd), so fifty of them cost less to draw than one car.
+
+
+
+const YELLOW = '#ffd63f';
+// Small shapes baked into one, each with its colour: [geometry, colour, position, scale, rotation].
+function bakeParts(T, parts) {
+  const pos = [], nor = [], col = [], o = new T.Object3D(), v = new T.Vector3(), nm = new T.Matrix3(), c = new T.Color();
+  for (const [g0, colour, at, size, rot = [0, 0, 0]] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, N = g.attributes.normal; o.position.set(...at); o.scale.set(...size); o.rotation.set(...rot); o.updateMatrix(); nm.getNormalMatrix(o.matrix); c.set(colour);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return g;
+}
+let shapes = null;
+function ducklingShapes(T) {
+  if (shapes) return shapes;
+  const ball = new T.SphereGeometry(1, 14, 10), small = new T.SphereGeometry(1, 8, 6), box = new T.BoxGeometry(1, 1, 1), w = '#ffffff', beak = '#f08a24', ink = '#1c1f21';
+  return shapes = {
+    // The fluff (body and head) is white here and takes the colour of its material, so a car of ducklings can be painted.
+    body: bakeParts(T, [[ball, w, [0, .22, .02], [.15, .13, .19]], [small, w, [0, .28, .2], [.05, .05, .06]], [ball, w, [0, .28, -.1], [.115, .11, .11]]]),
+    head: bakeParts(T, [[ball, w, [0, .1, 0], [.105, .1, .105]], [small, w, [0, .2, .01], [.02, .03, .02]]]),
+    face: bakeParts(T, [[small, beak, [0, .07, -.115], [.05, .02, .064]], ...[-1, 1].flatMap(s => [[small, ink, [s * .062, .13, -.07], [.021, .025, .021]], [small, w, [s * .066, .14, -.085], [.008, .008, .008]]])]),
+    wing: bakeParts(T, [[small, '#f2c230', [0, 0, 0], [.028, .035, .1]]]),
+    foot: bakeParts(T, [[box, beak, [0, -.06, 0], [.022, .13, .022]], [box, beak, [0, -.125, -.035], [.05, .012, .075]]]),
+    hat: bakeParts(T, [[new T.ConeGeometry(1, 1, 12), '#dc2b33', [0, .085, 0], [.075, .17, .075], [0, 0, -.25]], [new T.TorusGeometry(1, .3, 6, 14), '#fbf8f1', [0, 0, 0], [.076, .076, .076], [Math.PI / 2, 0, 0]], [small, '#fbf8f1', [.03, .17, 0], [.03, .03, .03]]]),
+  };
+}
+// n ducklings drawn together. set(i, matrix, pose) puts one down: pose { yaw and pitch of the head, flap 0..1 (how far the wings are out), beat (-1..1,
+// where they are in the beat), step (the swing of the feet) }. hats: every how many wears a Santa hat in December.
+function crowd(T, n, { fluff = null, hats = 1 } = {}) {
+  const G = ducklingShapes(T), group = new T.Group(), M = new T.Matrix4(), A = new T.Matrix4(), B = new T.Matrix4(), e = new T.Euler(), none = new T.Matrix4().makeScale(0, 0, 0);
+  const paint = fluff || new T.MeshStandardMaterial({ color: YELLOW, roughness: .8, emissive: '#40320a' }), own = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
+  const make = (g, m, k, shade = false) => { const o = new T.InstancedMesh(g, m, n * k); o.castShadow = shade; o.frustumCulled = false; o.instanceMatrix.setUsage(T.DynamicDrawUsage); group.add(o); return o; };
+  const body = make(G.body, paint, 1, true), head = make(G.head, paint, 1, true), face = make(G.face, own, 1), wing = make(G.wing, own, 2), foot = make(G.foot, own, 2), hat = make(G.hat, own, 1), all = [body, head, face, wing, foot, hat];
+  const hide = i => { body.setMatrixAt(i, none); head.setMatrixAt(i, none); face.setMatrixAt(i, none); hat.setMatrixAt(i, none); for (const k of [0, 1]) { wing.setMatrixAt(i * 2 + k, none); foot.setMatrixAt(i * 2 + k, none); } };
+  for (let i = 0; i < n; i++) hide(i);
+  return {
+    group, n, paint, hide,
+    set(i, at, { yaw = 0, pitch = 0, flap = 0, beat = 0, step = 0 } = {}) {
+      body.setMatrixAt(i, at); A.makeRotationFromEuler(e.set(pitch, yaw, 0)).setPosition(0, .31, -.15); M.multiplyMatrices(at, A); head.setMatrixAt(i, M); face.setMatrixAt(i, M);
+      if (i % hats === 0) { A.makeTranslation(0, .185, .01); hat.setMatrixAt(i, B.multiplyMatrices(M, A)); }
+      for (const k of [0, 1]) {
+        const s = k ? 1 : -1; A.makeRotationZ(s * flap * (.35 + .75 * beat)).setPosition(s * .13, .27, -.02); M.multiplyMatrices(at, A); A.makeScale(1 + flap * 3.4, 1, 1 + flap * .2).setPosition(s * (.02 + flap * .1), -.02 * (1 - flap), .05); wing.setMatrixAt(i * 2 + k, B.multiplyMatrices(M, A));
+        A.makeRotationX(s * step).setPosition(s * .06, .13, .02); foot.setMatrixAt(i * 2 + k, B.multiplyMatrices(at, A));
+      }
+    },
+    done() { hat.visible = santaSeason(); for (const o of all) o.instanceMatrix.needsUpdate = true; },
+  };
+}
+
+// ---------- the car made of ducklings ----------
+// Where each sits: [x, y, z, which way it looks (0 is ahead)]. The ones on the outside look out, the ones behind look back.
+const SIZE = 1.45;
+const across = (list, y, z, turn = 0, out = .3) => list.map(x => [x, y, z, turn ? Math.PI + x * out : -x * out]), FOUR = [-.69, -.23, .23, .69], THREE = [-.46, 0, .46];
+const SEATS = [
+  ...across(FOUR, .66, -1.4), ...across(FOUR, .6, -1.93), ...across(THREE, .2, -2.26), // the bonnet, and the grille under it
+  ...across(FOUR, .68, 1.42), ...across(FOUR, .62, 1.96, 1), ...across(THREE, .22, 2.28, 1), // the boot
+  ...[-1, 1].flatMap(s => [-.62, 0, .62].map(z => [s * .92, .2, z, -s * (1.5 - z * .25)])), // the doors
+  ...[-1, 1].flatMap(s => [[s * .78, .78, -.5, -s * .5], [s * .82, .8, .06, -s * 1.1], [s * .74, .8, .64, -s * 1.9]]), // along the top of the doors
+  [-.25, .86, .98, Math.PI + .2], [.25, .86, .98, Math.PI - .2], [0, 1.08, -1.72, 0], // two behind her, and one on the bonnet that shows the way
+];
+const HUBS = [[-1, -1.44], [1, -1.44], [-1, 1.44], [1, 1.44]];
+// The ducklings' places round a car that stands at (x, z) facing h, for the flock to climb into.
+const carSpots = (x, z, h) => SEATS.map(([a, b, c, yaw]) => ({ x: x + a * Math.cos(h) + c * Math.sin(h), y: b, z: z - a * Math.sin(h) + c * Math.cos(h), yaw: yaw + h }));
+function createDucklingCar(T, { logos = {} } = {}) {
+  const group = new T.Group(); group.name = 'andeflokk';
+  const paint = new T.MeshStandardMaterial({ color: YELLOW, roughness: .8 }), under = new T.MeshStandardMaterial({ color: '#e0b530', roughness: .9 }), orange = new T.MeshStandardMaterial({ color: '#f08a24', roughness: .55 }), cream = new T.MeshStandardMaterial({ color: '#fff3c4', roughness: .7 }), rubber = new T.MeshStandardMaterial({ color: '#d9701a', roughness: .8 });
+  const add = (g, m, x, y, z, p = group) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+  // The soft hull they sit on: a long rounded cushion, with the seat in the middle.
+  const ball = new T.SphereGeometry(1, 24, 16); add(ball, under, 0, .62, 0).scale.set(1, .36, 2.35); const hull = add(new T.CapsuleGeometry(.62, 2.9, 8, 20), under, 0, .6, 0); hull.rotation.x = Math.PI / 2; hull.scale.set(1.35, 1, .58);
+  const cushion = add(ball, cream, 0, .86, .12); cushion.scale.set(.52, .2, .56);
+  // What makes it a car: a windscreen in an orange frame, big round lamps, and a bumper at each end.
+  const frame = add(new T.TorusGeometry(.74, .055, 8, 28, Math.PI), orange, 0, .92, -.92); frame.scale.set(1, .98, 1); frame.rotation.x = -.18;
+  const pane = add(new T.CircleGeometry(.72, 28, 0, Math.PI), new T.MeshStandardMaterial({ color: '#cfeeff', roughness: .08, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false }), 0, .92, -.92); pane.rotation.x = -.18; pane.castShadow = false;
+  const lampGlass = new T.MeshStandardMaterial({ color: '#fffbe6', roughness: .15, emissive: '#fff0b0', emissiveIntensity: .7 }), red = new T.MeshStandardMaterial({ color: '#ff4b3e', roughness: .2, emissive: '#c01810', emissiveIntensity: .5 });
+  for (const s of [-1, 1]) {
+    for (const [z, r, glass] of [[-2.32, .25, lampGlass], [2.36, .17, red]]) { const d = Math.sign(z), rim = add(new T.CylinderGeometry(r * 1.2, r * 1.05, .2, 22), orange, s * .84, .66, z - d * .04); rim.rotation.x = Math.PI / 2; add(ball, glass, s * .84, .66, z + d * .04).scale.set(r, r, .1); }
+    const bar = add(new T.CapsuleGeometry(.09, 1.9, 6, 14), orange, 0, .3, s * 2.62); bar.rotation.z = Math.PI / 2; for (const x of [-.5, .5]) add(new T.BoxGeometry(.1, .1, .95), rubber, x, .36, s * 2.16);
+  }
+  // The steering wheel, on its column.
+  const post = add(new T.CylinderGeometry(.04, .05, .7, 10), rubber, 0, 1.16, -.62); post.rotation.x = .5; const helm = add(new T.TorusGeometry(.2, .045, 8, 22), orange, 0, 1.45, -.47); helm.rotation.x = .5 - Math.PI / 2 + Math.PI; const spoke = add(new T.CylinderGeometry(.028, .028, .4, 8), orange, 0, 1.45, -.47); spoke.rotation.z = Math.PI / 2; add(ball, cream, 0, 1.46, -.46).scale.set(.075, .075, .075);
+  // The wheels: orange as their feet, each with a duckling looking out of the hub, that goes round with it.
+  const wheels = HUBS.map(([s, z]) => {
+    const g = new T.Group(); g.position.set(s * 1.04, .52, z); group.add(g); g.userData.side = s;
+    const tyre = add(new T.TorusGeometry(.38, .14, 10, 26), orange, 0, 0, 0, g); tyre.rotation.y = Math.PI / 2; const disc = add(new T.CylinderGeometry(.35, .35, .2, 24), cream, 0, 0, 0, g); disc.rotation.z = Math.PI / 2;
+    for (let i = 0; i < 6; i++) { const k = i / 6 * Math.PI * 2, n = add(new T.BoxGeometry(.29, .1, .12), rubber, 0, Math.cos(k) * .49, Math.sin(k) * .49, g); n.rotation.x = k; }
+    return { g, r: .52 };
+  });
+  for (const z of [-1.42, 1.42]) add(new T.CylinderGeometry(.06, .06, 2, 8), rubber, 0, .52, z).rotation.z = Math.PI / 2;
+  const ducks = crowd(T, SEATS.length + wheels.length, { fluff: paint, hats: 2 }); group.add(ducks.group);
+  const seat = new T.Group(); seat.position.set(0, .98, .16); group.add(seat);
+  const kiwi = []; if (logos.kiwi) for (const s of [-1, 1]) { const o = add(new T.PlaneGeometry(1.2, .38), logos.kiwi, s * 1.42, .62, 0); o.rotation.y = s * Math.PI / 2; o.visible = false; kiwi.push(o); }
+  const M = new T.Matrix4(), R = new T.Matrix4(), e = new T.Euler(0, 0, 0, 'YXZ'), q = new T.Quaternion(), p = new T.Vector3(), one = new T.Vector3(SIZE, SIZE, SIZE); let call = 0;
+  const api = {
+    group, paint, wheels, seat, skins: { kiwi }, lift: 0, honk() { call = 1; },
+    update(dt, speed = 0, time = 0, colour = null) {
+      if (colour) { paint.color.copy(colour); paint.emissive.copy(colour).multiplyScalar(.2); under.color.copy(colour).multiplyScalar(.72); }
+      call = Math.max(0, call - dt / 1.1); const run = Math.min(1, speed / 9), up = clamp(api.lift * 1.5); for (const w of wheels) w.g.rotation.x -= speed * dt / w.r;
+      SEATS.forEach(([x, y, z, yaw], i) => {
+        // Each jogs along in its own time; a honk runs through them from the front to the back; in the air they all beat their wings.
+        const own = i * 1.37, wave = call > 0 ? Math.max(0, Math.sin(clamp(((1 - call) * 2.4 - (z + 2.3) * .28) / .7) * Math.PI)) : 0, flap = Math.max(up, wave * .8);
+        p.set(x, y + Math.abs(Math.sin(time * (3 + run * 8) + own)) * (.018 + .05 * run) + wave * .3, z); q.setFromEuler(e.set(-wave * .2, yaw + Math.sin(time * 1.3 + own) * .08, Math.sin(time * (3 + run * 8) + own) * (.03 + .06 * run)));
+        ducks.set(i, M.compose(p, q, one), { yaw: Math.sin(time * .8 + own * 2) * .45 * (1 - up), pitch: Math.sin(time * 1.7 + own) * .1 + wave * .35, flap, beat: Math.sin(time * 26 + own) });
+      });
+      wheels.forEach((w, i) => { w.g.updateMatrix(); R.makeRotationY(-w.g.userData.side * Math.PI / 2).setPosition(w.g.userData.side * -.02, 0, 0); M.multiplyMatrices(w.g.matrix, R); R.makeScale(2, 2, 2).setPosition(0, -.82, .27); ducks.set(SEATS.length + i, M.multiply(R), { yaw: 0 }); });
+      ducks.done();
+    },
+  };
+  api.update(0, 0, 0); return api;
+}
+
+// ---------- the rubber duck ----------
+// The bath duck, as big as a car: smooth and shiny, with an orange bill that smiles, sitting in a ring of foam. It rocks as it goes and squeaks.
+function createRubberDuck(T, { logos = {} } = {}) {
+  const group = new T.Group(); group.name = 'badeand';
+  const paint = new T.MeshStandardMaterial({ color: '#ffd21f', roughness: .2, metalness: 0 }), bill = new T.MeshStandardMaterial({ color: '#ff7f1f', roughness: .22 }), ink = new T.MeshStandardMaterial({ color: '#15181b', roughness: .12 }), white = new T.MeshBasicMaterial({ color: '#ffffff' }), blush = new T.MeshStandardMaterial({ color: '#ff9f6b', roughness: .4 }), foam = new T.MeshStandardMaterial({ color: '#fdfeff', roughness: .35 });
+  const ball = new T.SphereGeometry(1, 40, 28), low = new T.SphereGeometry(1, 16, 12), body = new T.Group(); group.add(body);
+  const part = (g, m, [x, y, z], [a, b, c], p = body, rot = null) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.scale.set(a, b, c); if (rot) o.rotation.set(...rot); o.castShadow = true; p.add(o); return o; };
+  // The body is one smooth shape: a ball drawn out, flat underneath, with the breast forward and the tail turned up behind.
+  const g = new T.SphereGeometry(1, 48, 36), P = g.attributes.position, v = new T.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); const back = clamp(v.z), front = clamp(-v.z), tail = smooth(clamp((v.z - .45) / .55));
+    let x = v.x * (1.18 - .3 * tail), y = v.y, z = v.z * 1.75; y = y < 0 ? y * .78 : y * (.86 + front * .1); x *= 1 - back * back * .22; y += tail * tail * .95 * (.35 + .65 * clamp(v.y + .5)); z += tail * .22; P.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals(); part(g, paint, [0, .95, .1], [1, 1, 1]);
+  for (const s of [-1, 1]) part(ball, paint, [s * 1.02, 1.12, .35], [.24, .42, .78], body, [-.22, s * .1, s * -.12]); // the wings
+  // The head, with the bill (a broad upper part that turns up at the tip, a smaller one below), big glad eyes and red cheeks.
+  const head = new T.Group(); head.position.set(0, 1.62, -.82); body.add(head);
+  part(ball, paint, [0, .62, 0], [.82, .78, .8], head); part(ball, paint, [0, .02, .1], [.72, .5, .7], head); part(low, paint, [.02, 1.42, .06], [.09, .18, .1], head, [.5, 0, 0]);
+  part(ball, bill, [0, .5, -.86], [.42, .12, .42], head, [.16, 0, 0]); part(ball, bill, [0, .38, -.78], [.32, .1, .34], head, [-.12, 0, 0]);
+  for (const s of [-1, 1]) { part(ball, ink, [s * .34, .86, -.655], [.13, .18, .075], head, [-.2, s * -.42, 0]); part(low, white, [s * .31, .93, -.735], [.045, .055, .02], head); part(low, blush, [s * .56, .5, -.52], [.13, .09, .06], head, [0, s * -.8, 0]); }
+  // The foam it sits in: a ring of bubbles in all sizes.
+  const suds = []; for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, r = .2 + ((i * 7) % 5) * .055, o = part(low, foam, [Math.cos(a) * 1.06, r * .7, .12 + Math.sin(a) * 1.72], [r, r, r], group); suds.push(o); }
+  const seat = new T.Group(); seat.position.set(0, 1.72, .42); body.add(seat);
+  const kiwi = []; if (logos.kiwi) for (const s of [-1, 1]) { const o = new T.Mesh(new T.PlaneGeometry(1.1, .35), logos.kiwi); o.position.set(s * 1.29, 1.12, .35); o.rotation.y = s * Math.PI / 2; o.visible = false; body.add(o); kiwi.push(o); }
+  let squeeze = 0;
+  const api = {
+    group, paint, seat, head, skins: { kiwi }, honk() { squeeze = 1; },
+    update(dt, speed = 0, time = 0, colour = null) {
+      if (colour) { paint.color.copy(colour); paint.emissive.copy(colour).multiplyScalar(.14); } squeeze = Math.max(0, squeeze - dt / .7);
+      const run = Math.min(1, speed / 9), k = Math.sin(clamp((1 - squeeze) * 1.3) * Math.PI) * (squeeze > 0 ? 1 : 0), beat = Math.sin(time * (2 + run * 7)) * (.012 + .03 * run), y = 1 - k * .26 + beat;
+      body.scale.set(1 + k * .13 - beat * .5, y, 1 + k * .1 - beat * .5); body.rotation.z = Math.sin(time * (1.6 + run * 3.4)) * (.02 + .05 * run); body.rotation.x = Math.sin(time * (2 + run * 7) + 1) * .02 * (1 + run);
+      head.rotation.y = Math.sin(time * .7) * .16 * (1 - run); head.rotation.x = k * .3; suds.forEach((o, i) => { const s = 1 + Math.sin(time * (2 + run * 9) + i * 2.4) * (.05 + .12 * run); o.scale.setScalar((.2 + ((i * 7) % 5) * .055) * s); });
+    },
+  };
+  api.update(0, 0, 0); return api;
+}
+
+// ---------- the flock ----------
+// come(at): they come flying in from every side, over and round the one who called, twice, and the first of them land and stay. update(dt, time, leader)
+// lets them follow: on foot behind Sofia, in the air round the car. gather(spots): each flies to a spot of its own (the car they turn into, or a ring on
+// the water, where they swim). leave(): once round her, and away over the trees.
+const MEMBERS = 16, ALL = 46;
+function createFlock({ T, scene, blocked = () => false }) {
+  let C = null, mode = 'off', clock = 0, last = null, key = null, done = null, spots = null;
+  const rnd = (a, b) => a + Math.random() * (b - a), birds = Array.from({ length: ALL }, (_, i) => {
+    const s = i % 2 ? 1 : -1;
+    return { i, x: 0, y: -5, z: 0, vx: 0, vz: 0, yaw: 0, flap: 0, size: rnd(1.25, 1.6), own: i * 1.7, in: Math.pow(i / ALL, .7) * 1.5, a: [i * 2.4 + rnd(-.3, .3), i * 2.4 + rnd(1.6, 2.6)], miss: rnd(-1.6, 1.6), high: rnd(.7, 2),
+      // its place on foot, behind her and to the sides; and in the air, on both sides of the car and behind it
+      foot: [((i % 5) - 2) * .8 + rnd(-.2, .2), 1.7 + Math.floor(i / 5) * .85 + rnd(-.2, .2)], air: [s * rnd(2, 3.5), -2.6 + (i >> 1) * .82 + rnd(-.3, .3)], wait: rnd(0, 3), at: null, peck: 0, from: null };
+  });
+  const M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p = new T.Vector3(), z3 = new T.Vector3(), spin = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  const place = (b, L, k = 0) => { const lx = lerp(b.foot[0], b.air[0], k), lz = lerp(b.foot[1], b.air[1], k), c = Math.cos(L.h), s = Math.sin(L.h); return [L.x + lx * c + lz * s, L.z - lx * s + lz * c]; };
+  function draw(b, time, pose) { p.set(b.x, b.y, b.z); q.setFromEuler(e.set(pose.lean || 0, b.yaw, pose.roll || 0)); C.set(b.i, M.compose(p, q, z3.setScalar(b.size * (pose.k ?? 1))), { yaw: pose.look || 0, pitch: pose.nod || 0, flap: b.flap, beat: Math.sin(time * 24 + b.own * 3), step: pose.step || 0 }); }
+  const api = {
+    get mode() { return mode; }, get birds() { return birds; }, count: MEMBERS, joy: 0, pond: null, get group() { return C?.group; },
+    come(at) { api.show(); mode = 'swarm'; clock = 0; for (const b of birds) { b.y = -5; b.from = null; } api.centre = { x: at.x, z: at.z }; return new Promise(r => { done = r; }); },
+    follow() { api.show(); if (mode === 'off') key = null; mode = 'follow'; for (let i = MEMBERS; i < ALL; i++) C.hide(i); },
+    gather(list, { from = null, swim = null } = {}) { api.show(); mode = 'gather'; clock = 0; spots = list; api.pond = swim; for (const b of birds) { if (from) { const f = from[b.i]; if (f) { b.x = f.x; b.y = f.y; b.z = f.z; b.yaw = f.yaw; b.size = SIZE; } } else if (b.i >= MEMBERS) { const a = b.own * 2; b.x = list[0].x + Math.cos(a) * 14; b.z = list[0].z + Math.sin(a) * 14; b.y = 3; } b.from = [b.x, b.y, b.z]; } return new Promise(r => { done = r; }); },
+    leave() { if (mode === 'off') return Promise.resolve(); mode = 'leave'; clock = 0; for (const b of birds) b.from = [b.x, b.y, b.z]; return new Promise(r => { done = r; }); },
+    cheer() { api.joy = 1; },
+    show() { if (!C) { C = crowd(T, ALL, { hats: 1 }); C.group.name = 'andunger'; } if (C.group.parent !== scene) scene.add(C.group); C.group.visible = true; },
+    off() { mode = 'off'; for (const b of birds) b.wet = false; if (C) { C.group.visible = false; scene.remove(C.group); } },
+    // leader: { x, z, h (which way it faces), v (m/s), lift, key (changes when the world does) }
+    update(dt, time, L) {
+      if (mode === 'off' || !C) return; clock += dt;
+      if (mode === 'swarm') {
+        const R = 13, D = 1.7, c = api.centre; let busy = false;
+        for (const b of birds) {
+          const t = clock - b.in, n = t < 0 ? -1 : t < D ? 0 : t < D * 2 ? 1 : 2, k = n === 1 ? (t - D) / D : t / D, own = b.i < MEMBERS;
+          if (n < 0 || n === 2 && !own) { if (n < 0) busy = true; C.hide(b.i); continue; }
+          if (n < 2) {
+            busy = true; const a = b.a[n], dx = Math.cos(a), dz = Math.sin(a), ox = b.x, oz = b.z; b.flap = 1;
+            if (n === 1 && own) { const [tx, tz] = place(b, { x: c.x, z: c.z, h: L.h }), u = smooth(k); b.x = lerp(c.x - dx * R, tx, u); b.z = lerp(c.z - dz * R, tz, u); b.y = Math.pow(1 - k, 1.3) * 3.4 + Math.sin(k * Math.PI) * .6; b.flap = clamp((1 - k) * 4); }
+            else { b.x = c.x - dx * R + dx * 2 * R * k - dz * b.miss; b.z = c.z - dz * R + dz * 2 * R * k + dx * b.miss; b.y = b.high + Math.pow(Math.abs(k * 2 - 1), 1.6) * 2.4; }
+            if (t > dt) b.yaw = Math.atan2(-(b.x - ox), -(b.z - oz));
+          }
+          draw(b, time, { lean: n < 2 ? .12 : 0, roll: Math.sin(time * 9 + b.own) * .12, look: Math.sin(time * 5 + b.own) * .3 });
+        }
+        C.done(); last = { x: L.x, z: L.z }; key = L.key; if (!busy) { api.follow(); done?.(); done = null; } return;
+      }
+      if (mode === 'gather') {
+        for (const b of birds) {
+          const s = spots[b.i]; if (!s) { C.hide(b.i); continue; } const k = clamp((clock - b.i * .03) / 1.3), u = smooth(k), [x, y, z] = b.from; b.x = lerp(x, s.x, u); b.z = lerp(z, s.z, u); b.y = lerp(y, s.y, u) + Math.sin(k * Math.PI) * 1.7; b.flap = clamp((1 - k) * 5); b.yaw = spin(b.yaw, k > .75 ? s.yaw : Math.atan2(-(s.x - x), -(s.z - z)), Math.min(1, dt * 9)); b.size += ((api.pond ? 1.7 : SIZE) - b.size) * Math.min(1, dt * 3); if (api.pond && k >= 1 && !b.wet) { b.wet = true; api.pond.splash?.(b.x, b.z); }
+          draw(b, time, { look: Math.sin(time * 4 + b.own) * .3 * k });
+        }
+        C.done(); if (clock > 1.3 + spots.length * .03 + .15) { mode = api.pond ? 'swim' : 'still'; clock = 0; done?.(); done = null; } return;
+      }
+      if (mode === 'still') return;
+      if (mode === 'swim') { // round and round on the water, one after the other; they hop when there is something to cheer for
+        const { x, z } = api.pond; api.joy = Math.max(0, api.joy - dt / 1.6);
+        for (const b of birds) { const s = spots[b.i]; if (!s) { C.hide(b.i); continue; } const a = Math.atan2(s.z - z, s.x - x) + clock * .16 * smooth(clamp(clock / 3)), r = Math.hypot((s.x - x), (s.z - z) / .62), hop = Math.abs(Math.sin(api.joy * 9 + b.own)) * api.joy; b.x = x + Math.cos(a) * r; b.z = z + Math.sin(a) * r * .62; b.y = s.y + Math.sin(time * 2 + b.own) * .03 + hop * .8; b.yaw = spin(b.yaw, Math.atan2(Math.sin(a), -Math.cos(a) * .62), Math.min(1, dt * 3)); b.flap = clamp(hop * 2); draw(b, time, { look: Math.sin(time * 1.1 + b.own) * .4, roll: Math.sin(time * 2.2 + b.own) * .05 }); }
+        C.done(); return;
+      }
+      if (mode === 'leave') {
+        for (const b of birds) {
+          if (b.i >= MEMBERS) { C.hide(b.i); continue; } const t = clamp((clock - b.i * .05) / 3), u = smooth(clamp(t * 4)), a = b.own * .7 + t * 9, r = 3 + t * t * 26, ox = b.x, oz = b.z; b.x = lerp(b.from[0], L.x + Math.cos(a) * r, u); b.z = lerp(b.from[2], L.z + Math.sin(a) * r, u); b.y = lerp(b.from[1], 1 + (b.i % 4) * .3 + t * t * 16, u); b.flap = Math.min(1, b.flap + dt * 6);
+          if (Math.hypot(b.x - ox, b.z - oz) > .001) b.yaw = spin(b.yaw, Math.atan2(-(b.x - ox), -(b.z - oz)), Math.min(1, dt * 12)); draw(b, time, { lean: -.15 });
+        }
+        C.done(); if (clock > 3 + MEMBERS * .05) { api.off(); done?.(); done = null; } return;
+      }
+      // Following. A new place, or a leap across this one: they are there already.
+      if (L.key !== key || !last || Math.hypot(L.x - last.x, L.z - last.z) > 7) { key = L.key; for (const b of birds) if (b.i < MEMBERS) { const f = L.v > 5 ? 1 : 0; [b.x, b.z] = place(b, L, f); b.y = f; b.yaw = L.h; b.vx = b.vz = 0; b.at = null; } last = { x: L.x, z: L.z }; }
+      const mx = L.x - last.x, mz = L.z - last.z, fast = smooth(clamp((L.v - 4) / 5)), idle = L.v < .3; last.x = L.x; last.z = L.z;
+      for (let i = 0; i < MEMBERS; i++) {
+        const b = birds[i]; let [tx, tz] = place(b, L, fast); b.x += mx * fast; b.z += mz * fast;
+        // Standing still, they potter about their places, and peck at the ground.
+        if (idle) { if ((b.wait -= dt) < 0) { b.wait = rnd(1.5, 5); b.at = Math.random() < .6 ? [rnd(-1.1, 1.1), rnd(-1.1, 1.1)] : b.at; if (Math.random() < .5) b.peck = 1; } if (b.at) { tx += b.at[0]; tz += b.at[1]; } } else b.at = null;
+        b.peck = Math.max(0, b.peck - dt / 1.2); const far = Math.hypot(tx - b.x, tz - b.z), top = 1.7 + L.v * 1.35 + (far > 4 ? 3 : 0), want = far < .15 ? 0 : Math.min(top, far * 3), ease = Math.min(1, dt * 7), wx = far ? (tx - b.x) / far * want : 0, wz = far ? (tz - b.z) / far * want : 0;
+        b.vx += (wx - b.vx) * ease; b.vz += (wz - b.vz) * ease; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
+        if (fast > .1 || far > 5 || !blocked(nx, nz, .2) || blocked(b.x, b.z, .2)) { b.x = nx; b.z = nz; } else if (!blocked(nx, b.z, .2)) b.x = nx; else if (!blocked(b.x, nz, .2)) b.z = nz;
+        const v = Math.hypot(b.vx, b.vz), run = clamp(v / 2.5), hop = far > 5 && fast < .1 ? .5 : 0, high = Math.max(hop, fast * (.75 + (i % 4) * .28 + Math.sin(time * 2.6 + b.own) * .22) + (L.lift || 0) * fast);
+        b.y += (high - b.y) * Math.min(1, dt * 6); if (b.y < .01) b.y = 0; b.flap += ((b.y > .12 ? 1 : 0) - b.flap) * Math.min(1, dt * 8);
+        b.yaw = fast > .5 ? spin(b.yaw, L.h, Math.min(1, dt * 8)) : v > .25 ? spin(b.yaw, Math.atan2(-b.vx, -b.vz), Math.min(1, dt * 9)) : b.yaw;
+        const step = Math.sin(time * 15 + b.own); draw(b, time, { step: step * run * .8 * (1 - clamp(b.y * 4)), roll: step * .14 * run * (1 - b.flap), look: idle ? Math.sin(time * 1.2 + b.own) * .5 : 0, nod: Math.sin(b.peck * Math.PI) * -1.1 });
+      }
+      C.done();
+    },
+  };
+  return api;
+}
+
+return{crowd,carSpots,createDucklingCar,createRubberDuck,createFlock};})();
+const {crowd,carSpots,createDucklingCar,createRubberDuck,createFlock}=__m_game_ducklings_js;
 // ---- game/kids.js
 const __m_game_kids_js=(function(){
 // William and Vilde (29 November 2026): two five-year-olds Sofia can visit. They are made from the car game's boy and girl (boy.js, girl.js),
@@ -4575,7 +4826,7 @@ function createEngine({ canvas }) {
   function use(it) {
     if (it.when && !it.when()) return;
     api.lastUsed = it;
-    if (Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
+    if (!it.always && Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z) > .4) sofia.face(it.x, it.z);
     if (it.gesture !== false && !sofia.busy) sofia.act(it.gesture || 'reach', .5);
     if (it.obj && it.anim !== false) poke(it.obj, it.anim || 'squash');
     if (it.door) poke(it.door, 'open');
@@ -4655,7 +4906,7 @@ function createEngine({ canvas }) {
   const glows = [0, 1].map(() => { const m = new T.Mesh(new T.CircleGeometry(1, 32), new T.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); return m; });
   function stepGlows(time) {
     glows.forEach((g, i) => {
-      const it = input ? nearList[i] : null; g.visible = !!it; if (!it) return;
+      const it = input && !nearList[i]?.always ? nearList[i] : null; g.visible = !!it; if (!it) return;
       const r = it.glow ?? Math.min(1.3, it.r * .5); g.position.set(it.x, .045, it.z); g.scale.setScalar(r * (1 + Math.sin(time * 4 + i) * .06)); g.material.opacity = .32 + Math.sin(time * 4 + i) * .08;
     });
   }
@@ -4666,7 +4917,7 @@ function createEngine({ canvas }) {
     const e = new T.Mesh(new T.ConeGeometry(.36, .63, 4), new T.MeshBasicMaterial({ color: '#8a5a1b', side: T.BackSide })); e.rotation.x = Math.PI; chevron.add(e); }
   const dest = new T.Mesh(new T.RingGeometry(.2, .3, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8, depthWrite: false })); dest.rotation.x = -Math.PI / 2; dest.renderOrder = 2; scene.add(dest);
   function stepPointer(time) {
-    const f = target && focus ? focus : input && !target && nearList[0] ? nearList[0] : null;
+    const f = target && focus ? focus : input && !target && nearList[0] && !nearList[0].always ? nearList[0] : null;
     chevron.visible = !!f && !camOverride;
     if (f) { chevron.position.set(f.x, Math.min(f.h ?? 1.2, 3.2) + 1.45 + Math.abs(Math.sin(time * 4)) * .25, f.z); chevron.rotation.y = time * 1.5; } // (high enough to clear the word label)
     dest.visible = !!target && !focus && !target.direct && !camOverride;
@@ -4796,9 +5047,10 @@ function createEngine({ canvas }) {
     levelInfo?.update?.(dt, time);
     stepPokes(dt); stepMarks(dt); stepPuffs(dt); levelWeld?.step();
     // What is near enough to use? A thing already shown stays a little longer as she walks away, so the buttons do not flicker.
-    const near = [];
-    for (const it of interactables) { if (it.when && !it.when()) continue; const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
-    near.sort((a, b) => a[0] - b[0]); nearList = near.slice(0, 2).map(x => x[1]);
+    // (always: a thing with no place of its own, whose button is there wherever she stands, like KVAKK at the lake.)
+    const near = [], always = [];
+    for (const it of interactables) { if (it.when && !it.when()) continue; if (it.always) { always.push(it); continue; } const d = Math.hypot(sofia.pos.x - it.x, sofia.pos.z - it.z); if (d <= it.r + (nearList.includes(it) ? .7 : 0)) near.push([d, it]); }
+    near.sort((a, b) => a[0] - b[0]); nearList = [...near.slice(0, 2).map(x => x[1]), ...always];
     const key = nearList.map(i => i.id + ':' + (typeof i.label === 'function' ? i.label() : i.label)).join('|');
     if (key !== nearKey) { nearKey = key; listeners.near(nearList); }
     // Camera, light, night glow, and draw.
@@ -7355,7 +7607,7 @@ const CONTROL_INSIDE = {
 // little model, with its name: the ones she has in colour, the ones she has not yet in grey, with what they cost or how to get them. Tap one
 // and the car becomes it (or, if she has the stars, buy it). The paint is on the shelf over the models: tap a tin and the car is painted.
 // The workbench has the rest (the rainbow trail, the bubbles, the horn, the hover car) in the garage menu.
-const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider', 'pram', 'sleigh'];
+const GARAGE_RIDES = ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'tractor', 'firetruck', 'balloon', 'trex', 'spider', 'pram', 'sleigh', 'andebil', 'badeand'];
 const GARAGE_INSIDE = {
   id: 'garasje', name: 'GARASJEN', interior: true, outer: 'hjem', exitAt: 'garageExit', hello: 'Trykk på en modell, så blir bilen den! Malingen står på hylla.',
   build(ctx) {
@@ -7367,10 +7619,10 @@ const GARAGE_INSIDE = {
     for (let i = 0; i < 8; i++) { const b = kit.box(.12, .055, 2.4, '#ffd34d', 0, -.02, 0, table); b.rotation.y = i * Math.PI / 8; }
     ctx.collide(TT.x, TT.z, 2.6);
     ctx.prop(table, 'custom', { word: 'BIL', h: 1.8, r: 3.2, use: (p, fx) => { s.act('reach', .5); GAME.honk?.(); fx.emote(p, '✨'); } });
-    // The pedestals: nine along the back, six down the right.
-    const spots = [...Array.from({ length: 9 }, (_, i) => [-5.5 + i * 11.4 / 8, -3.55, 0]), ...[-2.3, -1.1, .1, 1.3, 2.5, 3.7].map(z => [5.9, z, -.8])];
+    // The pedestals: nine along the back, six down the right, and two in front (she steps up to those from behind).
+    const spots = [...Array.from({ length: 9 }, (_, i) => [-5.5 + i * 11.4 / 8, -3.55, 0]), ...[-2.3, -1.1, .1, 1.3, 2.5, 3.7].map(z => [5.9, z, -.8]), [2.2, 4, 0, true], [3.9, 4, 0, true]];
     const peds = GARAGE_RIDES.map((id, i) => {
-      const [x, z, rot] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
+      const [x, z, rot, front0] = spots[i], u = UNLOCKS[id], ped = new T.Group(); ped.position.set(x, 0, z); ped.rotation.y = rot; group.add(ped);
       kit.cyl(.56, .5, '#f4f1ea', 0, 0, 0, ped); kit.cyl(.6, .06, '#5a3d2b', 0, .5, 0, ped);
       const ring = kit.mesh(kit.G.torus, kit.mat('#ffd34d', { emissive: '#ffd34d' }), 0, .6, 0, .62, .62, .62, ped, false); ring.rotation.x = Math.PI / 2;
       const c = document.createElement('canvas'); c.width = 512; c.height = 200; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
@@ -7378,7 +7630,7 @@ const GARAGE_INSIDE = {
       kit.box(1.3, .3, .12, '#5a3d2b', 0, 0, .66, ped);
       const stand = new T.Group(); stand.position.y = .56; ped.add(stand);
       ctx.collide(x, z, .62);
-      const front = rot ? [x - 1.15, z + .5] : [x, z + 1.15], P = { id, u, ped, ring, c, tex, stand, model: null, locked: null, at: { pos: ped.position, h: 2.1 } };
+      const front = front0 ? [x, z - 1.15] : rot ? [x - 1.15, z + .5] : [x, z + 1.15], P = { id, u, ped, ring, c, tex, stand, model: null, locked: null, at: { pos: ped.position, h: 2.1 } };
       ctx.thing({ id: 'ride_' + id, x: front[0], z: front[1], r: 1.3, h: 1.8, emoji: u.emoji, cls: 'sun', obj: ped, anim: 'squash', glow: .6,
         label: () => (SAVE.ride === id ? '✔️ ' : has(id) ? '' : '🔒 ') + u.name, action: () => GAME.chooseRide(id, P.at) });
       return P;
@@ -7927,6 +8179,8 @@ const LAKE = {
       calls = 0; duck.quack(); sfx.kvakk(); spray(26, 4.5, 1.4); setTimeout(() => { if (group.parent) { sfx.whoosh(); GAME.ui.word({ pos: { x: D0.x + (D0.x > 1 ? -8.5 : 8.5), y: 0, z: D0.z + .01 }, h: 2.4 }, 'KVAKK!', 2600, true); } }, 260);
       duck.leap(() => { if (!group.parent) return; sfx.splash(); sfx.land(); spray(60, 5.5, 2.2); if (s.seat == null && !ctx.engine.walking) s.act('laugh'); answer(); });
     } });
+    // Here as the duck, with a little duck along: KVAKK! And the whole flock comes (ducklings.js, main.js).
+    ctx.thing({ id: 'kvakk', x: 0, z: 0, always: true, gesture: false, emoji: '🦆', label: 'KVAKK!', cls: 'quack', when: () => !!GAME.canKvakk?.(), action: () => GAME.kvakk() });
     ctx.thing({ id: 'fish', x: -5, z: -2.2, r: 2, h: 1.2, sign: 'FISKE', emoji: '🎣', label: 'FISKE', cls: 'sky', obj: rod, anim: 'wobble', action: () => GAME.play('fiske') });
     // The reeds along the shore, and the little yellow chick hiding in them (the first time).
     ctx.prop(reeds, 'thing', { word: 'SIV', x: -9, z: -3, h: 1.4, r: 1.6, anim: 'none', sound: 'whoosh', icon: '🐸', spread: true });
@@ -8124,9 +8378,9 @@ const {LAYER,placeEdge,KIWI,KINDERGARTEN,LUDVIG,WILLIAM,VILDE,LAKE,FARMPLACE,ROC
 const __m_game_fx_js=(function(){
 // All the small things that fly about (22 December 2026): dust and snow from the wheels, water from the fire engine, stars, hearts and the
 // treats a ride throws when it uses its power. One cloud of points with one picture sheet, so however many there are it is a single draw call.
-const CELLS = ['puff', 'star', 'heart', 'drop', 'flake', 'spark', 'ring', 'ball', '🐟', '🦴', '🌸', '🪙', '🌽', '🧸', '🎁', '🎵', '🕸️', '⚡', '🍪', '🍓', '🔥', '🌈', '🎈', '❤️', '⭐', '💧', '🦋', '🍼', '🌾', '💎', '🍎', '✨'];
+const CELLS = ['puff', 'star', 'heart', 'drop', 'flake', 'spark', 'ring', 'ball', '🐟', '🦴', '🌸', '🪙', '🌽', '🧸', '🎁', '🎵', '🕸️', '⚡', '🍪', '🍓', '🔥', '🌈', '🎈', '❤️', '⭐', '💧', '🦋', '🍼', '🌾', '💎', '🍎', '✨', '🐥', '🛁', 'bubble'];
 function createFx(T, scene, max = 420) {
-  const S = 64, COLS = 8, ROWS = 4, c = document.createElement('canvas'); c.width = COLS * S; c.height = ROWS * S; const q = c.getContext('2d'); q.textAlign = 'center'; q.textBaseline = 'middle';
+  const S = 64, COLS = 8, ROWS = 5, c = document.createElement('canvas'); c.width = COLS * S; c.height = ROWS * S; const q = c.getContext('2d'); q.textAlign = 'center'; q.textBaseline = 'middle';
   CELLS.forEach((k, i) => {
     q.save(); q.translate((i % COLS + .5) * S, (Math.floor(i / COLS) + .5) * S); q.fillStyle = q.strokeStyle = '#fff'; q.lineCap = 'round';
     const soft = (r, a) => { const g = q.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.5, `rgba(255,255,255,${a * .6})`); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(-r, -r, 2 * r, 2 * r); };
@@ -8137,6 +8391,7 @@ function createFx(T, scene, max = 420) {
     else if (k === 'drop') { q.beginPath(); q.moveTo(0, -26); q.quadraticCurveTo(20, 4, 14, 14); q.arc(0, 12, 15, .2, Math.PI - .2); q.quadraticCurveTo(-20, 4, 0, -26); q.fill(); }
     else if (k === 'flake') { q.lineWidth = 4; for (let j = 0; j < 6; j++) { q.rotate(Math.PI / 3); q.beginPath(); q.moveTo(0, 0); q.lineTo(0, -26); q.moveTo(-8, -20); q.lineTo(0, -13); q.lineTo(8, -20); q.stroke(); } }
     else if (k === 'ring') { q.lineWidth = 6; q.beginPath(); q.arc(0, 0, 24, 0, 7); q.stroke(); }
+    else if (k === 'bubble') { q.lineWidth = 3; q.globalAlpha = .9; q.beginPath(); q.arc(0, 0, 25, 0, 7); q.stroke(); q.globalAlpha = .16; q.fill(); q.globalAlpha = 1; q.lineWidth = 5; q.beginPath(); q.arc(0, 0, 17, Math.PI * 1.08, Math.PI * 1.42); q.stroke(); }
     else if (k === 'ball') { q.beginPath(); q.arc(0, 0, 26, 0, 7); q.fill(); q.fillStyle = 'rgba(150,190,225,.5)'; q.beginPath(); q.arc(4, 8, 20, 0, 7); q.fill(); q.fillStyle = '#fff'; q.beginPath(); q.arc(-3, -3, 21, 0, 7); q.fill(); }
     else { q.font = '50px sans-serif'; q.fillText(k, 0, 4); }
     q.restore();
@@ -8194,15 +8449,16 @@ const __m_game_vehicle_js=(function(){
 
 // size: the shadow's width and length. sit: how Sofia sits, in a seat or astride the saddle. lean: how far it leans over in a turn. rear: where
 // the dust comes from. gift: what it throws when it uses its power.
-const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2 }; // how high a ride is, where the planets of the universe trail circle
+const TALL = { firetruck: 2.9, tractor: 3.1, trex: 3.6, rocket: 2, cat: 2.7, dog: 2.6, duck: 2.8, pig: 2.6, unicorn: 3.3, spider: 2.6, pram: 2.7, sleigh: 2.3, balloon: 2.2, andebil: 2.2, badeand: 3.2 }; // how high a ride is, where the planets of the universe trail circle
 // How soft: how far the top goes to the side in a full turn, for each metre of height. (The animals bend by themselves.)
-const JELLY = { car: .15, taxi: .15, firetruck: .105, tractor: .1, pram: .12, rocket: .12, sleigh: .12, balloon: .1 };
+const JELLY = { car: .15, taxi: .15, firetruck: .105, tractor: .1, pram: .12, rocket: .12, sleigh: .12, balloon: .1, andebil: .1, badeand: .17 };
 const SPEC = {
   car: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '⚡', wheels: true, lights: true }, taxi: { size: [2.2, 5], lean: .05, rear: 1.6, gift: '🪙', wheels: true, lights: true },
   firetruck: { size: [2.5, 5.8], lean: .035, rear: 1.9, gift: '💧', wheels: true, lights: true }, tractor: { size: [2.5, 4.6], lean: .04, rear: 1, gift: '🌽', lights: true, sit: 1.6 },
   pram: { size: [2.4, 4.4], lean: .06, rear: 1.4, gift: '🧸', sit: 1.6 }, rocket: { size: [2, 4.6], lean: .32, rear: 2.4, gift: '✨', air: true }, sleigh: { size: [2, 5.4], lean: .2, rear: 1.8, gift: '🎁', air: true, lights: true },
   balloon: { size: [2.6, 2.6], lean: .1, rear: 0, gift: '❤️', air: true, sit: 1.75, pose: 'stand' }, cat: { size: [1.7, 3.9], lean: .16, rear: 1, gift: '🐟' }, dog: { size: [1.7, 3.9], lean: .16, rear: 1, gift: '🦴' },
   duck: { size: [1.9, 3.4], lean: .14, rear: .5, gift: '💧' }, pig: { size: [2.1, 3.9], lean: .13, rear: 1, gift: '🌸' }, unicorn: { size: [1.6, 3.9], lean: .16, rear: 1, gift: '🌈' }, trex: { size: [1.9, 5.4], lean: .1, rear: .4, gift: '🔥' }, spider: { size: [4.4, 4.4], lean: .05, rear: .8, gift: '🕸️' },
+  andebil: { size: [2.6, 5.2], lean: .1, rear: 1.8, gift: '🐥', sit: 1.6 }, badeand: { size: [2.7, 4.4], lean: .14, rear: 1.4, gift: '🛁', sit: 1.6, pose: 'astride' },
 };
 const RIDE_GIFT = Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s.gift]));
 
@@ -8212,7 +8468,7 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
   // The car itself, always there: its KIWI logos are lent to all the others.
   const { car: et5, wheels, hinges, paint, skins, taxi, hover: carHover, seat: carSeat, brake, lamps } = createET5(T);
   const logos = Object.fromEntries(Object.entries(skins).map(([k, list]) => [k, list[0].material]));
-  const MAKE = { cat: createCat, dog: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, spider: createSpider, tractor: createTractor, pram: createPram, sleigh: createSleigh };
+  const MAKE = { cat: createCat, dog: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, spider: createSpider, tractor: createTractor, pram: createPram, sleigh: createSleigh, andebil: createDucklingCar, badeand: createRubberDuck };
   const rides = {}, girls = {};
   // Sofia, who rides along where she can be seen (setRider): at the wheel, astride the saddle, or standing in the balloon's basket.
   function passenger(name, seat, scale, pose) {
@@ -8253,7 +8509,7 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
       if (pose === 'seat') { girl.legs[i].rotation.set(1.35, 0, s * .08); girl.arms[i].rotation.set(1.1, 0, -s * .18 + turn * .5); } // sitting, hands on the wheel
       else { girl.legs[i].rotation.set(.25, 0, s * .95); girl.arms[i].rotation.set(.95, 0, -s * .32); } // astride, holding on
       if (joy > 0) { girl.arms[i].rotation.x = lerp(girl.arms[i].rotation.x, -.1, joy); girl.arms[i].rotation.z = lerp(girl.arms[i].rotation.z, s * (2.5 + Math.sin(time * 14 + i) * .25), joy); } // arms in the air: hooray!
-      girl.pigtails[i].rotation.x += (pose === 'seat' && model !== 'pram' && model !== 'tractor' && model !== 'sleigh' ? 0 : 1) * (-.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2));
+      girl.pigtails[i].rotation.x += (pose === 'seat' && model !== 'pram' && model !== 'tractor' && model !== 'sleigh' && model !== 'andebil' ? 0 : 1) * (-.9 * wind + .12 * wind * Math.sin(time * 13 + i * 2));
     }
     girl.setLaugh?.(joy > .3); girl.head.rotation.y = girl.head.rotation.y * (1 - wind) - turn * .5; girl.head.rotation.z *= 1 - wind; girl.weld.step();
   }
@@ -8344,7 +8600,7 @@ function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)) {
       turn += (clamp(dh / Math.max(dt, .004) * (pos ? .55 : 0), -1, 1) - turn) * ease(6); roll += ((S.air || !S.wheels ? 1 : -1) * turn * S.lean - roll) * ease(5); pitch += ((gas * .06) - pitch) * ease(5);
       trail.update(dt, at, forward); bubbles.update(dt, at, forward, 1 - night * .3, jy + fly); universe.update(dt, at, forward, 1 - night * .15, jy + fly, TALL[model] || 1.5); if (trail.mesh.visible) trail.mesh.position.y = (jy + fly) * .8;
       if (rainbow) paint.color.setHSL((time * .3) % 1, .9, .42);
-      if (r) { r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
+      if (r) { r.lift = jy + fly; r.update(dt, run, time, paint.color); r.weld.step(); } else cab.step();
       if (riding) { poseRider(dt, time, run); if (model === 'spider') girls.spider.girl.weld?.step(); }
       if (carrying) {
         if (model !== 'trex') setCarry(false);
@@ -8546,7 +8802,10 @@ function travelMenu({ ui, places, here, night, onPick, onCancel }) {
       const open = p.open(), visited = (SAVE.visits[p.id] || 0) > 0, isHere = p.id === here;
       const c = el('button', 'card' + (open ? '' : ' locked') + (isHere ? ' here' : ''));
       c.innerHTML = `<span class="e">${p.emoji}</span><span class="t">${p.name}</span><span class="s">${isHere ? 'Her er du' : open ? p.blurb : p.lockText()}</span>`;
-      if (open && !visited && !isHere) c.appendChild(el('span', 'badge new', 'NY!'));
+      // Where the ducks want to go: home with the flock, and to the lake with the car they became.
+      const calls = p.id === 'hjem' && SAVE.flock ? '🐥' : p.id === 'lianvannet' && SAVE.ride === 'andebil' && !has('badeand') ? '🦆' : null;
+      if (calls && !isHere) { c.classList.add('calls'); c.appendChild(el('span', 'badge new', calls)); }
+      else if (open && !visited && !isHere) c.appendChild(el('span', 'badge new', 'NY!'));
       else if (visited && !isHere) c.appendChild(el('span', 'badge', '✔️'));
       if (night && p.id !== 'hjem') c.classList.add('locked');
       c.onclick = () => {
@@ -8819,7 +9078,7 @@ let saidMorning = false, saidEvening = false, saidNight = false;
 // ---------- applying the unlocks to the car ----------
 // Each ride's own colours (as in the car game and the dream): changing ride puts them back, and the KIWI paint comes off; a paint
 // from the garage's shelf can be put on afterwards.
-const RIDE_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const RIDE_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', car: '#14171c', taxi: '#f3c531', tractor: '#d33a2c', pig: PIG_SKIN, cat: '#e07b39', dog: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE, andebil: '#ffd63f', badeand: '#ffd21f' };
 function setRide(id) { SAVE.ride = id; SAVE.colour = RIDE_PAINT[id] || '#14171c'; SAVE.skin = null; }
 function applyCar() {
   vehicle.setModel(has(SAVE.ride) ? SAVE.ride : 'car');
@@ -8829,7 +9088,7 @@ function applyCar() {
   vehicle.setBehind(has(SAVE.behind) ? SAVE.behind : 'none');
   vehicle.setHover(SAVE.hover && has('hover'));
 }
-const RIDE_TEXT = { sleigh: 'Nå kan du fly med nissens slede!', pram: 'Nå kan bilen bli en barnevogn!', tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
+const RIDE_TEXT = { andebil: 'Andungene ble til en bil!', badeand: 'En kjempestor badeand! Klem den, så piper den!', sleigh: 'Nå kan du fly med nissens slede!', pram: 'Nå kan bilen bli en barnevogn!', tractor: 'Nå kan du kjøre traktor!', taxi: 'Nå kan bilen bli en taxi!', cat: 'Nå kan du kjøre som en katt!', dog: 'Nå kan du kjøre som en hund!', duck: 'Nå kan du kjøre som en and!', pig: 'Nå kan du kjøre som en gris!', rocket: 'Nå kan du kjøre som en rakett!', unicorn: 'Nå kan du kjøre som en enhjørning!', firetruck: 'Nå kan du kjøre brannbil!', balloon: 'Nå kan du fly ballong!', trex: 'Nå kan du kjøre som en T-rex! Den har store, rene tenner.', spider: 'Nå kan du ri på edderkoppen!' };
 const UNLOCK_TEXT = { kiwi: 'Bilen er grønn som KIWI!', trail: 'Et regnbuespor bak bilen!', bubbles: 'Såpebobler bak bilen!', universe: 'Stjerner og planeter følger bilen!', horn: 'Trykk TUT når du kjører!', hover: 'Bilen svever over veien!', boombox: 'Den står hjemme i rommet ditt. Trykk på den, så danser alle!' };
 async function unlock(id, { quiet = false } = {}) {
   if (!UNLOCKS[id]) return false;
@@ -8856,7 +9115,7 @@ const LINES = {
   vilde: ['Hei, Sofia!', 'Skal vi plante blomster?', 'Jeg er fem år, akkurat som deg!', 'Jeg liker rosa!', 'Se på huset mitt! Det er rødt.'],
   gris: ['Nøff nøff!', 'Nøff! Har du mat?', 'Jeg liker gjørme!', 'Nøøøff!'],
   pusen: ['Mjau!', 'Mjau … kos?', 'Purr purr.', 'Mjau! Fisk?'],
-  anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!'],
+  anda: ['Kvakk!', 'Kvakk kvakk!', 'Bading?', 'Kvakk! Hei!', 'Kvakk! Kjør som en and, så roper vi på alle andungene!'],
   fido: ['Voff!', 'Voff! Skal vi skrive?', 'Voff voff!', 'Jeg kan bokstaver!'],
   stjerne: ['Ihihi!', 'Se, jeg skøyter!', 'Ihihi! Glitter!', 'Hei, Sofia!'],
 };
@@ -9066,6 +9325,8 @@ function enterPlace(def, spawn) {
   SAVE.place = place.id; SAVE.inside = inside; SAVE.room = inside ? def.id : null; persist();
   tune();
   hud(); updateGerm(true);
+  if (SAVE.flock && !inside) flock.follow(); else flock.off(); // the ducklings wait outside
+  if (def.id === 'lianvannet') setTimeout(() => { if (engine.level === def && !busy) duckHint(); }, 1600);
   if (engine.things.some(t => t.id === 'gave')) setTimeout(() => { if (engine.level === def && !busy) ui.hint('Se! En stor gave ved juletreet! 🎁', 5000); }, 1500);
   return info;
 }
@@ -9113,7 +9374,99 @@ async function enterCar() {
     onCancel: () => { busy = false; engine.refreshNear(); },
   });
 }
-function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (m === 'sleigh') sfx.jingle(); else if (m === 'tractor') { sfx.engine(); setTimeout(() => sfx.engine(), 220); setTimeout(() => sfx.coin(), 440); } else if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (m === 'sleigh') sfx.jingle(); else if (m === 'badeand') sfx.squeak(); else if (m === 'andebil') { music.horn('duck'); chorus(900); } else if (m === 'tractor') { sfx.engine(); setTimeout(() => sfx.engine(), 220); setTimeout(() => sfx.coin(), 440); } else if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+// ---------- the ducklings of Lianvannet (ducklings.js) ----------
+// Here as the duck, with a little duck along, there is a button: KVAKK! The whole flock comes flying and follows her, on foot and along the road,
+// and at home they turn into a car made of ducklings. That one, driven to the lake, brings up the great rubber duck out of the water.
+const flock = createFlock({ T, scene: engine.scene, blocked: engine.blocked });
+const littleDuck = () => SAVE.party.find(id => id === 'kylling' || id === 'anda');
+GAME.canKvakk = () => place.id === 'lianvannet' && !inside && vehicle.model === 'duck' && !!littleDuck() && flock.mode === 'off';
+// Peeps and quacks from all of them at once, for a while.
+function chorus(ms, every = 130) { const t0 = performance.now(), pip = () => { if (performance.now() - t0 > ms) return; sfx.animal(Math.random() < .8 ? 'kylling' : 'and'); setTimeout(pip, every * (.6 + Math.random())); }; pip(); }
+function duckHint() {
+  if (GAME.canKvakk()) { ui.hint('Trykk på KVAKK! 🦆', 6000); say('Trykk på kvakk, og rop på alle andungene!'); }
+  else if (vehicle.model === 'duck' && !SAVE.flock && !has('andebil') && !littleDuck()) { const n = engine.npcs.find(x => x.id === 'anda' || x.id === 'kylling'); if (n) ui.emote(n.actor, '🤝', 2600); ui.hint('Ta med en liten and! 🐥🤝', 6000); say('Ta med deg en liten and, så kan dere rope kvakk sammen!'); }
+}
+// A camera of its own for a surprise: it glides to where it sees (x, z), and stays till shot(null).
+function shot(x, z, { dist = 13, up = 7.5, y = 1.4 } = {}) {
+  if (x == null) return engine.setCamera(null);
+  const zoom = engine.camera.aspect < 1 ? 1.45 : 1, to = new T.Vector3(x, y + up * zoom, z + dist * zoom), look = new T.Vector3(x, y, z), aim = new T.Vector3(engine.camera.position.x, 1.2, engine.sofia.pos.z - 1.5);
+  engine.setCamera((c, dt) => { const k = 1 - Math.exp(-dt * 2.4); c.position.lerp(to, k); aim.lerp(look, k); c.lookAt(aim); }, engine.sofia.pos);
+}
+const stage = () => { busy = true; engine.stop(); interact.standUp(); engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint(); };
+const curtain = () => { shot(null); engine.setInput(true); busy = false; engine.refreshNear(); };
+const poof = (x, z, n = 26, y = 1) => { engine.fx.emit('puff', x, y, z, { n, at: 1.3, spread: 2.2, life: 1, size: 1.3, grow: 1.2, drag: 2 }); engine.fx.emit('star', x, y + .4, z, { n: Math.round(n * .8), spread: 5, v: [0, 5, 0], g: 7, life: 1.5, size: .45, colour: '#ffe27a' }); };
+// The thing beside the car says what it is now.
+function resign() { const t = engine.things.find(x => x.id === 'car'); if (t) { engine.removeThing('car'); engine.addThing({ ...t, sign: rideWord(), emoji: UNLOCKS[vehicle.model]?.emoji || '🚗' }); } }
+GAME.kvakk = async () => {
+  if (busy || mg.active || !GAME.canKvakk()) return;
+  stage();
+  const s = engine.sofia, d = friendActor(littleDuck()), voice = d.id === 'anda' ? 'and' : 'kylling';
+  s.heading = Math.PI; shot(s.pos.x, s.pos.z, { dist: 14.5, up: 8.5 });
+  await wait(350); s.act('hop', .9); sfx.kvakk(); ui.word({ pos: s.pos, h: 3.6 }, 'KVAKK!', 1500, true); engine.fx.emit('ring', s.pos.x, 1.4, s.pos.z, { n: 3, spread: .1, life: .8, size: 1.4, grow: 5, colour: '#ffe27a' });
+  await wait(1000); d.act('hop', .8); sfx.animal(voice); ui.emote(d, '❗', 1100);
+  // It is quite still. Then one answers, far away, and another …
+  await wait(900); for (const ms of [420, 320, 240, 180, 140, 110]) { sfx.animal('kylling'); await wait(ms); }
+  const all = flock.come(s.pos); sfx.whoosh(); chorus(4600, 95); setTimeout(() => sfx.whoosh(), 700); setTimeout(() => sfx.whoosh(), 1500); s.act('spin', 1);
+  const feathers = setInterval(() => engine.fx.emit('puff', s.pos.x, 2, s.pos.z, { n: 2, at: 2.6, spread: 1.6, v: [0, .6, 0], g: 1.4, life: 1.3, size: .3, colour: '#ffe27a' }), 90); setTimeout(() => s.act('laugh', 1.4), 1200); for (const id of SAVE.party) setTimeout(() => friendActor(id).act('hop'), 900 + Math.random() * 700);
+  await all; clearInterval(feathers); SAVE.flock = true; persist();
+  engine.fx.emit('heart', s.pos.x, 1.6, s.pos.z, { n: 16, at: 1.2, spread: 1.6, v: [0, 2.4, 0], g: 1, life: 1.8, size: .45, colour: '#ff6f9f' }); sfx.fanfare(); ui.confetti(40); s.act('dance', 1.5); chorus(700);
+  await wait(1500); curtain();
+  ui.hint('🐥🐥🐥 ➜ 🏠 Ta med andungene hjem!', 8000); say('Så mange andunger! De vil bli med deg hjem.');
+};
+async function flockHome() {
+  stage();
+  const s = engine.sofia, car = engine.info.car, again = has('andebil');
+  shot((s.pos.x + car.x) / 2 + .4, car.z, { dist: 11.5, up: 6.2 }); s.face(car.x, car.z); chorus(900);
+  await wait(900);
+  if (again) { // she has the car already: once round her, and home to the lake they go
+    chorus(1800); s.act('wave', 1.6); const away = flock.leave(); SAVE.flock = false; persist(); await away; addStars(3); ui.toast('🐥 +3 ⭐'); sfx.sparkle(); return curtain();
+  }
+  // The ride gives a hop and is gone in a cloud; in its place, one after the other, sit the ducklings, and they are a car.
+  vehicle.hop(); sfx.boing(); await wait(420); poof(car.x, car.z); sfx.whoosh(); vehicle.setVisible(false); s.act('laugh', 1);
+  chorus(2000, 80); await flock.gather(carSpots(car.x, car.z, car.heading));
+  poof(car.x, car.z, 30, .7); sfx.power(); await unlock('andebil', { quiet: true }); SAVE.flock = false; persist(); vehicle.setVisible(true); flock.off(); vehicle.squash(.3); resign();
+  await wait(350); honk(); ui.confetti(); s.act('dance', 1.8); for (const id of SAVE.party) friendActor(id).act('hop'); await wait(1700);
+  await ui.banner({ icon: '🐥', title: 'ANDEBIL!', text: RIDE_TEXT.andebil, speak: RIDE_TEXT.andebil });
+  curtain(); ui.hint('🐥🚗 ➜ 🦆 Kjør andebilen til Lianvannet!', 8000); say('Kjør andebilen til Lianvannet, så skjer det noe!');
+}
+async function rubberDuck() {
+  stage();
+  const s = engine.sofia, car = engine.info.car, spots = carSpots(car.x, car.z, car.heading), pond = { x: -2.2, z: -5.4, splash: (x, z) => { engine.fx.emit('drop', x, .2, z, { n: 5, spread: 1, v: [0, 2.4, 0], g: 9, life: .8, size: .2, colour: '#d6f0fb' }); if (Math.random() < .3) sfx.splash(); } };
+  shot((car.x + pond.x) / 2, -.5, { dist: 15, up: 9 }); s.face(car.x, car.z); honk(); await wait(1000);
+  // The ducklings let go of each other, and off they hop to the water, where they swim in a ring.
+  poof(car.x, car.z, 16); sfx.whoosh(); vehicle.setVisible(false); chorus(2600, 90);
+  const ring = spots.map((_, i) => { const a = i / spots.length * Math.PI * 2, r = 3.7 + (i % 3) * .55; return { x: pond.x + Math.cos(a) * r, y: -.2, z: pond.z + Math.sin(a) * r * .62, yaw: Math.atan2(Math.sin(a), -Math.cos(a) * .62) }; });
+  s.face(pond.x, pond.z); await flock.gather(ring, { from: spots, swim: pond }); s.face(pond.x, pond.z);
+  // Bubbles in the middle … more bubbles … and up it comes.
+  for (let i = 0; i < 6; i++) { engine.fx.emit('bubble', pond.x, .1, pond.z, { n: 4 + i * 3, at: .5 + i * .2, spread: .6, v: [0, 1.3 + i * .15, 0], life: 1.2, size: .35 + i * .04 }); sfx.pop(); await wait(330 - i * 35); }
+  const R = createRubberDuck(T), g = R.group; polish(T, g); const swell = { t: 0, dur: 1, fn: null, done: null }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(pond.x, -4, pond.z); g.rotation.y = Math.PI; engine.scene.add(g);
+  sfx.splash(); sfx.whoosh(); engine.fx.emit('drop', pond.x, .3, pond.z, { n: 50, at: 1.6, spread: 4, v: [0, 6, 0], g: 9, life: 1.6, size: .34, colour: '#d6f0fb' }); chorus(1200, 90);
+  const move = (dur, fn) => new Promise(res => { swell.t = 0; swell.dur = dur; swell.fn = fn; swell.done = res; }); let clock = 0;
+  rubber = dt => { clock += dt; R.update(dt, 0, clock); if (!swell.fn) return; swell.t = Math.min(1, swell.t + dt / swell.dur); swell.fn(swell.t); if (swell.t >= 1) { const d = swell.done; swell.fn = null; d(); } };
+  await move(1.5, k => { const e = 1 - Math.pow(1 - k, 3); g.position.y = -3.6 + e * 3.35 + Math.sin(k * Math.PI) * .9; g.rotation.y = Math.PI + (1 - e) * 5; g.scale.setScalar(.75 + e * .25); });
+  R.honk(); sfx.squeak(); sfx.splash(); flock.cheer(); s.act('hop', .8); await wait(900); R.honk(); sfx.squeak(); s.act('laugh', 1); await wait(900);
+  // One great leap over to where the car stood.
+  shot((car.x + s.pos.x) / 2 - .2, car.z - .6, { dist: 13, up: 7.5 });
+  const y0 = g.position.y, h0 = g.rotation.y, h1 = h0 + Math.atan2(Math.sin(car.heading - h0), Math.cos(car.heading - h0)) + Math.PI * 2; sfx.jump(); sfx.whoosh(); engine.fx.emit('drop', pond.x, .3, pond.z, { n: 30, at: 1.4, spread: 3, v: [0, 4.5, 0], g: 9, life: 1.3, size: .3, colour: '#d6f0fb' });
+  await move(1.3, k => { const e = smooth(k); g.position.set(lerp(pond.x, car.x, e), lerp(y0, 0, e) + Math.sin(k * Math.PI) * 4.2, lerp(pond.z, car.z, e)); g.rotation.y = lerp(h0, h1, e); });
+  rubber = null; poof(car.x, car.z, 22, .5); sfx.land(); await unlock('badeand', { quiet: true }); vehicle.setVisible(true); engine.scene.remove(g); vehicle.squash(.4); vehicle.honk(); sfx.squeak(); resign(); flock.cheer(); chorus(900);
+  ui.confetti(); s.face(car.x, car.z); s.act('dance', 1.8); await wait(1700);
+  await ui.banner({ icon: '🛁', title: 'BADEAND!', text: RIDE_TEXT.badeand, speak: RIDE_TEXT.badeand });
+  curtain(); ui.hint('Gå til badeanda og kjør en tur! 🛁', 5000);
+}
+let rubber = null, flockV = 0; const lastLead = new T.Vector3();
+function flockFrame(dt, time) {
+  rubber?.(dt); if (flock.mode === 'off') return;
+  const road = !!engine.info?.curve, at = road ? vehicle.position : engine.sofia.pos, v = dt > 0 ? Math.min(30, at.distanceTo(lastLead) / dt) : 0; lastLead.copy(at); flockV += (v - flockV) * Math.min(1, dt * 6);
+  flock.update(dt, time, { x: at.x, z: at.z, h: road ? vehicle.heading : engine.sofia.heading, v: flockV, lift: road ? vehicle.air : 0, key: engine.info });
+}
+// Come home with the flock, or to the lake with the car it became: the surprise begins as soon as she is out of the car and nothing else is going on.
+function surprises() {
+  if (busy || paused || inside || doorBusy || sleeping || mg.active || !engine.input || !engine.info?.car || engine.info.curve) return;
+  if (place.id === 'hjem' && SAVE.flock) flockHome();
+  else if (place.id === 'lianvannet' && vehicle.model === 'andebil' && !has('badeand')) rubberDuck();
+}
 // Going in and out of a building: the door swings (or slides) open first, then the room. Every place has an inside (interiors.js);
 // at night only home is open.
 let doorBusy = false;
@@ -9446,8 +9799,8 @@ GAME.bed = async () => {
 // The dream (Sofiatur's dream.js, itself from the bedtime in her space game): when she has fallen asleep, Z's rise from the pillow and a
 // bubble of night sky swells over her, with her car, a rainbow, the friends she has met and the rides she has unlocked floating in it,
 // three at a time, and a comet now and then. Tap one in the dream and its name is said; tap the comet for a sparkle.
-const DREAM_PAINT = { sleigh: '#c62828', pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
-const DREAM_RIDES = { sleigh: createSleigh, pram: createPram, tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
+const DREAM_PAINT = { andebil: '#ffd63f', badeand: '#ffd21f', sleigh: '#c62828', pram: '#ff8ac0', tractor: '#d33a2c', pig: PIG_SKIN, gris: PIG_SKIN, cat: '#e07b39', pusen: '#e07b39', dog: '#b9824a', fido: '#b9824a', duck: '#8a7a68', rocket: '#d94a4a', unicorn: '#f4efff', stjerne: '#f4efff', firetruck: '#c62828', balloon: '#e5528f', trex: '#4caf50', spider: SPIDER_PURPLE };
+const DREAM_RIDES = { andebil: createDucklingCar, badeand: createRubberDuck, sleigh: createSleigh, pram: createPram, tractor: createTractor, cat: createCat, pusen: createCat, dog: createDog, fido: createDog, duck: createRideDuck, rocket: createRocket, unicorn: createUnicorn, stjerne: createUnicorn, firetruck: createFireTruck, balloon: createBalloon, trex: createTRex, pig: createPig, gris: createPig, spider: T => createSpider(T) };
 // A model fitted to a metre, standing on y = 0, turning in its holder (as inside.js does it in Sofiatur).
 function fitted(group, tick) {
   const spin = new T.Group(); spin.add(group); group.updateWorldMatrix(true, true);
@@ -9476,7 +9829,7 @@ function dreamBuild(id) {
 }
 function dreamList() {
   const friends = ['kylling', 'ludvig', 'william', 'vilde', 'gris', 'pusen', 'anda', 'fido', 'stjerne'].filter(id => SAVE.friends[id]?.met);
-  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'pram', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'sleigh'].filter(has);
+  const rides = ['cat', 'dog', 'duck', 'pig', 'tractor', 'pram', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'sleigh', 'andebil', 'badeand'].filter(has);
   return ['car', 'arc', ...friends, ...rides];
 }
 const DREAM_NAME = { car: 'BILEN', arc: 'REGNBUEN' };
@@ -9650,6 +10003,7 @@ engine.on('frame', (dt, time) => {
   if (engine.info?.showcar) vehicle.turn(vehicle.heading + dt * .35);
   vehicle.setNight(engine.look.last?.night || 0);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
+  flockFrame(dt, time); surprises();
   // The boombox's beat for everyone's bounce (the actors, and the car in drive.js).
   GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
@@ -9748,7 +10102,7 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { sfx, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { sfx, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
 
 return{};})();
 const {}=__m_game_main_js;
