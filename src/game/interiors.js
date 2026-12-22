@@ -72,7 +72,7 @@ async function snack(ctx, make, icon) {
     M.setLaugh?.(true); sfx.pop(); await wait(220); M.setLaugh?.(false); g.scale.multiplyScalar(.8);
     await tween(300, k => { s.arm.to = mouth.map((v, j) => v + (low[j] - v) * k); g.quaternion.copy(M.arms[1].quaternion).invert(); });
   }
-  ui().emote(s, icon, 1400); babble('nam', 1.2);
+  ui().emote(s, icon, 1400); sfx.bite();
   await tween(250, k => { s.arm.k = 1 - k; }); s.arm = null; g.parent?.remove(g);
 }
 const ui = () => GAME.ui;
@@ -122,7 +122,7 @@ export const KIWI_INSIDE = {
     const till = new T.Group(); till.position.set(-2.8, 0, 2.9); group.add(till);
     kit.box(2.8, .9, 1, '#d7dcdf', 0, 0, 0, till); kit.box(2.4, .04, .7, '#2b2f33', -.1, .9, 0, till); kit.box(.6, .5, .45, '#3a4048', 1.05, .9, -.1, till); kit.box(.5, .32, .03, kit.mat('#8fd3ff', { emissive: '#8fd3ff' }), 1.05, 1.15, .14, till);
     ctx.wall(-4.3, 2.35, -1.3, 3.45);
-    ctx.thing({ id: 'till', x: -2.8, z: 4, r: 1.8, h: 1.6, sign: 'KASSE', emoji: '💳', label: 'BETALE', cls: 'mint', obj: till, action: () => { sfx.coin(); setTimeout(() => sfx.coin(), 180); ui().emote({ pos: { x: -1.75, y: 0, z: 2.9 }, h: 1.3 }, '🧾', 1500); ui().talk(mons, { name: 'MONS', text: pick(['Takk! Ha en fin dag!', 'Pip! Det ble 10 kroner.', 'Mjau! Takk for handelen!']), pitch: 1.5, ms: 2200 }); } });
+    ctx.thing({ id: 'till', x: -2.8, z: 4, r: 1.8, h: 1.6, sign: 'KASSE', emoji: '💳', label: 'BETALE', cls: 'mint', obj: till, action: () => { sfx.till(); ui().emote({ pos: { x: -1.75, y: 0, z: 2.9 }, h: 1.3 }, '🧾', 1500); ui().talk(mons, { name: 'MONS', text: pick(['Takk! Ha en fin dag!', 'Pip! Det ble 10 kroner.', 'Mjau! Takk for handelen!']), pitch: 1.5, ms: 2200 }); } });
     const mons = monsInside ??= new Actor(T, 'pusen', { colour: '#8a8a8a' });
     ctx.npc('mons', -2.8, 1.9, { actor: mons, still: true, talk: () => GAME.chat(mons, 'MONS', pick(['Mjau! Velkommen til KIWI!', 'Husk lista!', 'Bananer er på tilbud!']), 1.5) });
     mons.heading = Math.PI;
@@ -281,7 +281,7 @@ export const WILLIAM_INSIDE = {
     });
     const rug = layRug(ctx, '#9a9186', -1.2, 1.4, 2.6, 1.5);
     kit.path(group, [[-3.2, 1.4], [.8, 1.4]], { w: .5, color: '#f4f0e0', y: .025 }); // the racing track on the rug
-    ctx.prop(dinos, 'custom', { word: 'DINOSAURER', h: .9, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); dinos.children.forEach((d, i) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .8 }), i * 150)); babble('raaah', .45); fx.emote(p, '🦖'); } });
+    ctx.prop(dinos, 'custom', { word: 'DINOSAURER', h: .9, r: 1.8, use: (p, fx) => { ctx.sofia.act('reach', .5); dinos.children.forEach((d, i) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .8 }), i * 150)); sfx.roar(); fx.emote(p, '🦖'); } });
     // A drum, and a bean bag to sit in.
     const drum = new T.Group(); drum.position.set(-3.6, 0, -3.3); group.add(drum);
     kit.cyl(.55, .6, '#e03b3b', 0, 0, 0, drum); kit.cyl(.56, .04, '#ffffff', 0, .6, 0, drum); kit.cyl(.57, .06, '#ffd23a', 0, .05, 0, drum);
@@ -298,7 +298,7 @@ export const WILLIAM_INSIDE = {
     const train = new T.Group(); group.add(train); const cars = [];
     for (let i = 0; i < 3; i++) { const c = new T.Group(); c.userData.roams = .26; train.add(c); kit.box(.34, .2, .2, i ? ['#41a7f4', '#ffd23a'][i - 1] : '#e5373a', 0, .06, 0, c); if (!i) { kit.cyl(.05, .14, '#2b2b2b', .1, .26, 0, c); kit.box(.12, .14, .2, '#e5373a', -.1, .26, 0, c); } cars.push(c); }
     let trainSpeed = .7, ta = 0;
-    ctx.prop(track, 'custom', { word: 'TOG', x: 2.6, z: 2.3, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); trainSpeed = 2.6; babble('tut tut', 1.3); setTimeout(() => { trainSpeed = .7; }, 2000); } });
+    ctx.prop(track, 'custom', { word: 'TOG', x: 2.6, z: 2.3, h: .6, r: 1.8, use: () => { ctx.sofia.act('reach', .5); trainSpeed = 2.6; sfx.train(); setTimeout(() => { trainSpeed = .7; }, 2000); } });
     const nl = new T.Group(); nl.position.set(3.2, 0, -4); group.add(nl);
     kit.box(.6, .55, .45, '#ffffff', 0, 0, 0, nl); const dome = kit.mat('#bfe0ff', { emissive: '#9fd0ff' }); kit.mesh(kit.G.sph, dome, 0, .7, 0, .18, .18, .18, nl);
     const starMat = kit.mat('#fff6c0', { emissive: '#fff0a0' }), stars = new T.Group(); stars.visible = false; group.add(stars);
@@ -314,7 +314,7 @@ export const WILLIAM_INSIDE = {
     const play = [
       { type: 'hop', x: 4.9, z: -2.2, every: .6, dur: 3.2, beat: (a, i) => { if (i % 2) sfx.boing(); ctx.engine.poke(bed, 'squash', { amp: .3 }); } },
       { type: 'act', x: -3.6, z: -2.4, h: 0, act: 'reach', actDur: .35, every: .45, dur: 3, beat: () => { sfx.pop(); ctx.engine.poke(drum, 'squash', { amp: .3 }); } },
-      { type: 'act', x: -1, z: 2.4, h: 0, act: 'reach', every: 1.6, beat: (a, i) => { dinos.children.forEach((d, k) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .6 }), k * 120)); if (i === 1) babble('raaah', .5); } },
+      { type: 'act', x: -1, z: 2.4, h: 0, act: 'reach', every: 1.6, beat: (a, i) => { dinos.children.forEach((d, k) => setTimeout(() => ctx.engine.poke(d, 'hop', { amp: .6 }), k * 120)); if (i === 1) sfx.roar(); } },
       { type: 'sit', x: -5, z: -1.1, h: Math.PI, y: .45, dur: 5 },
       { type: 'act', x: 1.6, z: -2.6, h: 0, act: 'reach', every: 1.6, beat: () => ctx.engine.poke(lid, 'none', { dur: 1, fn: (o, k) => { o.rotation.x = -Math.sin(k * Math.PI) * 1.2; } }) },
       { type: 'act', x: 2.6, z: 3.5, h: 0, act: 'clap', every: 1.8, beat: () => { trainSpeed = 2.2; setTimeout(() => { trainSpeed = .7; }, 1200); } },
@@ -442,7 +442,7 @@ export const KIOSK_INSIDE = {
     kit.box(4.2, .5, .06, kit.mat('#cfeaf7', { rough: .05, opacity: .4 }), 0, 1.08, .5, ctr);
     kit.poster(group, 'IS', .9, .5, 3.6, 2.6, -D / 2 + .16, { bg: '#ff9ec4', fg: '#ffffff' }); kit.poster(group, 'KIOSK', 1.6, .5, 5.4, 2.6, -D / 2 + .16, { bg: '#b8382e', fg: '#ffffff' });
     ctx.wall(1.4, -3.2, 5.8, -2);
-    ctx.thing({ id: 'ice', x: 3.6, z: -1.2, r: 2, h: 1.6, sign: 'ISKREM', emoji: '🍦', label: 'ISKREM', cls: 'pink', obj: ctr, anim: 'squash', action: () => { sfx.coin(); snack(ctx, iceCream, '🍦'); setTimeout(() => GAME.bag.add('IS', 1, { x: 3.6, y: 1.3, z: -2.6 }), 2600); } });
+    ctx.thing({ id: 'ice', x: 3.6, z: -1.2, r: 2, h: 1.6, sign: 'ISKREM', emoji: '🍦', label: 'ISKREM', cls: 'pink', obj: ctr, anim: 'squash', action: () => { sfx.till(); snack(ctx, iceCream, '🍦'); setTimeout(() => GAME.bag.add('IS', 1, { x: 3.6, y: 1.3, z: -2.6 }), 2600); } });
     // The aquarium, with fish swimming.
     const aq = new T.Group(); aq.position.set(-4.6, 0, -3.8); group.add(aq);
     kit.box(2.2, .8, .9, '#6b4a35', 0, 0, 0, aq); kit.box(2.1, 1.1, .8, kit.mat('#7fd0ef', { rough: .1, opacity: .55 }), 0, .8, 0, aq); kit.box(2.1, .1, .8, '#e9d6a8', 0, .8, 0, aq);
@@ -509,7 +509,7 @@ export const BARN_INSIDE = {
     const hens = [-.4, .4].map((x, i) => { const g = new T.Group(); g.position.set(x, 1.24, 0); perch.add(g); kit.ball(.2, i ? '#c9573f' : '#fbf8f0', 0, .2, 0, g); kit.ball(.12, i ? '#c9573f' : '#fbf8f0', .15, .38, 0, g); kit.box(.05, .1, .05, '#e03b3b', .15, .52, 0, g); kit.box(.08, .04, .05, '#ffb020', .28, .36, 0, g); return g; });
     ctx.prop(perch, 'hen', { word: 'HØNE', x: 5.3, z: 0, h: 1.9, r: 1.6, hopObj: hens[0] });
     const nest = new T.Group(); nest.position.set(5.6, 0, 2.2); group.add(nest); kit.cyl(.5, .25, '#e8c66a', 0, 0, 0, nest); for (let i = 0; i < 3; i++) kit.mesh(kit.G.sph, '#fff6e6', -.15 + i * .15, .32, (i % 2) * .1, .08, .1, .08, nest);
-    ctx.prop(nest, 'custom', { word: 'EGG', h: .8, r: 1.4, use: () => { ctx.sofia.act('sniff', .8); ctx.engine.poke(nest, 'squash', { amp: .4 }); babble('kakaka', 1.9); GAME.bag.add('EGG', 1, { x: 5.6, y: .6, z: 2.2 }); } });
+    ctx.prop(nest, 'custom', { word: 'EGG', h: .8, r: 1.4, use: () => { ctx.sofia.act('sniff', .8); ctx.engine.poke(nest, 'squash', { amp: .4 }); sfx.animal('hone'); GAME.bag.add('EGG', 1, { x: 5.6, y: .6, z: 2.2 }); } });
     const bucket = new T.Group(); bucket.position.set(-.6, 0, .8); group.add(bucket); kit.cyl(.25, .4, '#9aa7b8', 0, 0, 0, bucket); kit.cyl(.22, .02, '#ffffff', 0, .38, 0, bucket);
     ctx.prop(bucket, 'thing', { word: 'BØTTE', h: .8, r: 1.3, icon: '🥛', anim: 'hop' });
     const ladder = new T.Group(); ladder.position.set(-6.6, 0, -1.2); ladder.rotation.z = -.15; group.add(ladder);
@@ -545,7 +545,7 @@ export const RINK_INSIDE = {
     for (let i = 0; i < 3; i++) kit.cyl(.09, .18, '#ffffff', -.7 + i * .6, 1.04, 0, cafe); kit.box(.5, .7, .4, '#c62828', 1, 1.04, -.15, cafe);
     kit.sign('KAFÉ', 4.6, 2.95, { w: 1.6, h: .5, post: 1.7, bg: '#c62828', fg: '#ffffff', parent: group });
     ctx.collide(4.6, 2.3, 1.1);
-    ctx.thing({ id: 'cocoa', x: 4.6, z: 1.2, r: 1.8, h: 1.6, sign: 'KAFÉ', emoji: '☕', label: 'KAKAO', cls: 'sun', obj: cafe, anim: 'squash', action: () => { sfx.coin(); snack(ctx, cup, '☕'); } });
+    ctx.thing({ id: 'cocoa', x: 4.6, z: 1.2, r: 1.8, h: 1.6, sign: 'KAFÉ', emoji: '☕', label: 'KAKAO', cls: 'sun', obj: cafe, anim: 'squash', action: () => { sfx.till(); snack(ctx, cup, '☕'); } });
     // Trophies on a shelf.
     const tro = shelf(kit, group, -1.6, -4.1, 2.2, 1.4, .5, { levels: 1, col: '#2f5f8a' });
     const cups = new T.Group(); tro.add(cups); for (let i = 0; i < 3; i++) { kit.cyl(.12, .1, '#d9b45a', -.6 + i * .6, 1.26, 0, cups); kit.cyl(.16, .3, kit.mat('#ffd34d', { metal: .6, rough: .3 }), -.6 + i * .6, 1.36, 0, cups); }

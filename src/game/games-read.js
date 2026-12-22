@@ -206,7 +206,7 @@ export function farmGame({ ui, pig } = {}) {
           busy = true;
           if (selA === A && selF === foodWord) {
             api.right(); btnA[animals.indexOf(A)].classList.add('right'); btnF[foods.indexOf(foodWord)].classList.add('right'); sfx.right();
-            babble(A.id === 'gris' ? 'nøff nøff' : A.id === 'ku' ? 'mø' : A.id === 'hone' ? 'klukk' : A.id === 'sau' ? 'bæ' : A.id === 'geit' ? 'mæ' : 'ihi', A.id === 'gris' ? .7 : 1);
+            sfx.animal(A.id === 'geit' ? 'sau' : A.id, 1, A.id === 'geit' ? { rate: 1.3 } : {}); sfx.bite();
             api.msg(`${A.the} vil ha ${foodWord}. Nam nam! 😋`); api.note(foodWord, misses === 0); api.note(A.the, misses === 0); if (A.id === 'gris') pig?.act('hop');
             await wait(1100); resolve(misses === 0 ? 2 : 1); return;
           }

@@ -458,6 +458,33 @@ const PARTS = {
     const calm = await S(() => window.__k.falls <= 1); await S(() => { const s = window.sofiaby; s.enterPlace(s.HOME); }); await page.waitForTimeout(1500);
     check(calm && await S(() => !window.__k.active && window.__k.blocks.length === 0 && !document.querySelector('body > .panel .slots')), 'the letters left over trip nobody, and leaving brings no new word');
   } },
+  // The sound: every recording can be played, the effects and the horns use them, every tune adds up, the carols come at Christmas, and the rides hum
+  sound: { query: '?jul=1&vinter=1', begin: false, async run({ page, S, check, begin }) {
+    // (Decoded recordings are marked, to tell them from the noise the game makes itself.)
+    await S(() => { window.__rec = 0; window.__osc = 0; const P = BaseAudioContext.prototype, d = P.decodeAudioData; P.decodeAudioData = function (x, ok, no) { return d.call(this, x, b => { b.__rec = true; ok?.(b); }, no); };
+      const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.__rec) window.__rec++; return st.apply(this, a); }; });
+    await begin(); await page.waitForFunction(() => { const s = window.sofiaby.sampleState(); return s.ready + s.failed >= s.files; }, null, { timeout: 40000 }).catch(() => { });
+    const st = await S(() => window.sofiaby.sampleState()); check(st.files > 100 && st.ready === st.files, `every recording can be played (${st.ready} of ${st.files})`);
+    // The music: her home's carol first, on the piano, and something comes out of the speakers.
+    await page.waitForFunction(() => window.sofiaby.soundtrack.piece?.step > 8, null, { timeout: 15000 }).catch(() => { });
+    const loud = await S(async () => { const { ctx, out } = window.sofiaby.audioOut(), an = ctx.createAnalyser(), b = new Float32Array(2048); out.connect(an); let top = 0; for (let i = 0; i < 40; i++) { an.getFloatTimeDomainData(b); for (const x of b) top = Math.max(top, Math.abs(x)); await new Promise(r => setTimeout(r, 50)); } return top; });
+    check(await S(() => { const p = window.sofiaby.soundtrack.piece; return p?.carol && p.lead === 'piano'; }) && loud > .01 && loud < 1, `at Christmas a carol plays at home, on the piano (${loud.toFixed(3)})`);
+    const T = await S(() => { const s = window.sofiaby, { ctx } = s.audioOut(), B = s.createBand(ctx, ctx.createGain()), r = { places: [], carols: 0, summer: 0, notes: 1e9 }; for (const [id, t] of Object.entries(s.THEMES)) { const a = B.pieces(t, true), b = B.pieces(t, false); r.places.push(id); if (a.some(p => p.carol)) r.carols++; if (b.some(p => p.carol)) r.summer++; r.notes = Math.min(r.notes, b[0].bars.reduce((n, x) => n + x.notes.length, 0)); } return r; });
+    check(T.places.length === 12 && T.notes > 20 && T.carols === 9 && !T.summer, `every place has a tune of its own, and ${T.carols} of them a carol at Christmas, none in the summer`);
+    // Every effect: a recording, or a sound made in the game; none may fail.
+    const fx = await S(async () => { const s = window.sofiaby.sfx, made = ['tap', 'slip', 'lost', 'germ', 'pump'], quiet = []; for (const k of Object.keys(s)) { window.__rec = 0; s[k](k === 'piano' ? 440 : k === 'animal' ? 'ku' : k === 'horn' ? 'car' : k === 'step' ? 'snow' : 1); if (!window.__rec && !made.includes(k)) quiet.push(k); await new Promise(r => setTimeout(r, 15)); } for (const a of ['katt', 'hund', 'gris', 'and', 'kylling', 'hone', 'sau', 'ku', 'hest']) { window.__rec = 0; s.animal(a); if (!window.__rec) quiet.push(a); } return { quiet, n: Object.keys(s).length }; });
+    check(!fx.quiet.length, `the effects are recordings (${fx.n} of them)` + (fx.quiet.length ? ': not ' + fx.quiet.join(', ') : ''));
+    // Every ride has a horn, and a sound of its own on the road that stops when it does.
+    const R = await S(async () => { const s = window.sofiaby, v = s.vehicle, mute = [], still = [], loops = {}; s.engine.setDrawing(false); const real = s.ambience.step; s.ambience.step = () => { };
+      for (const id of ['car', 'taxi', 'cat', 'dog', 'duck', 'pig', 'rocket', 'unicorn', 'firetruck', 'balloon', 'trex', 'spider', 'tractor', 'pram', 'sleigh', 'andebil', 'badeand']) { v.setModel(id); window.__rec = 0; s.honk(); if (!window.__rec) mute.push(id);
+        window.__rec = 0; for (let i = 0; i < 60; i++) real(.05, { here: 'veien', ride: id, driving: true, v: 15, air: 0, winter: true }); loops[id] = s.ambience.motor; if (!window.__rec) still.push(id); real(.05, { here: 'veien', ride: id, driving: false, v: 0 }); if (s.ambience.motor) still.push(id + ' (goes on)'); await new Promise(r => setTimeout(r, 20)); }
+      s.SAVE.settings.sfx = false; window.__rec = 0; s.honk(); s.sfx.door(); real(.05, { here: 'veien', ride: 'car', driving: true, v: 15 }); const off = !window.__rec && !s.ambience.motor; s.SAVE.settings.sfx = true; s.ambience.step = real; return { mute, still, loops, off }; });
+    check(!R.mute.length, 'every ride has a horn' + (R.mute.length ? ': not ' + R.mute.join(', ') : '')); check(!R.still.length && R.loops.tractor === 'tractor' && R.loops.unicorn === 'gallop' && R.loops.car === 'ev', 'and a sound of its own on the road' + (R.still.length ? ': not ' + R.still.join(', ') : ''));
+    check(R.off, 'with the sound effects switched off it is quiet');
+    // Another app, or the home button: silence at once, and the sound is back when she is.
+    const seen = await S(async () => { const { ctx } = window.sofiaby.audioOut(), wait = () => new Promise(r => setTimeout(r, 700)), show = h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }; show(true); await wait(); const a = ctx.state; show(false); await wait(); delete document.hidden; return [a, ctx.state]; });
+    check(seen[0] === 'suspended' && seen[1] === 'running', `the sound stops when the game is out of sight, and comes back (${seen.join(', ')})`);
+  } },
   // The boombox, teeth and the night
   bed: { async run({ page, S, shot, check, errors, begin }) {
     // The boombox: at 12 stars it turns up at home; switched on, everyone squish-bounces to the beat, in another place too; bed, and it stops.
@@ -621,6 +648,7 @@ const PARTS = {
     await page.click('#panelBody .card:nth-child(2)');
     await page.waitForFunction(() => { const h = document.getElementById('drivehud'); return h && !h.classList.contains('hidden'); }, null, { timeout: 20000 });
     const across = () => S(() => { const s = window.sofiaby, c = s.vehicle.position; return s.engine.screen(c.x, 1, c.z).x / innerWidth; }), press = sel => S(q => document.querySelector(q).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), sel);
+    check(await page.waitForFunction(() => window.sofiaby.ambience.motor === 'ev' && window.sofiaby.soundtrack.theme === 'veien', null, { timeout: 15000 }).then(() => true, () => false), 'the car hums as it drives, to the road\'s own tune');
     await page.mouse.move(1080, 300); await page.mouse.down(); await page.waitForTimeout(1100); const right = await across(); await shot('06-drive'); await page.mouse.move(100, 300); await page.waitForTimeout(1400); const left = await across(); await page.mouse.up();
     check(right - left > .04, `the car goes where her finger is (right ${right.toFixed(2)}, left ${left.toFixed(2)})`);
     // The treats she runs into fill the ring round SUPER. Then SUPER lifts the car off the road.

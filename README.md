@@ -181,7 +181,7 @@ standard, der Sofia sitter i kurven når hun kjører. Den står i garasjen samme
 ## Boomboxen
 
 En belønning på 12 ⭐: en rosa boombox dukker opp hjemme, på gulvet under vinduet. Trykk MUSIKK, så spiller den en funky låt (laget i spillet med
-Web Audio, ingen filer: 112 slag i minuttet, trommer, slap-bass, akkordstøt og en liten synth-melodi i E), helt til hun legger seg, også når hun
+Web Audio: 112 slag i minuttet, ekte skarptromme, klapp og hi-hat, slap-bass, akkordstøt og en liten synth-melodi i E), helt til hun legger seg, også når hun
 kjører andre steder. Mens den spiller, gjør alle squish-bounce i takt: Sofia, vennene, dyrene og bilen klemmes flate og brede på slaget (nesten halvparten så
 høye og halvparten bredere), og fjærer så tilbake som gelé: lange og tynne i hoppet (en tredjedel høyere og smalere), så litt lave, litt høye, til det dør ut før neste
 slag. De svaier, og personene pumper armene (bilen bouncer litt mindre). Høyttalerne pumper og lysene hopper. STOPP slår den av. Den følger voksen-innstillingen
@@ -253,32 +253,38 @@ som åpner det i fullskjerm. Kjører spillet fra Hjem-skjermen, er knappen borte
 
 ## Lyd og musikk
 
-Alt er laget i spillet med Web Audio, uten lydfiler (unntatt tutene fra bilspillet).
+Lydene er ekte opptak: 121 små lydfiler (alle CC0, fri bruk, kilder i `src/sounds/SOURCES.md`) som ligger inne i `index.html`. `samples.js` pakker dem ut når
+Sofia trykker START. Er en lyd ikke klar ennå, spilles en som lages i spillet med Web Audio.
 
-**Musikk for hvert sted** (`score.js`), som tones over når hun bytter sted, og er litt mykere og dempet innendørs:
+**Musikk for hvert sted** (`score.js`), spilt på ekte instrumenter, som tones over når hun bytter sted, og er litt mykere og dempet innendørs. Hvert sted
+har sin egen melodi. Om jula kommer en julesang først, og så byttes de på:
 
-| Sted | Låt |
-|---|---|
-| Hjem | Koselig spilledåse over myke akkorder, F-dur, 74 slag |
-| KIWI | Hoppende marimba med gående bass, plukk på offbeat, shaker og klapp |
-| Barnehagen | Xylofon og ukulele, knips og klapp |
-| Ludvig | Glad synth-pop med pulserende bass |
-| William | Sprettende xylofon, trampolinemusikk |
-| Vilde | Bjeller over harpe, rolig og søtt |
-| Lianvannet | Fløyte over harpe-arpeggio, rolig |
-| Bondegården | Banjo med «bom-tsjikk»-bass |
-| Ishallen | Skøytevals i 3/4 med bjelle og strykere |
-| Rakettbasen | Romsynth med arpeggio og ekko, i moll |
-| Kjøreturen | Drivende reiselåt |
-| Natta | En dempet, langsom natt-låt |
+| Sted | Låt | Julesang |
+|---|---|---|
+| Hjem | Piano og klokkespill over myke akkorder | *O Tannenbaum* |
+| KIWI | Marimba med gående bass, klapp og shaker | *Deck the Halls* |
+| Barnehagen | Xylofon og blokkfløyte, knips og klapp | Refrenget i *Jingle Bells* |
+| Ludvig | Glad synth-pop med pulserende bass | |
+| William | Sprettende xylofon, trampolinemusikk | Refrenget i *Jingle Bells* |
+| Vilde | Håndbjeller over harpe, rolig og søtt | *Glade jul* |
+| Lianvannet | Blokkfløyte over harpe, rolig | |
+| Bondegården | Strengelek og munnspill med «bom-tsjikk»-bass | *Deck the Halls* |
+| Ishallen | Skøytevals i 3/4 med klokkespill og triangel | *We Wish You a Merry Christmas* |
+| Rakettbasen | Romsynth med arpeggio og ekko, i moll | |
+| Kjøreturen | Drivende reiselåt på okarina | Hele *Jingle Bells* |
+| Natta | En dempet, langsom nattlåt | *Glade jul* |
 
-Melodiene lages mens de spilles, i fraser som A A B A, så de gjentar seg nok til å sette seg, og en ny variant kommer hvert sekstende takt.
 Boomboxen tar over når den spiller.
 
-**Lydeffekter** (`audio.js`): et lite rom og en kompressor gir varme og jevnt nivå, og hver lyd varierer litt så den ikke blir mas. Treklokk for trykk,
-bjeller for stjerner og mynter, marimba for riktig svar, ekte sus og plask. Dører knirker og smekker i lås, skyvedørene på KIWI sier pssst med
-butikkens bjelle, garasjeporten ruller. Egne lyder for å plukke opp ting, gi gaver, penselstrøk, panel, ankomst og myke skritt (gress ute, tre
-inne). Dyrene har egne stemmer: mjau, voff, nøff, kvakk, pip, kakaka, bæ, mø og vrinsk, både vennene og dyrene på gården.
+**Tut** (`main.js`, `HONK`): alt hun kjører har sitt eget. Bilen tuter, taxien litt dypere, brannbilen har sirene, traktoren et gammelt horn, sleden bjeller, badeanda piper,
+andebilen er en hel flokk, og barnevogna ler. Enhjørningen, T-rexen, dyrene, raketten og ballongen har lydene fra Sofiatur.
+
+**Lyden av veien og stedene** (`ambience.js`): på veien hører hun det hun kjører. Bilen summer, traktoren dunker, enhjørningen galopperer, sleden ringler og T-rexen tramper, og
+lyden følger farten. Stedene har litt lyd rundt seg: vind, fugler, bølger på Lianvannet, dyrene på gården og barn i barnehagen.
+
+**Lydeffekter** (`audio.js`): et lite rom og en kompressor gir varme og jevnt nivå, og hver lyd varierer litt så den ikke blir mas. Dører, plask, tannpuss, kassa på KIWI,
+snøen som knirker under skoene, skøyter på isen, latter, jubel og applaus. Dyrene har ekte stemmer, både vennene og dyrene på gården. Ingen lyd røper svaret i
+en leseoppgave.
 
 ## For voksne
 
@@ -288,16 +294,16 @@ Fremgangen lagres på enheten (`localStorage`, nøkkel `sofiaby.v1`).
 
 ## Bygging og testing
 
-`index.html` er hele spillet i én fil (ca. 1,8 MB, med Three.js og lydene innebygd). Den kan åpnes direkte i en nettleser og trenger ingen server, installasjon eller CDN. Vercel serverer den som den er, uten byggesteg (`vercel.json`).
+`index.html` er hele spillet i én fil (ca. 3,5 MB, med Three.js og lydene innebygd). Den kan åpnes direkte i en nettleser og trenger ingen server, installasjon eller CDN. Vercel serverer den som den er, uten byggesteg (`vercel.json`).
 
 Kildene ligger i `src/`, og `node build.mjs` (Node 18+, ingen avhengigheter) setter dem sammen til `index.html`:
 
 - `src/shell.html`: siden og stilene.
 - `src/vendor/three.min.js`: Three.js 0.170 (MIT, `THREE-LICENSE.txt`).
 - `src/models/`: modellene fra Sofiatur.
-- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `indoors.js` (lys og skygger i rommene), `props.js` (hus, trær, skilt, KIWI-butikken), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (kjøreturen), `vehicle.js` (bilen og alt den kan være), `fx.js` (alt smått som flyr rundt), `season.js` (vinter og jul), `batch.js` (slår sammen former så iPaden får færre å tegne), `main.js` (døgnet, streaken, venner, garasjen).
-- `src/sounds/`: tutelydene fra Sofiatur (CC0, kilder i `SOURCES.md`).
+- `src/game/`: spillet. `engine.js` (verden, kamera, gange, trykk og animasjoner), `look.js` (lys gjennom døgnet), `indoors.js` (lys og skygger i rommene), `props.js` (hus, trær, skilt, KIWI-butikken), `samples.js` (opptakene), `audio.js` (lydeffekter og stemme), `score.js` (musikken), `ambience.js` (lyden av veien og stedene), `actors.js` (figurene, å sitte, følget), `ui.js` (bobler, knapper, kort), `interact.js` (alt som kan trykkes på), `minigames.js` (reglene mot gjetting), `games-read.js` og `games-write.js` (spillene), `home.js`, `places.js` og `interiors.js` (stedene og innsiden av dem), `meal.js` (bordet og PEG), `drive.js` (kjøreturen), `vehicle.js` (bilen og alt den kan være), `fx.js` (alt smått som flyr rundt), `season.js` (vinter og jul), `batch.js` (slår sammen former så iPaden får færre å tegne), `main.js` (døgnet, streaken, venner, garasjen).
+- `src/sounds/`: tutelydene fra Sofiatur, lydeffektene og instrumentene (CC0, kilder i `SOURCES.md`).
 
-`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, at de harde gynger og står stille igjen med hjulene på veien, boblene og universet, skyggene og lampa i rommene, julegaven, andeflokken hele veien fra KVAKK til andebilen og badeanda, at spørsmålene blir lest høyt uten å røpe svaret, alle stedene om sommeren, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
+`node tests/smoke.cjs` kjører en røyktest i Chromium med Playwright: alle stedene og alle innsidene, alle tingene som kan trykkes på (hver eneste en, på hvert sted), en dør inn og ut, et ekte trykk på en benk, at hun går rundt kjøkkenbordet til den andre siden, et måltid ved bordet og et PEG-måltid, garasjen (kjøpe katten for stjerner og velge bilen igjen), at to feil i ordfisket gir null stjerner, at skriving først sjekkes etter FERDIG, skriving med ekte tastatur, morgenpuss, leggetid med drøm og en natt uten kveldspuss (streaken brytes), at alle kjøretøyene henger sammen, at de harde gynger og står stille igjen med hjulene på veien, boblene og universet, skyggene og lampa i rommene, julegaven, andeflokken hele veien fra KVAKK til andebilen og badeanda, at spørsmålene blir lest høyt uten å røpe svaret, alle stedene om sommeren, at alle lydene kan spilles og alt hun kjører har tut og veilyd, og en kjøretur til KIWI der hun svinger, hopper og flyr, og der kortet for første besøk kan trykkes bort, og at innstillingene for voksne åpnes fra startskjermen og ved å holde klokka, men ikke fra sekken. Skjermbilder havner i `tests/shots/`.
 
-Ikke testet på en ekte iPad ennå: ytelse og iPadens norske stemme er bare sjekket i en nettleser på PC.
+Ikke testet på en ekte iPad ennå: ytelse, iPadens norske stemme og lydene er bare sjekket i en nettleser på PC. Lydene og musikken er valgt og målt med verktøy, ikke hørt gjennom.

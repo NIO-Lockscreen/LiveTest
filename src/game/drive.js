@@ -201,7 +201,7 @@ export async function driveTo({ engine, ui, vehicle, place, from = null, party, 
   let s = 0, v = 0, off = 0, want = 0, slide = 0, got = 0, inRow = 0, rowT = 0, fov = 0, prev = 0, tl = -1, inside = !out0, spun = !out0;
   engine.setLeader(ghost, { lead: 1.5, maxSpeed: 40 }, () => v < .3); engine.setInput(false); ui.setActions([]);
   function getIn() { // she (and Ludvig, for the T. rex) is on board
-    inside = true; girl.group.visible = false; vehicle.setRider(true); sfx.door(); vehicle.hop();
+    inside = true; girl.group.visible = false; vehicle.setRider(true); sfx.carDoor(); vehicle.hop();
     if (ludvig) { ludvig.group.visible = false; party.set(party.members.filter(m => m !== ludvig)); vehicle.setCarry(true); }
   }
   if (inside) getIn();
@@ -306,7 +306,7 @@ export async function driveTo({ engine, ui, vehicle, place, from = null, party, 
         if (parked >= 1 && !out) {
           out = true; vehicle.setRider(false); door.copy(pos).lerp(arrive.spot, .45);
           if (ludvig) { const g = vehicle.gripPoint(V()); vehicle.setCarry(false); ludvig.pos.set(g.x, 0, g.z); ludvig.group.visible = true; ludvig.act('hop', .6); party.set([...party.members, ludvig]); } girl.pos.copy(door); girl.heading = Math.atan2(-(arrive.spot.x - door.x), -(arrive.spot.z - door.z));
-          girl.group.visible = true; girl.act('hop', .5); sfx.door();
+          girl.group.visible = true; girl.act('hop', .5); sfx.carDoor();
         }
         if (out) {
           const k = smooth(clamp((parked - 1.15) / .6)); girl.pos.lerpVectors(door, arrive.spot, k); girl.speed = k > 0 && k < 1 ? 2.2 : 0;

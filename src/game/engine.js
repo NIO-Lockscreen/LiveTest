@@ -317,7 +317,7 @@ export function createEngine({ canvas }) {
   function puffs(moved) {
     if (camOverride) return;
     stride += moved; if (stride < (running ? .7 : .55)) return; stride = 0; foot = -foot;
-    if (foot > 0) sfx.step(level?.interior ? 'wood' : 'grass'); // a soft footstep every other foot
+    if (levelInfo?.skate?.active) { if (foot > 0) sfx.skate(); } else sfx.step(level?.interior ? 'wood' : kit.winter ? 'snow' : 'grass', foot > 0 ? 1 : .7); // a soft footstep (on the ice, the skates)
     if (level?.interior) return;
     const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: kit.winter ? '#ffffff' : '#efe6d2', transparent: true, opacity: .45, depthWrite: false }));
     const h = sofia.heading; m.position.set(sofia.pos.x + Math.cos(h) * .12 * foot + Math.sin(h) * .15, .08, sofia.pos.z - Math.sin(h) * .12 * foot + Math.cos(h) * .15);

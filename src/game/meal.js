@@ -71,7 +71,7 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
   }
   // They cheer: jumping one after the other, popcorn in the air. big: at the end, all of them dance.
   function cheer(big = false) {
-    if (!crowd.length) return; sfx.cheer();
+    if (!crowd.length) return; sfx.cheer(big);
     crowd.forEach((v, i) => setTimeout(() => {
       if (!crowd.includes(v)) return; v.next = performance.now() + 1100 + Math.random() * 900;
       v.a.act(big ? 'dance' : i % 3 === 2 ? 'spin' : 'hop', big ? 2 : .8); fly(v, true); tween(300, k => { v.box.scale.set(v.S * (1 + Math.sin(k * Math.PI) * .1), v.S * (1 - Math.sin(k * Math.PI) * .16), v.S * (1 + Math.sin(k * Math.PI) * .1)); });
@@ -148,7 +148,7 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
     const food = handFood(a, id); onTake?.();
     const hold = () => { food.quaternion.copy(M.arms[1].quaternion).invert(); };
     await tween(420, k => { arm.to = dishPt.map((v, i) => v + (mouth[i] - v) * k); hold(); });
-    for (let i = 0; i < 4; i++) { M.setLaugh?.(i % 2 === 0); if (i === 1) { sfx.pop(); food.scale.multiplyScalar(.5); } await wait(130); hold(); }
+    for (let i = 0; i < 4; i++) { M.setLaugh?.(i % 2 === 0); if (i === 1) { sfx.bite(); food.scale.multiplyScalar(.5); } await wait(130); hold(); }
     M.setLaugh?.(false); food.parent?.remove(food);
     await tween(300, k => { arm.k = 1 - k; });
     if (a.arm === arm) a.arm = null;
@@ -181,7 +181,7 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
         if (f.dish) wait(350).then(() => bite(f.a, [.05, .62, -.34], choice.id, () => f.dish.set(left)));
         else if (n % 2 === 0) { f.a.act('hop', .5); ui.emote(f.a, '😋', 1000); }
       }
-      if (n === 0) babble('nam nam', 1.2);
+      if (n === 0) setTimeout(() => babble('nam nam', 1.2), 380);
       await mineBite;
       if (crowd.length && n < N - 1) { cheer(); if (n === 1) { const v = crowd[0]; say('Heia, Sofia!'); ui.talk(v.a, { name: FRIENDS[v.id].name, text: 'Heia, Sofia!', pitch: FRIENDS[v.id].pitch, ms: 1500 }); } }
     }
@@ -223,7 +223,7 @@ export function createMeals({ engine, ui, walkThere, friendActor, heartUp, setBu
     // The pump runs for a while: a soft click now and then, and the friends keep her company.
     const RUN = 6;
     for (let i = 0; i < RUN; i++) {
-      ui.hint('🎒 ' + '🟩'.repeat(i + 1) + '⬜'.repeat(RUN - 1 - i), 0); sfx.step(); setTimeout(() => sfx.step(), 450);
+      ui.hint('🎒 ' + '🟩'.repeat(i + 1) + '⬜'.repeat(RUN - 1 - i), 0); sfx.pump(); setTimeout(() => sfx.pump(), 450);
       if (i === 2) for (const id of SAVE.party) ui.emote(friendActor(id), pick(['😊', '🎵', '💛']), 1200);
       if (i === 3) ui.emote(s, pick(['😊', '🎵']), 1200);
       if (i === 4) cheer();

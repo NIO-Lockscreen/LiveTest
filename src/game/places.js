@@ -147,7 +147,7 @@ export const LUDVIG = {
     const { kit, group, T } = ctx, base = outdoor(ctx, this.ground), D = base.D;
     const { H, sign, goal, football, birdbox, sprinkler, spArm, scooter } = ludvigFacade(kit, T, group, D);
     ctx.collide(-8.4, -1.2, .4);
-    ctx.prop(birdbox, 'custom', { word: 'FUGLEKASSE', h: 2.6, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(birdbox, 'wobble', { amp: .4 }); babble('pip pip', 2.3); setTimeout(() => fx.emote({ x: p.x, z: p.z, h: 2.9 }, pick(['🐦', '🐣', '🪺'])), 300); } });
+    ctx.prop(birdbox, 'custom', { word: 'FUGLEKASSE', h: 2.6, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(birdbox, 'wobble', { amp: .4 }); sfx.birds(); setTimeout(() => fx.emote({ x: p.x, z: p.z, h: 2.9 }, pick(['🐦', '🐣', '🪺'])), 300); } });
     // The sprinkler: it turns and sprays for a few seconds, and she dances in it.
     let spray = 0, sprayFx = null;
     ctx.prop(sprinkler, 'custom', { word: 'VANNSPREDER', h: .6, r: 1.4, use: (p, fx) => { spray = 3.5; sprayFx = fx; sfx.splash(); ctx.sofia.act('dance', 2.4); } });
@@ -263,7 +263,7 @@ export const WILLIAM = {
     ctx.wall(-6, -9.2, 4, -3.2); ctx.collide(-5.8, -2.4, .5); ctx.collide(5.8, .9, 2.55);
     ctx.prop(sign, 'sign', { word: 'WILLIAM', h: 2, r: 1.4 });
     ctx.prop(bike, 'custom', { word: 'SYKKEL', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); sfx.coin(); ctx.engine.poke(bike, 'wobble', { amp: .5 }); fx.emote({ x: p.x, z: p.z, h: 1.4 }, '🔔'); } });
-    ctx.prop(dino, 'custom', { word: 'DINOSAUR', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(dino, 'hop', { amp: .8 }); babble('raaah', .5); fx.emote({ x: p.x, z: p.z, h: 1.3 }, '🦖'); } });
+    ctx.prop(dino, 'custom', { word: 'DINOSAUR', h: 1.1, r: 1.4, use: (p, fx) => { ctx.sofia.act('reach', .5); ctx.engine.poke(dino, 'hop', { amp: .8 }); sfx.roar(); fx.emote({ x: p.x, z: p.z, h: 1.3 }, '🦖'); } });
     door(ctx, WILLIAM, { x: H.door.x, z: H.door.z - .3, obj: H.group, door: H.hinge });
     // Jumping: on her own (HOPPE), or with William in his game (jumpTogether: n jumps, side by side).
     const P = tramp.position; let jump = null;
@@ -354,7 +354,7 @@ export const VILDE = {
     ctx.prop(swing, 'custom', { word: 'DEKKHUSKE', x: -4.8, z: -.1, h: 1.6, r: 1.8, anim: 'none', use: () => { if (swingT >= 0) return; swingT = 0; GAME.ride('swing'); sfx.whoosh(); } });
     // The bird bath: a little bird comes down to bathe.
     ctx.prop(bath, 'custom', { word: 'FUGLEBAD', h: 1.2, r: 1.4, use: (p, fx) => {
-      ctx.sofia.act('reach', .5); babble('pip pip', 2.4);
+      ctx.sofia.act('reach', .5); sfx.birds();
       const bird = new T.Group(); bird.position.set(7.6, 2.2, 1.9); group.add(bird); kit.mesh(kit.G.sph, '#41a7f4', 0, 0, 0, .14, .12, .18, bird); kit.mesh(kit.G.sph, '#41a7f4', 0, .12, -.12, .09, .09, .09, bird); kit.mesh(kit.G.cone, '#ffb13a', 0, .12, -.22, .03, .07, .03, bird).rotation.x = -Math.PI / 2;
       ctx.engine.poke(bird, 'none', { dur: 2.6, fn: (o, k, t) => { o.position.y = k < .3 ? 2.2 - (k / .3) * 1.15 : k > .8 ? 1.05 + (k - .8) / .2 * 1.5 : 1.05 + Math.abs(Math.sin(t * 14)) * .06; } });
       setTimeout(() => { sfx.splash(); for (let i = 0; i < 8; i++) fx.bit('drop', '#9fd8ff', 7.6, 1, 1.9, { vy: 1.5 + Math.random(), size: .04, life: .7, g: -8, geom: 'ball' }); }, 900);
@@ -476,7 +476,7 @@ export const LAKE = {
       const s = ctx.sofia, now = performance.now(), free = s.seat == null; calls = now - lastCall < 9000 ? calls + 1 : 1; lastCall = now; if (free) { ctx.engine.stop(); s.face(D0.x, D0.z); }
       if (calls < 5) { duck.quack(); sfx.animal('and'); sfx.splash(); spray(4 + calls * 4, 2 + calls * .5, 1.1); fx.emote({ x: D0.x, z: D0.z, h: 2.8 }, ['🦆', '💛', '💦', '❗'][calls - 1]); return; }
       calls = 0; duck.quack(); sfx.kvakk(); spray(26, 4.5, 1.4); setTimeout(() => { if (group.parent) { sfx.whoosh(); GAME.ui.word({ pos: { x: D0.x + (D0.x > 1 ? -8.5 : 8.5), y: 0, z: D0.z + .01 }, h: 2.4 }, 'KVAKK!', 2600, true); } }, 260);
-      duck.leap(() => { if (!group.parent) return; sfx.splash(); sfx.land(); spray(60, 5.5, 2.2); if (s.seat == null && !ctx.engine.walking) s.act('laugh'); answer(); });
+      duck.leap(() => { if (!group.parent) return; sfx.splash(true); sfx.land(); spray(60, 5.5, 2.2); if (s.seat == null && !ctx.engine.walking) s.act('laugh'); answer(); });
     } });
     // Here as the duck, with a little duck along: KVAKK! And the whole flock comes (ducklings.js, main.js).
     ctx.thing({ id: 'kvakk', x: 0, z: 0, always: true, gesture: false, emoji: '🦆', label: 'KVAKK!', cls: 'quack', when: () => !!GAME.canKvakk?.(), action: () => GAME.kvakk() });

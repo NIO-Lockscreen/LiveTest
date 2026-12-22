@@ -19,6 +19,7 @@ setVoiceGate(() => SAVE.settings.voice);
 const boombox = createBoombox();
 // The music is the soundtrack (score.js), a tune for each place; music.js is still there for the horns, the lullaby and the tooth brushing's dings.
 const soundtrack = createSoundtrack();
+const ambience = createAmbience({ on: () => SAVE.settings.sfx });
 setDucking(on => { soundtrack.duck(on); boombox.duck(on); });
 // Which tune: the place's, the road's on the drive, a hushed one at night; indoors a little softer.
 function tune() { soundtrack.setTheme(sleeping || isNight() ? 'natt' : engine.level?.id === 'veien' ? 'veien' : place.id, { indoor: inside && engine.level?.id !== 'veien' }); }
@@ -204,7 +205,7 @@ async function play(id, opts) {
 GAME.play = play;
 GAME.afterSkate = async stars => { hud(); checkPlaces(); meet('stjerne'); heartUp('stjerne', 'spill'); if (!has('unicorn')) await unlock('unicorn'); };
 GAME.isNight = isNight; GAME.isEvening = isEvening;
-GAME.ride = kind => { engine.setInput(false); engine.stop(); setTimeout(() => engine.setInput(true), { swing: 4100, slide: 1800, tramp: 3200, scooter: 2900, hop: 3600 }[kind] || 2000); if (kind === 'tramp') engine.sofia.act('dance', 3); };
+GAME.ride = kind => { engine.setInput(false); engine.stop(); setTimeout(() => sfx.giggle(), 900); setTimeout(() => engine.setInput(true), { swing: 4100, slide: 1800, tramp: 3200, scooter: 2900, hop: 3600 }[kind] || 2000); if (kind === 'tramp') engine.sofia.act('dance', 3); };
 GAME.findChick = async chick => {
   engine.removeThing('pip'); chick.group.parent?.remove(chick.group);
   meet('kylling');
@@ -328,7 +329,13 @@ async function enterCar() {
     onCancel: () => { busy = false; engine.refreshNear(); },
   });
 }
-function honk() { const m = vehicle.model === 'taxi' ? 'car' : vehicle.model; if (m === 'sleigh') sfx.jingle(); else if (m === 'badeand') sfx.squeak(); else if (m === 'andebil') { music.horn('duck'); chorus(900); } else if (m === 'tractor') { sfx.engine(); setTimeout(() => sfx.engine(), 220); setTimeout(() => sfx.coin(), 440); } else if (!music.horn(m)) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
+// Every ride has a horn of its own: the ten recordings from Sofiatur (music.js), and since then the taxi's deeper toot, the old tractor's, sleigh
+// bells, a rubber duck's squeak, a whole flock, and a laugh from the pram.
+const HONK = {
+  taxi: () => sfx.horn('car', .82), sleigh: () => { sfx.jingle(); return true; }, badeand: () => { sfx.squeak(); setTimeout(() => sfx.squeak(), 460); return true; }, tractor: () => sfx.tractorHorn(),
+  andebil: () => { sfx.horn('duck', 1.3); chorus(900); return true; }, pram: () => sfx.giggle(1.8), spider: () => { sfx.boing(); setTimeout(() => sfx.boing(), 240); return true; },
+};
+function honk() { const m = vehicle.model; if (SAVE.settings.sfx && !(HONK[m] ? HONK[m]() : music.horn(m))) sfx.boing(); vehicle.honk(); for (const id of SAVE.party) if (id === 'kylling' || id === 'anda') setTimeout(() => babble('kvakk', 1.6), 300); }
 // ---------- the ducklings of Lianvannet (ducklings.js) ----------
 // Here as the duck, with a little duck along, there is a button: KVAKK! The whole flock comes flying and follows her, on foot and along the road,
 // and at home they turn into a car made of ducklings. That one, driven to the lake, brings up the great rubber duck out of the water.
@@ -336,7 +343,7 @@ const flock = createFlock({ T, scene: engine.scene, blocked: engine.blocked });
 const littleDuck = () => SAVE.party.find(id => id === 'kylling' || id === 'anda');
 GAME.canKvakk = () => place.id === 'lianvannet' && !inside && vehicle.model === 'duck' && !!littleDuck() && flock.mode === 'off';
 // Peeps and quacks from all of them at once, for a while.
-function chorus(ms, every = 130) { const t0 = performance.now(), pip = () => { if (performance.now() - t0 > ms) return; sfx.animal(Math.random() < .8 ? 'kylling' : 'and'); setTimeout(pip, every * (.6 + Math.random())); }; pip(); }
+function chorus(ms, every = 130) { const t0 = performance.now(), pip = () => { if (performance.now() - t0 > ms) return; sfx.animal(Math.random() < .8 ? 'kylling' : 'and', .6); setTimeout(pip, every * (.6 + Math.random())); }; pip(); }
 function duckHint() {
   if (GAME.canKvakk()) { ui.hint('Trykk på KVAKK! 🦆', 6000); say('Trykk på kvakk, og rop på alle andungene!'); }
   else if (vehicle.model === 'duck' && !SAVE.flock && !has('andebil') && !littleDuck()) { const n = engine.npcs.find(x => x.id === 'anda' || x.id === 'kylling'); if (n) ui.emote(n.actor, '🤝', 2600); ui.hint('Ta med en liten and! 🐥🤝', 6000); say('Ta med deg en liten and, så kan dere rope kvakk sammen!'); }
@@ -395,7 +402,7 @@ async function rubberDuck() {
   // Bubbles in the middle … more bubbles … and up it comes.
   for (let i = 0; i < 6; i++) { engine.fx.emit('bubble', pond.x, .1, pond.z, { n: 4 + i * 3, at: .5 + i * .2, spread: .6, v: [0, 1.3 + i * .15, 0], life: 1.2, size: .35 + i * .04 }); sfx.pop(); await wait(330 - i * 35); }
   const R = createRubberDuck(T), g = R.group; polish(T, g); const swell = { t: 0, dur: 1, fn: null, done: null }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(pond.x, -4, pond.z); g.rotation.y = Math.PI; engine.scene.add(g);
-  sfx.splash(); sfx.whoosh(); engine.fx.emit('drop', pond.x, .3, pond.z, { n: 50, at: 1.6, spread: 4, v: [0, 6, 0], g: 9, life: 1.6, size: .34, colour: '#d6f0fb' }); chorus(1200, 90);
+  sfx.splash(true); sfx.whoosh(); engine.fx.emit('drop', pond.x, .3, pond.z, { n: 50, at: 1.6, spread: 4, v: [0, 6, 0], g: 9, life: 1.6, size: .34, colour: '#d6f0fb' }); chorus(1200, 90);
   const move = (dur, fn) => new Promise(res => { swell.t = 0; swell.dur = dur; swell.fn = fn; swell.done = res; }); let clock = 0;
   rubber = dt => { clock += dt; R.update(dt, 0, clock); if (!swell.fn) return; swell.t = Math.min(1, swell.t + dt / swell.dur); swell.fn(swell.t); if (swell.t >= 1) { const d = swell.done; swell.fn = null; d(); } };
   await move(1.5, k => { const e = 1 - Math.pow(1 - k, 3); g.position.y = -3.6 + e * 3.35 + Math.sin(k * Math.PI) * .9; g.rotation.y = Math.PI + (1 - e) * 5; g.scale.setScalar(.75 + e * .25); });
@@ -443,9 +450,9 @@ function throughDoor() {
 }
 // Through the door: the camera follows her in, the picture closes round her, and opens on the other side with the camera close to her, drawing back
 // to show the new room (or the town) as she walks out of the doorway.
-async function intoRoom(enter) {
+async function intoRoom(enter, hinge = false) {
   engine.dolly(1, .5, 900); await wait(420);
-  await ui.fade(() => { enter(); engine.dolly(.5, .5, 1); throughDoor(); }, () => engine.dolly(.5, 1, 1100));
+  await ui.fade(() => { enter(); engine.dolly(.5, .5, 1); throughDoor(); if (hinge) sfx.shut(); }, () => engine.dolly(.5, 1, 1100));
 }
 GAME.goIn = async def => {
   if (busy || doorBusy) return;
@@ -458,7 +465,7 @@ GAME.goIn = async def => {
     const L = engine.npcs.find(n => n.id === 'ludvig');
     if (L) { meet('ludvig'); joinParty('ludvig'); heartUp('ludvig', 'tur'); ui.talk(friendActor('ludvig'), { name: 'LUDVIG', text: 'Kom inn! Jeg blir med deg!', pitch: 1.15, ms: 2200 }); }
   }
-  await intoRoom(() => enterPlace(def));
+  await intoRoom(() => enterPlace(def), !lu?.slide && !lu?.pokes);
   doorBusy = false; engine.setInput(true);
   if (!SAVE['in_' + def.id] && def.hello) { SAVE['in_' + def.id] = true; persist(); ui.hint(def.hello, 4500); }
 };
@@ -467,7 +474,7 @@ GAME.goOutside = async () => {
   if (busy || doorBusy) return;
   doorBusy = true; sfx.door(); engine.setInput(false);
   const dp = doorPoint(engine.lastUsed); if (dp) engine.walkTo(dp.x, dp.z, null, .2, { direct: true });
-  const from = engine.level; await intoRoom(() => enterPlace(place, from?.exitAt || 'exit'));
+  const from = engine.level; await intoRoom(() => enterPlace(place, from?.exitAt || 'exit'), true);
   doorBusy = false; engine.setInput(true);
 };
 
@@ -695,7 +702,7 @@ GAME.brush = async () => {
   engine.sofia.face(info.sinkPos.x, info.sinkPos.z - 2);
   // Brushing twice a day should not take long: each tooth cleans about four times faster than in the car game, the brush reaches the
   // teeth beside it too, and the big smile at the end is short. All the teeth still have to be brushed, the back ones too.
-  if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n),
+  if (!toothGame) toothGame = createToothGame({ canvas: $('teeth'), skin: '#f4cba9', hair: '#6b4226', say: t => say(t), sound: (n, i) => { if (!(n === 'scrub' ? sfx.scrub() : n === 'rinse' ? sfx.gargle() : n === 'ding' ? sfx.ding(i || 0) : n === 'pop' ? (sfx.pop(), true) : n === 'done' ? (sfx.fanfare(), true) : false)) music.effect?.(n === 'ding' ? 'ding' + (i || 0) : n === 'done' ? 'fanfare' : n); },
     rate: .55, cap: 1.25, reach: .32, doneAfter: 1.5,
     onStep: step => { const [a, b] = TEETH_TEXT[step] || ['Tannpuss', '']; $('teethTitle').textContent = a; $('teethText').textContent = b; }, onDone: () => setTimeout(brushed, 250) });
   $('teethWrap').classList.remove('hidden'); $('hud').classList.add('hidden'); brushingNow = true;
@@ -840,7 +847,8 @@ async function sleep() {
   info.duvet.scale.y = .54; info.duvet.position.y = 1;
   // The pets lie down on the floor where they are, and stay there till morning.
   engine.party.hold(true); SAVE.party.forEach((id, i) => { const a = friendActor(id); a.act('sleep', 999); setTimeout(() => { if (sleeping) ui.emote(a, '💤', 2200); }, 1500 + i * 700); });
-  music.effect?.('lullaby'); say('God natt, Sofia. Sov godt!');
+  // The lullaby has the room to itself; then the night's own music, and Sofia, fast asleep.
+  soundtrack.rest(9.5); if (!sfx.lullaby()) music.effect?.('lullaby'); say('God natt, Sofia. Sov godt!'); setTimeout(() => { if (sleeping) sfx.snore(); }, 10500);
   $('night').classList.add('on');
   // The camera glides in towards the bed.
   const cam = engine.camera, from = cam.position.clone(), fromLook = cam.position.clone().add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(10));
@@ -980,6 +988,7 @@ engine.on('frame', (dt, time) => {
   vehicle.setNight(engine.look.last?.night || 0);
   if (vehicle.car.visible && !engine.info?.curve) vehicle.update(dt, time);
   flockFrame(dt, time); surprises();
+  ambience.step(dt, { here: place.id, ride: vehicle.model, driving: engine.level?.id === 'veien', v: vehicle.speed, air: vehicle.air, winter: isWinter(), night: isNight(), quiet: paused || engine.level?.id !== 'veien' && (inside || mg.active || sleeping || brushingNow) });
   // The boombox's beat for everyone's bounce (the actors, and the car in drive.js).
   GROOVE.on = boombox.on; GROOVE.beat = boombox.beat();
   if (germ) { const s = engine.sofia.pos, a = time * 1.3; germ.group.position.lerp(new T.Vector3(s.x + Math.cos(a) * .9, 1.7 + Math.sin(time * 2) * .2, s.z + Math.sin(a) * .5), Math.min(1, dt * 4)); germ.update(dt, time); if (Math.random() < dt * .08) { sfx.germ(); ui.emote({ pos: germ.group.position, h: .3 }, '😝', 1200); } }
@@ -1078,4 +1087,4 @@ $('startBtn').onclick = async () => {
 if (SAVE.day > 1 || SAVE.totalStars > 0) $('startSub').textContent = `Dag ${SAVE.day} · ${SAVE.stars} ⭐ · 🪥 ${SAVE.streak} på rad`;
 engine.setDay(SAVE.t);
 // For tests and grown-ups: the game's state from the console.
-window.sofiaby = { sfx, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };
+window.sofiaby = { sfx, honk, sampleState, loadInstruments, createBand, THEMES, isChristmas, ambience, flock, audioOut, soundtrack, boombox, GROOVE, bag, painter, meals, interact, rooms: ROOMS, GARAGE: GARAGE_INSIDE, emojiOf, wordsFor: e => ALL_WORDS.filter(w => w[1] === e).map(w => w[0]), get dream() { return dream; }, SAVE, GAME, engine, ui, vehicle, mg, enterPlace, goTo, places: PLACES, HOUSE, HOME, loseStreak, brushed, sleep };

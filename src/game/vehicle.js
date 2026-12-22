@@ -136,7 +136,7 @@ export function createVehicle(T, scene, renderer = null, fx = createFx(T, scene)
     leap(v = 7) { if (jy > .05 || fly > .5) return false; vy = v; jy = .06; cheer = .8; jelly.vt += 1.4; return true; },
     // Its power: up it goes, with a roll in the air, and flies for a while with a rainbow and its own treats behind it.
     power(sec = 4) { power = powerDur = sec; spin = 1; cheer = sec; if (behind !== 'universe') trail.setOn(true); rides[model]?.honk?.(); },
-    get powered() { return power > 0; }, get air() { return jy + fly; },
+    get powered() { return power > 0; }, get air() { return jy + fly; }, get speed() { return speed; },
     burst(kind, o = {}) { fx.emit(kind, at.x, 1.3 + api.air, at.z, { n: 14, spread: 4, v: [forward.x * speed * .6, 3, forward.z * speed * .6], g: 9, life: 1.1, size: .5, ...o }); },
     squash(k = .2) { jelly.vt -= k * 14; },
     get jelly() { return jelly; }, get tilt() { return tilt; }, wheelsOf: () => hinges, // for tests
