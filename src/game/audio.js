@@ -113,6 +113,9 @@ export const sfx = {
   land: () => { tone(120 * J(), 0, .16, .11, 'sine', 55, { rev: .05 }); noise(0, .22, .06, 420, { type: 'lowpass' }); },
   power: () => { [0, 4, 7, 12, 16, 19, 24].forEach((st, i) => tone(330 * 2 ** (st / 12), i * .055, .3, .05, 'sawtooth', 0, { cut: 2600, rev: .25 })); noise(0, 1.1, .08, 300, { sweep: 3200, q: .8, rev: .2, attack: .2 }); },
   crunch: () => { noise(0, .16, .13, 900, { type: 'lowpass', q: .8 }); noise(.05, .2, .07, 2600, { q: .6 }); tone(190 * J(), 0, .12, .08, 'triangle', 80); },
+  // The friends watching her eat: a soft munch of popcorn, and a little crowd that cheers and claps.
+  munch: () => { noise(0, .05, .022 * J(.3), 1900 * J(.2), { q: .9, rev: .03 }); noise(.09, .05, .018, 1500 * J(.2), { q: .9, rev: .03 }); },
+  cheer: () => { for (let i = 0; i < 6; i++) { const f = 300 * J(.35), d = Math.random() * .16; cry([[0, f], [.16, f * 1.6], [.6, f * 1.3]], .7, { cut: 1500, q: 1.6, vol: .024, vib: 9, d }); } for (let i = 0; i < 14; i++) noise(.05 + Math.random() * .8, .03, .03, 1500 * J(.3), { q: 1.4, rev: .12 }); },
   treat: (n = 0) => { const st = PENTA[Math.min(n, PENTA.length - 1)]; mallet(659 * 2 ** (st / 12), 0, .085); bell(1318 * 2 ** (st / 12), .04, .3, .025); },
   // An engine: a few low putts (the tractor, the ice machine, the car's horn on the tractor).
   engine: () => { for (let i = 0; i < 5; i++) tone(68 * J(.08), i * .085, .08, .07, 'square', 55, { cut: 380, rev: .03 }); },

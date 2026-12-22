@@ -194,12 +194,12 @@ export async function driveTo({ engine, ui, vehicle, place, from = null, party, 
   const ludvig = vehicle.model === 'trex' && SAVE.party.includes('ludvig') ? engine.actor('ludvig') : null;
   const P = road.at(0, {}), pos = V(P.x, 0, P.z), face = V(P.tx, 0, P.tz), H0 = Math.atan2(-P.tx, -P.tz);
   vehicle.setVisible(true); vehicle.place(P.x, P.z, out0 ? out0.h : H0);
-  const ghost = { pos: pos.clone() }; party.reset(ghost.pos, H0);
+  const ghost = { pos: pos.clone() }; party.reset(ghost.pos, H0, { behind: 1.5 });
   const girlFrom = V(), world = v => out0.lm.localToWorld(v);
   if (out0) { world(stood.cam); world(stood.look); girlFrom.copy(world(stood.girl)); girl.group.visible = true; girl.pos.copy(girlFrom); girl.heading = stood.heading + out0.h; for (const [m, at, h] of stood.friends) { m.pos.copy(world(at)); m.heading = h + out0.h; } }
   else girl.group.visible = false;
   let s = 0, v = 0, off = 0, want = 0, slide = 0, got = 0, inRow = 0, rowT = 0, fov = 0, prev = 0, tl = -1, inside = !out0, spun = !out0;
-  engine.setLeader(ghost, { lead: 3.2, maxSpeed: 40 }, () => v < .3); engine.setInput(false); ui.setActions([]);
+  engine.setLeader(ghost, { lead: 1.5, maxSpeed: 40 }, () => v < .3); engine.setInput(false); ui.setActions([]);
   function getIn() { // she (and Ludvig, for the T. rex) is on board
     inside = true; girl.group.visible = false; vehicle.setRider(true); sfx.door(); vehicle.hop();
     if (ludvig) { ludvig.group.visible = false; party.set(party.members.filter(m => m !== ludvig)); vehicle.setCarry(true); }
@@ -260,7 +260,8 @@ export async function driveTo({ engine, ui, vehicle, place, from = null, party, 
     const sunAt = V().copy(out0 ? girlFrom : pos), sunFrom = V();
     const tall = cam.aspect < 1 ? 1.3 : 1, baseFov = () => innerWidth < innerHeight ? 50 : 40;
     // Where the camera wants to be behind the car: a little to the left, and higher as the car flies.
-    const behind = (o, dist = 10.5) => { const h = vehicle.air; road.at(s, Q); const mid = off * .45; o.set(pos.x + (off - mid) * P.tz - P.tx * dist * tall + P.tz * 1.2, 5.6 * tall + h * .55, pos.z - (off - mid) * P.tx - P.tz * dist * tall - P.tx * 1.2); return o; };
+    // (A little further back with many friends along: they run on both sides of the car.)
+    const many = Math.min(9, party.members.length), behind = (o, dist = 10.5 + many * .3) => { const h = vehicle.air + many * .22; road.at(s, Q); const mid = off * .45; o.set(pos.x + (off - mid) * P.tz - P.tx * dist * tall + P.tz * 1.2, 5.6 * tall + h * .55, pos.z - (off - mid) * P.tx - P.tz * dist * tall - P.tx * 1.2); return o; };
     const see = o => { road.at(Math.min(len, s + 8), Q); return o.set(Q.x, 1.1 + vehicle.air * .5, Q.z); };
     engine.setCamera((camera, dt, time) => {
       const now = performance.now(), real = then ? Math.min(.25, (now - then) / 1000) : 0; then = now; clock += real;
@@ -297,7 +298,7 @@ export async function driveTo({ engine, ui, vehicle, place, from = null, party, 
           ui.arrive?.(`${place.emoji} ${place.name}`); sfx.arrive();
         }
       } else {
-        parked = clock; road.at(len, P); pos.set(P.x, 0, P.z); face.set(P.tx, 0, P.tz); vehicle.update(dt, time, pos, face, 0); ghost.pos.copy(out ? arrive.spot : pos);
+        parked = clock; road.at(len, P); pos.set(P.x, 0, P.z); face.set(P.tx, 0, P.tz); vehicle.update(dt, time, pos, face, 0); ghost.pos.copy(pos);
         const e = smooth(smooth(clamp(parked / 1.9)));
         camera.position.lerpVectors(camFrom, arrive.at, e); lookNow.lerpVectors(lookFrom, arrive.look, e); camera.lookAt(lookNow);
         sunAt.lerpVectors(sunFrom, arrive.spot, e);

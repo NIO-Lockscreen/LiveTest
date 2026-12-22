@@ -96,7 +96,7 @@ export const KINDERGARTEN = {
     ctx.thing({ id: 'swing', x: 0, z: 4.4, r: 1.8, h: 1.2, emoji: '🛝', label: 'HUSKE', cls: 'mint', obj: sw, anim: false, gesture: false, action: () => { swingT = 0; GAME.ride('swing'); } });
     ctx.thing({ id: 'slide', x: -7, z: 4.6, r: 1.8, h: 1.2, emoji: '🛝', label: 'SKLI', cls: 'mint', obj: slide, anim: false, gesture: false, action: () => { slideT = 0; GAME.ride('slide'); } });
     door(ctx, KINDERGARTEN, { x: H.door.x, z: H.door.z - .4, obj: H.group, door: H.hinge });
-    ctx.npc('fido', 2.6, -1.2, { wander: 3, talk: n => GAME.talkFriend('fido', n) });
+    if (!SAVE.party.includes('fido')) ctx.npc('fido', 2.6, -1.2, { wander: 3, talk: n => GAME.talkFriend('fido', n) });
     return {
       ...base, exit: exitAt(H.door, .1),
       update(dt, time) {

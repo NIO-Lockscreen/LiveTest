@@ -39,11 +39,10 @@ kan få farten som valg (`rate`, `cap`, `reach`, `doneAfter`). Standardverdiene 
   Kjører hun som T-rex og Ludvig er med, bærer T-rexen ham i skjorta i venstre munnvik (der kameraet ser ham), med beina som spreller i lufta, og setter
   ham ned når de er framme.
   Bytter hun bil i garasjen, får den nye sine egne farger igjen (rød traktor, oransje katt, rosa gris, grønn T-rex …); malingen fra hylla kan tas på etterpå.
-- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Opptil tre kan bli med samtidig, overalt, også i bilen. Er det fullt og hun ber en til bli med, vinker den som ble med først ha det og går (hjem, eller blir der den bor), og den nye blir med. Trykk på en venn for å kose eller sende den hjem (de runde ansiktene nede til venstre er tatt bort: Sofia skjønte dem ikke. Hjertene vises i sekken under VENNER). Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
+- **Vennene** (KYLLINGEN, LUDVIG, WILLIAM, VILDE, GRISEN, PUSEN, ANDA, FIDO, STJERNE): trykk på dem for å hilse, kose (❤️) eller be dem bli med (🤝 BLI MED). Så mange hun vil kan bli med samtidig, gjerne hele byen (alle ni), overalt: til fots går de to og to etter henne med Stjerne bakerst, og når hun kjører, løper de på begge sider av bilen. Ved leggetid går Ludvig, William og Vilde hjem; da må hun hente dem eller ringe dem neste dag. Kjæledyrene blir. Trykk på en venn for å kose eller sende den hjem (de runde ansiktene nede til venstre er tatt bort: Sofia skjønte dem ikke. Hjertene vises i sekken under VENNER). Hjerter kommer av kos, turer, lek, brev og middag (én gang om dagen hver), og på tre hjerter gir vennen en gave.
 - **Mobilen** 📱: en hvit mobil ligger på kommoden hjemme (RINGE). Kontaktene er vennene hun har møtt, med bilde og navn å lese. Hun ringer
-  en: det ringer, vennen svarer på skjermen («Hei! Det er William!», «Jeg kommer!»), og litt etter kommer vennen inn døra og er med henne (er det
-  fullt, blir den som ble med først igjen i rommet som gjest: den går rundt der, står som «Er her» i mobilen, og hun kan snakke med den og
-  ta den med igjen. Gjestene går hjem når hun kjører et annet sted, og personene om natta; kjæledyrene blir). Om natta sover alle, og da sier mobilen det.
+  en: det ringer, vennen svarer på skjermen («Hei! Det er William!», «Jeg kommer!»), og litt etter kommer vennen inn døra og er med henne. Alle hun ringer, blir med, uansett
+  hvor mange som er der fra før. Om natta sover alle, og da sier mobilen det.
 - **William og Vilde** er fem år, som Sofia. William har oransje hår og fregner og bor i et hvitt hus med trampoline i hagen. Vilde har blondt hår i hestehale og bor i et rødt hus med et blomsterbed foran. Trykk på dem og velg 🎲 LEKE for leken deres; etterpå spør de om de kan bli med.
 - **Vennene blir med inn og leker**: den som bor på et sted, blir alltid med inn når Sofia går inn (Vilde, William, Ludvig, Fido i
   barnehagen, grisen i låven, anda og kyllingen i kiosken, Stjerne i ishallen). Hos Ludvig, William og Vilde leker barna i rommet på egen
@@ -198,6 +197,10 @@ ganger, blir den hennes og kan velges som «Kjør som» i garasjen (eller kjøpe
 Som i de andre spillene sitter Sofia ved bordet når hun spiser. Hjemme er det et rundt bord med fire stoler. Hennes stol står bakerst, så ansiktet
 hennes vises, og vennene som er med, tar de andre stolene (Ludvig, William og Vilde spiser det samme, kjæledyrene får en skål). Kameraet glir inn over bordet.
 
+Er det flere enn tre venner med, sitter barna, og resten er publikum: de står i en halvring rundt bordet med hvert sitt stripete popkornbeger (Stjerne har
+sitt på en krakk). Popkornet spretter opp i munnen på dem mens de ser på, og for hver bit Sofia tar, hopper de, snurrer og jubler. «Heia, Sofia!» Når
+tallerkenen er tom, danser alle. Det samme publikummet heier når hun har PEG.
+
 - **SPISE** (bordet): hun setter seg, leser menyen (bare ord: PIZZA, BURGER, SUSHI, EGG) og får maten servert. Hvert trykk er én bit: hånden tar et
   stykke (eller skjea med egg), fører det til munnen, og hun tygger. Fem biter, så «Takk for maten!».
 - **PEG** (sekken ved stolen hennes) er et eget måltid, ikke en måte å spise maten fra bordet på: hun setter seg, slangen går fra sekken rundt
@@ -240,7 +243,7 @@ Ordspillene er laget slik at det ikke lønner seg å trykke på alt til noe blir
 - **Tannpuss morgen og kveld** (Sofiaturs tannpusslek, men raskere: hver tann blir ren omtrent fire ganger så fort, børsten når tennene ved siden av også, og smilet til slutt er kort. Alle tennene må fortsatt pusses, også de bakerste). Morgenpussen må gjøres før klokka 10, kveldspussen teller fra 18:00 og må gjøres før hun legger seg. Hver puss som teller, øker streaken (🪥 øverst, og stjerner på tannpusskartet på veggen hjemme). Knappen blinker når det er tid for tannpuss.
 - **Premier**: 10 på rad gir T-rexen (store, rene tenner), 20 gir ballongen, 30 svevebilen, deretter 10 ⭐ for hver tiende. Fra 10 på rad har hun krone 👑 på streaken.
 - **Glemmer hun det**, er tapet tydelig: streaken går til 0 med en trist melodi og et eget kort, kronen forsvinner, og en liten grønn bakterie 🦠 følger etter henne overalt til hun pusser tennene igjen.
-- Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Ludvig, William og Vilde går hjem for å sove; kjæledyrene sover over.
+- Senga: om dagen hopper hun i den. Fra kl. 19 legger hun seg under dyna, sier god natt, og kameraet glir inn mot senga. Z-er stiger fra puta, og en drømmeboble åpner seg over henne (drømmen fra Sofiatur, `dream.js`): bilen hennes, en regnbue, vennene hun har møtt og det hun har låst opp, tre om gangen, og en komet nå og da. Trykk på noe i drømmen for å høre navnet. «☀️ STÅ OPP» (eller ett minutt) gir en ny dag. Før hun legger seg, vinker Ludvig, William og Vilde god natt og går ut døra, hjem til seg selv (stemmen sier hvem som går). Kjæledyrene legger seg på gulvet og sover over. Om morgenen sier stemmen at vennene er hjemme, og at hun kan hente dem eller ringe.
 
 ## Fullskjerm
 

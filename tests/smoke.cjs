@@ -170,13 +170,7 @@ const PARTS = {
     await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('vilde'), null, { timeout: 15000 }).catch(() => { });
     check(await S(() => window.sofiaby.SAVE.party.includes('vilde') && !document.querySelector('.phonecall')), 'calling Vilde on the phone: she comes over and is with her');
     await page.waitForTimeout(600);
-    // Calling one more than can come along: the one who came first stays on in the room as a guest.
-    await S(() => { const s = window.sofiaby; for (const k of ['kylling', 'gris', 'william']) s.SAVE.friends[k].met = true; s.SAVE.party = ['kylling', 'gris', 'vilde']; s.enterPlace(s.HOUSE); });
-    await S(() => window.sofiaby.GAME.phone()); await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 4000 });
-    await page.click('#panelBody .card:has-text("WILLIAM")');
-    await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('william'), null, { timeout: 15000 }).catch(() => { }); await page.waitForTimeout(400);
-    check(await S(() => { const s = window.sofiaby; return s.SAVE.party.length === 3 && !s.SAVE.party.includes('kylling') && s.SAVE.guests.includes('kylling') && s.engine.npcs.some(n => n.id === 'kylling'); }), 'one friend too many on the phone: the first stays in the room as a guest');
-    await S(() => { const s = window.sofiaby; s.SAVE.guests = []; s.SAVE.party = []; s.engine.party.set([]); });
+    await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.engine.party.set([]); });
     // The bag and giving: Ludvig wished for a flower in the letter; she has one; 🎁 GI and it makes him very happy (+3 stars, wish done).
     await S(() => { const s = window.sofiaby; s.SAVE.party = []; s.SAVE.bag = {}; s.bag.add('BLOMST', 1); s.SAVE.wish = { from: 'ludvig', item: 'BLOMST', day: s.SAVE.day }; s.enterPlace(s.places.find(p => p.id === 'ludvig')); });
     await page.waitForTimeout(600);
@@ -258,6 +252,68 @@ const PARTS = {
     await page.waitForFunction(() => !!window.sofiaby.SAVE.unlocked.pram, null, { timeout: 8000 }).catch(() => { });
     check(await S(() => !!window.sofiaby.SAVE.unlocked.pram), 'pushing the doll\'s pram far enough unlocks the pram ride');
     for (let i = 0; i < 4; i++) { await page.waitForTimeout(500); if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); }
+  } },
+  // The whole town along: no limit to how many follow her, at the table, on the road, and the children home to bed at night
+  crowd: { async run({ page, S, shot, check, errors }) {
+    const calls = () => S(() => window.sofiaby.engine.renderer.info.render.calls);
+    // Eight are with her, and she calls the ninth: he comes, and nobody has to leave.
+    await S(() => { const s = window.sofiaby; for (const k in s.SAVE.friends) s.SAVE.friends[k].met = true; s.SAVE.party = Object.keys(s.SAVE.friends).filter(k => k !== 'william'); s.enterPlace(s.HOUSE); s.GAME.phone(); });
+    await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 4000 });
+    await page.click('#panelBody .card:has-text("WILLIAM")');
+    await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('william'), null, { timeout: 15000 }).catch(() => { }); await page.waitForTimeout(400);
+    check(await S(() => { const s = window.sofiaby; return s.SAVE.party.length === 9 && s.engine.party.members.length === 9 && s.engine.party.members.every(m => m.group.parent); }), 'the ninth friend comes when called, and all nine are with her');
+    // In every place they all stand on free ground round her, none inside another; and they come after her when she walks.
+    const bad = await S(async () => {
+      const s = window.sofiaby, e = s.engine, out = [];
+      for (const p of s.places) {
+        s.enterPlace(p); await new Promise(r => setTimeout(r, 120)); const M = e.party.members;
+        if (M.some((a, i) => M.slice(i + 1).some(b => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < .5))) out.push(p.id + ': two in one spot');
+        if (M.some(a => Math.hypot(a.pos.x - e.sofia.pos.x, a.pos.z - e.sofia.pos.z) < .6)) out.push(p.id + ': one stands in Sofia');
+        for (const a of M) if (e.blocked(a.pos.x, a.pos.z, .1)) out.push(p.id + ': ' + a.id + ' stands in something');
+      } return out;
+    });
+    check(!bad.length, 'nine friends find room round her in every place' + (bad.length ? ': ' + bad.join(', ') : ''));
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === 'ludvig')); }); await page.waitForTimeout(400);
+    await S(() => new Promise(r => { const e = window.sofiaby.engine; e.walkTo(6, 5, r); setTimeout(r, 14000); })); await page.waitForTimeout(1200); await shot('17-town');
+    const far = await S(() => { const e = window.sofiaby.engine; return Math.max(...e.party.members.map(m => Math.hypot(m.pos.x - e.sofia.pos.x, m.pos.z - e.sofia.pos.z))); });
+    check(far < 9, `they all follow when she walks (the last ${far.toFixed(1)} m behind)`);
+    const n = await calls(); check(n < 480, `still quick to draw with all nine along (${n} draw calls)`);
+    // After the car: two rows, one on each side, never two on the same spot (played at 60 steps a second, at full speed, round a bend).
+    const run = await S(() => {
+      const P = window.sofiaby.engine.party, g = { pos: { x: 0, z: 0 } }; let h = 0, near = 9, side = 9; P.reset(g.pos, 0, { behind: 1.5 });
+      for (let i = 0; i < 360; i++) { h += (i > 180 ? .4 : 0) / 60; g.pos.x -= Math.sin(h) * 23 / 60; g.pos.z -= Math.cos(h) * 23 / 60; P.update(1 / 60, i / 60, g, false, { lead: 1.5, maxSpeed: 40 });
+        if (i > 90) P.members.forEach((a, k) => { const dx = a.pos.x - g.pos.x, dz = a.pos.z - g.pos.z; side = Math.min(side, Math.abs(dx * Math.cos(h) - dz * Math.sin(h))); for (const b of P.members.slice(k + 1)) near = Math.min(near, Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z)); }); }
+      return { near, side };
+    });
+    check(run.near > .45 && run.side > 1, `they run on both sides of the car, not in it or in each other (${run.near.toFixed(2)} m apart, ${run.side.toFixed(2)} m from its middle)`);
+    // A meal: the children sit, the rest stand round the table with popcorn and cheer for each bite.
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); s.engine.sofia.pos.set(1, 0, -.8); s.GAME.meal(); });
+    await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 20000 });
+    check(await S(() => { const s = window.sofiaby, A = s.meals.audience, M = s.engine.party.members; return A.length === 6 && M.filter(m => m.seat != null).map(m => m.id).sort().join() === 'ludvig,vilde,william' && A.every(id => !['ludvig', 'vilde', 'william'].includes(id)); }), 'at the table: the three children sit, and the six others stand round with popcorn');
+    await page.click('#panelBody .card:nth-child(1)');
+    let cheered = 0;
+    for (let i = 0; i < 5; i++) { // (two taps in a row, faster than her friends chew, too)
+      await page.waitForSelector('#actions button', { timeout: 15000 }); await page.evaluate(() => document.querySelector('#actions button')?.click());
+      if (i < 3) { const ok = await page.waitForFunction(() => window.sofiaby.engine.party.members.some(m => ['hop', 'spin'].includes(m.action)), null, { timeout: 8000 }).then(() => 1, () => 0); cheered += ok; if (i === 1) await shot('17-popcorn'); }
+    }
+    check(cheered === 3, `they jump and cheer when she takes a bite (${cheered} of 3)`);
+    for (let i = 0; i < 40 && await S(() => window.sofiaby.meals.busy); i++) { if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); await page.waitForTimeout(500); }
+    check(await S(() => { const s = window.sofiaby; return !s.meals.busy && !s.meals.audience.length && !s.engine.party.held && s.SAVE.party.every(id => s.SAVE.friends[id].h_mat === s.SAVE.day); }), 'the meal ends, the popcorn is gone, and all nine got a heart');
+    for (let i = 0; i < 20; i++) { if (await page.isVisible('#bannerOk')) await page.click('#bannerOk').catch(() => { }); else if (i > 3) break; await page.waitForTimeout(400); } // (gifts at three hearts)
+    // Bedtime: the children say good night and go home; the pets stay over. In the morning she can fetch the children where they live, or call.
+    await S(() => { const s = window.sofiaby; s.SAVE.t = .93; s.SAVE.brushedMorning = s.SAVE.brushedEvening = true; window.__said.length = 0; s.enterPlace(s.HOUSE); s.engine.sofia.pos.set(-1.4, 0, .8); s.GAME.bed(); });
+    await page.waitForFunction(() => window.sofiaby.engine.sofia.pose === 'lie', null, { timeout: 30000 }).catch(() => { });
+    check(await S(() => { const s = window.sofiaby, kids = ['ludvig', 'vilde', 'william']; return s.SAVE.party.length === 6 && !s.SAVE.party.some(id => kids.includes(id)) && kids.every(id => !s.engine.actors[id].group.parent); }), 'at bedtime the children go home, and the six pets stay with her');
+    check(await S(() => /god natt.*går hjem/i.test(window.__said.join(' '))), 'it is said aloud that they go home');
+    await page.waitForFunction(() => /STÅ OPP/.test(document.querySelector('#actions button')?.textContent || ''), null, { timeout: 20000 }); await page.evaluate(() => document.querySelector('#actions button').click());
+    await page.waitForFunction(() => window.sofiaby.engine.input && window.sofiaby.SAVE.t < .1, null, { timeout: 20000 }).catch(() => { });
+    check(await S(() => { const s = window.sofiaby, P = s.engine.party; return P.members.length === 6 && !P.held && P.members.every(m => m.action !== 'sleep'); }), 'in the morning the pets are up and with her');
+    check(await S(() => ['ludvig', 'vilde', 'william'].every(id => { const s = window.sofiaby; s.enterPlace(s.places.find(p => p.id === id)); return s.engine.npcs.some(n => n.id === id); })), 'the children are at their own places, to be fetched');
+    await S(() => { const s = window.sofiaby; s.enterPlace(s.HOUSE); s.GAME.phone(); }); await page.waitForSelector('#panel:not(.hidden) #panelBody .card', { timeout: 4000 });
+    await page.click('#panelBody .card:has-text("VILDE")');
+    await page.waitForFunction(() => window.sofiaby.SAVE.party.includes('vilde'), null, { timeout: 15000 }).catch(() => { });
+    check(await S(() => window.sofiaby.SAVE.party.length === 7), 'or called: Vilde comes, and the pets are still there');
+    check(errors.length === 0, 'the whole town along without errors' + (errors.length ? ': ' + errors[0] : ''));
   } },
   // A meal, PEG and the garage
   meal: { async run({ page, S, shot, check, errors, begin }) {

@@ -51,7 +51,6 @@ export const FRIENDS = {
   fido: { name: 'FIDO', emoji: '🐶', home: 'barnehage', say: 'Voff!', pitch: .95 },
   stjerne: { name: 'STJERNE', emoji: '🦄', home: 'ishall', say: 'Ihihi!', pitch: 1.8 },
 };
-export const PARTY_MAX = 3;
 
 const KEY = 'sofiaby.v1';
 export function freshSave() {
@@ -62,7 +61,7 @@ export function freshSave() {
     unlocked: { car: true }, ride: 'car', colour: '#14171c', skin: null, behind: 'none', horn: true, hover: false,
     visits: {}, rounds: {}, kindergartenRewards: 0,
     friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { met: false, hearts: 0, fedDay: 0, gifts: 0 }])),
-    party: [], guests: [], pantry: [], flock: false,
+    party: [], pantry: [], flock: false,
     bag: {}, wish: null, paintings: [],
     level: { read: 3, write: 3, readOk: 0, writeOk: 0 }, words: {},
     letterDay: 0, letterRead: false,
@@ -80,8 +79,8 @@ export function loadSave() {
       const s = JSON.parse(raw), base = freshSave();
       replaceSave({ ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) }, level: { ...base.level, ...(s.level || {}) },
         friends: Object.fromEntries(Object.keys(FRIENDS).map(k => [k, { ...base.friends[k], ...((s.friends || {})[k] || {}) }])) });
-      SAVE.party = (SAVE.party || []).filter(k => FRIENDS[k] && SAVE.friends[k].met).slice(0, PARTY_MAX);
-      SAVE.guests = Array.isArray(SAVE.guests) ? SAVE.guests.filter(k => FRIENDS[k] && !SAVE.party.includes(k)) : [];
+      // (22 December 2026) As many as she likes may come along. Those who were left in the room as guests when only three could, come too.
+      SAVE.party = [...new Set([...(SAVE.party || []), ...(Array.isArray(SAVE.guests) ? SAVE.guests : [])])].filter(k => FRIENDS[k] && SAVE.friends[k].met); delete SAVE.guests;
       // (28 November 2026) The day is 15 minutes now, not 10: a save still on the old default moves with it.
       if ((s.v || 1) < 2) { if (SAVE.settings.dayMinutes === 10) SAVE.settings.dayMinutes = 15; SAVE.v = 2; }
       SAVE.bag = SAVE.bag && typeof SAVE.bag === 'object' ? SAVE.bag : {}; SAVE.paintings = Array.isArray(SAVE.paintings) ? SAVE.paintings.slice(0, 5) : [];

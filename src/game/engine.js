@@ -23,7 +23,7 @@ export function createEngine({ canvas }) {
   const look = createLook({ T, renderer, scene });
   const kit = createKit(T), indoors = createIndoors({ T, renderer, scene, kit }), fx = createFx(T, scene), snowfall = createSnowfall(T, scene), buffer = new T.Vector2(); let smokes = [], smokeT = 0;
   const sofia = new Actor(T, 'sofia'); scene.add(sofia.group);
-  const party = createParty(T, scene);
+  const party = createParty(T, scene, { open: (x, z, r) => x >= bounds.x0 && x <= bounds.x1 && z >= bounds.z0 && z <= bounds.z1 && !blocked(x, z, r) });
   const actors = {};
   function actor(id) { if (!actors[id]) { actors[id] = new Actor(T, id); } return actors[id]; }
 
@@ -187,7 +187,8 @@ export function createEngine({ canvas }) {
     // 2. Missed: the nearest thing or friend on screen, within a finger's width or so.
     let best = null, bestD = Math.min(innerWidth, innerHeight) * .085;
     for (const n of npcs) { if (!n.talk) continue; const s = screen(n.actor.pos.x, n.actor.h * .55, n.actor.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { npc: n }; } }
-    for (const m of party.members) { const s = screen(m.pos.x, m.h * .55, m.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { member: m }; } }
+    // (with a crowd round her only a tap on the friend itself counts, or she could hardly tap the ground without someone answering)
+    if (party.members.length <= 3) for (const m of party.members) { const s = screen(m.pos.x, m.h * .55, m.pos.z), d = Math.hypot(s.x - cx, s.y - cy); if (d < bestD) { bestD = d; best = { member: m }; } }
     for (const it of interactables) { if (it.when && !it.when()) continue; const s = screen(it.x, it.h * .6, it.z), d = Math.hypot(s.x - cx, s.y - cy) * .9; if (d < bestD * 1.25) { bestD = d; best = { thing: it }; } }
     if (best) return best;
     // 3. Close to a prop on screen (a finger just beside the bench): that counts too, but only quite close, so walking past is still a walk.

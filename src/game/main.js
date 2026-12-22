@@ -98,22 +98,16 @@ function meet(id) {
 }
 function joinParty(id) {
   if (SAVE.party.includes(id)) return;
-  // Full: the one who came along first waves goodbye and goes (home, or stays here if this is where they live), and makes room.
-  // (At home in the house she stays on in the room as a guest: calling more friends than can come along fills the room.)
-  if (SAVE.party.length >= PARTY_MAX) { const old = SAVE.party[0]; ui.emote(friendActor(old), '👋', 1400); leaveParty(old, { stay: true }); }
-  SAVE.guests = (SAVE.guests || []).filter(x => x !== id);
   const n = engine.removeNpc(id); const a = friendActor(id);
   if (!n) a.pos.set(engine.sofia.pos.x + 1, 0, engine.sofia.pos.z + 1);
   engine.scene.add(a.group); SAVE.party.push(id); persist(); syncParty();
   ui.emote(a, '🎵'); a.act('hop'); sfx.boing();
 }
-function leaveParty(id, { toHome = true, stay = false } = {}) {
+function leaveParty(id, { toHome = true } = {}) {
   SAVE.party = SAVE.party.filter(x => x !== id); persist();
   const a = friendActor(id); engine.scene.remove(a.group); syncParty();
-  // At their own place they stay as one who lives here; making room in the house at home, they stay in the room as a guest (stay);
-  // elsewhere they go home.
+  // At their own place they stay as one who lives here; elsewhere they go home.
   if (place.id === FRIENDS[id].home && !inside) engine.addNpc(id, a.pos.x, a.pos.z, { wander: 2.5, talk: n => talkFriend(id, n) });
-  else if (stay && engine.level?.id === HOUSE.id) { SAVE.guests = [...new Set([...(SAVE.guests || []), id])]; persist(); engine.addNpc(id, a.pos.x, a.pos.z, { wander: 2.2, talk: n => talkFriend(id, n) }); }
   else if (toHome) ui.toast(`${FRIENDS[id].emoji} ${FRIENDS[id].name} gikk hjem.`);
 }
 function syncParty() {
@@ -319,7 +313,6 @@ async function enterCar() {
     ui, places: PLACES, here: place.id, night: isNight(),
     onPick: async dest => {
       ui.setActions([]); engine.setInput(false);
-      if (place.id === 'hjem' && SAVE.guests?.length) { SAVE.guests = []; persist(); } // the friends visiting go home when she drives off
       let drive = null; const from = place;
       engine.crossfade(() => { drive = driveTo({ engine, ui, vehicle, place: dest, from, party: engine.party, onHorn: honk }); tune(); }, 380); // the road begins at the place itself, seen from the same spot
       const treats = await drive;
@@ -528,7 +521,7 @@ GAME.phone = () => {
   sfx.tap(); GAME.phoneGlow?.(true);
   ui.panel('📱 RING EN VENN', (body, close) => {
     if (!met.length) { body.appendChild(el('div', 'emptybag', 'Du har ingen å ringe ennå.<br><small>Møt vennene dine først, så kommer de i mobilen.</small>')); return; }
-    body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Hvem vil du ringe?</div>'));
+    body.appendChild(el('div', '', '<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:12px">Hvem vil du ringe?</div>')); if (voiceAllowed()) say('Hvem vil du ringe?');
     const g = el('div', 'grid'); body.appendChild(g);
     for (const id of met) {
       const F = FRIENDS[id], here = SAVE.party.includes(id) || engine.npcs.some(n => n.id === id && engine.level?.id === HOUSE.id);
@@ -810,18 +803,43 @@ $('game').addEventListener('pointerdown', e => {
   else if (r?.type === 'comet') sfx.star();
 });
 
+// Bedtime: the children with her (Ludvig, William, Vilde) wave, say good night and go out by the door, home to their own beds. She fetches
+// them again in the morning, or calls. The pets stay over.
+async function childrenGoHome() { // -> were there any?
+  const ids = SAVE.party.filter(isPerson), kids = ids.map(friendActor), s = engine.sofia; if (!ids.length) return false;
+  SAVE.party = SAVE.party.filter(id => !isPerson(id)); persist(true);
+  for (const a of kids) { a.free = true; a.speed = 0; a.face(s.pos.x, s.pos.z); a.act('wave', 1.6); }
+  s.face(kids[0].pos.x, kids[0].pos.z); s.act('wave', 1.6);
+  const names = ids.map(id => FRIENDS[id].name), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' og ' + names.at(-1) : names[0];
+  ui.talk(kids[0], { name: names[0], text: 'God natt, Sofia! Vi ses i morgen!', pitch: FRIENDS[ids[0]].pitch, ms: 2400 }); say(`God natt, Sofia! ${list} går hjem og legger seg.`);
+  await wait(1700);
+  const door = engine.things.find(t => t.id === 'out'); if (door?.door) { engine.poke(door.door, 'open'); sfx.door(); }
+  if (door) await Promise.all(kids.map((a, i) => wait(i * 500).then(() => new Promise(res => {
+    const way = [...engine.findWay(a.pos.x, a.pos.z, door.x, door.z), { x: door.x, z: door.z }, { x: door.x - .8, z: door.z }], t0 = performance.now(); let last = t0;
+    const step = now => {
+      const to = way[0], dt = Math.min(.1, (now - last) / 1000); last = now; if (!to || now - t0 > 7000) { a.group.visible = false; res(); return; }
+      const dx = to.x - a.pos.x, dz = to.z - a.pos.z, d = Math.hypot(dx, dz); if (d < .1) way.shift(); else { a.pos.x += dx / d * Math.min(d, 2.6 * dt); a.pos.z += dz / d * Math.min(d, 2.6 * dt); a.speed = 2.6; a.face(to.x, to.z, Math.min(1, dt * 10)); }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }))));
+  for (const a of kids) { engine.scene.remove(a.group); a.group.visible = true; a.free = false; a.speed = 0; }
+  syncParty(); return true;
+}
 async function sleep() {
   busy = true; sleeping = true; engine.setInput(false); ui.closeTalk(); ui.setActions([]); ui.hideHint();
   if (boombox.on) { boombox.stop(); SAVE.boombox = false; persist(); if (SAVE.settings.music) soundtrack.play(); } // the music stops when she goes to bed
   tune();
   const info = engine.info, s = engine.sofia;
-  await walkThere(info.bedPos.x, info.bedPos.z + 2.4);
+  const gone = childrenGoHome(); if (engine.party.members.some(a => a.free)) await wait(1700);
+  await walkThere(info.bedPos.x, info.bedPos.z + 2.4); const went = await gone;
   const forgot = !SAVE.brushedEvening;
   // Into bed: on her back under the duvet, head on the pillow; the duvet is pulled up.
   s.action = null; s.pose = 'lie'; s.heading = Math.PI; s.model.setAsleep?.(true);
   s.pos.set(info.bedPos.x, .86, info.pillowZ + 1.62);
   info.duvet.scale.y = .54; info.duvet.position.y = 1;
-  for (const id of SAVE.party) friendActor(id).act('sleep', 999);
+  // The pets lie down on the floor where they are, and stay there till morning.
+  engine.party.hold(true); SAVE.party.forEach((id, i) => { const a = friendActor(id); a.act('sleep', 999); setTimeout(() => { if (sleeping) ui.emote(a, '💤', 2200); }, 1500 + i * 700); });
   music.effect?.('lullaby'); say('God natt, Sofia. Sov godt!');
   $('night').classList.add('on');
   // The camera glides in towards the bed.
@@ -840,11 +858,7 @@ async function sleep() {
   await wait(500);
   await ui.fade(async () => {
     dreamT = 0; dream.reset(); $('night').classList.remove('on');
-    // Ludvig, William and Vilde go home to sleep at their places; the pets stay over.
-    for (const id of SAVE.party.filter(isPerson)) engine.scene.remove(friendActor(id).group);
-    SAVE.party = SAVE.party.filter(id => !isPerson(id));
-    SAVE.guests = (SAVE.guests || []).filter(id => !isPerson(id));
-    for (const id of SAVE.party) friendActor(id).action = null;
+    for (const id of SAVE.party) friendActor(id).action = null; engine.party.hold(false);
     SAVE.day++; SAVE.t = 0; SAVE.brushedMorning = false; SAVE.brushedEvening = false;
     saidMorning = saidEvening = saidNight = false; persist(true);
     s.pose = null; s.model.setAsleep?.(false); info.duvet.scale.y = .22; info.duvet.position.y = .83;
@@ -857,6 +871,7 @@ async function sleep() {
   ui.toast(`☀️ God morgen! DAG ${SAVE.day}`, 3200);
   if (forgot) await loseStreak('Du sovnet uten å pusse tennene i går kveld!');
   else say('God morgen, Sofia! Husk å pusse tennene.');
+  if (went) { say('Vennene dine er hjemme hos seg selv. Hent dem, eller ring til dem!', { queue: true }); setTimeout(() => ui.hint('📱 Hent vennene dine, eller ring!', 5000), 3600); }
   if (GAME.hasLetter()) setTimeout(() => ui.toast('💌 Det er post i postkassen!', 3500), 2500);
 }
 

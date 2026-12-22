@@ -84,7 +84,7 @@ export class Actor {
       else if (a === 'nod') inner.rotation.x = -Math.sin(k * Math.PI * 2) * .18;
       else if (a === 'shake') inner.rotation.y = Math.sin(k * Math.PI * 4) * .45;
       else if (a === 'run') speed = 4;
-      else if (a === 'sleep') { const s = Math.min(1, k * 4, (1 - k) * 4); inner.rotation.z = s * 1.2; inner.position.y = s * .15; this.model.setAsleep?.(s > .5); }
+      else if (a === 'sleep') { const s = Math.min(1, this.actT * 1.5, (this.actDur - this.actT) * 1.5); inner.rotation.z = s * 1.2; inner.position.y = s * .15; this.model.setAsleep?.(s > .5); }
       else if (a === 'fall') { const s = Math.min(1, k * 5, (1 - k) * 3); inner.rotation.y = k * Math.PI * 3 * (1 - k); inner.rotation.x = -s * 1.1; inner.position.y = s * .1; }
       if (k >= 1) { if (a === 'laugh') this.model.setLaugh?.(false); if (a === 'sleep') this.model.setAsleep?.(false); this.action = null; }
     }
@@ -131,35 +131,85 @@ export function createGerm(T) {
   return { group: g, update(dt, time) { body.position.y = Math.sin(time * 3) * .1; body.rotation.y = Math.sin(time * 1.3) * .5; body.rotation.z = Math.sin(time * 2.1) * .2; } };
 }
 
-// The followers: friends walk in Sofia's footsteps, each a little further behind, as in the car game where Ludvig and the duckling run after the car.
-export function createParty(T, scene) {
-  const trail = []; let members = [], held = false;
+// The followers: friends walk in Sofia's footsteps, as in the car game where Ludvig and the duckling run after the car. As many as she
+// likes: up to three walk one behind the other; more than that walk two and two, the unicorn last, and keep out of each other's way.
+// open(x, z, r): is there room to stand here (no furniture, no wall)?
+export function createParty(T, scene, { open = () => true } = {}) {
+  const trail = [], last = { x: 0, z: 0 }; let members = [], held = false, pace = 0;
+  const big = m => m.h > 1.6 && m.def.kind !== 'person'; // the unicorn
   function record(p) { const last = trail[0]; if (!last || Math.hypot(p.x - last.x, p.z - last.z) > .12) { trail.unshift({ x: p.x, z: p.z }); if (trail.length > 400) trail.pop(); } }
-  function pointBehind(dist) { let acc = 0; for (let i = 1; i < trail.length; i++) { acc += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z); if (acc >= dist) return trail[i]; } return trail[trail.length - 1]; }
+  // The point so far back along her footsteps; null when she has not walked that far yet.
+  // (Between two footprints when need be: after a car they lie far apart, and friends side by side would end up on the same one.)
+  function pointBehind(dist) {
+    let acc = 0;
+    for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], b = trail[i], l = Math.hypot(b.x - a.x, b.z - a.z); if (acc + l >= dist && l > 0) { const k = (dist - acc) / l; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; } acc += l; }
+    return null;
+  }
+  // Who walks where: [friend, how far behind, how far to the side]. car: they run in two rows, one on each side of it, so they all show.
+  function places(list, car) {
+    if (car) { const long = [0, 0]; return [...list].sort((a, b) => big(b) - big(a)).map(m => { const c = long[0] <= long[1] ? 0 : 1, at = long[c]; long[c] += big(m) ? 1.7 : 1.1; return [m, at, (c ? 1 : -1) * (big(m) ? 2.3 : 1.9)]; }); }
+    if (list.length <= 3) return list.map((m, i) => [m, 1.25 + i * 1.1, 0]);
+    const small = list.filter(m => !big(m)), side = .52;
+    const out = small.map((m, i) => [m, 1.25 + (i >> 1) * 1.15 + (i % 2) * .4, i === small.length - 1 && !(i % 2) ? 0 : i % 2 ? side : -side]);
+    let back = out.length ? out[out.length - 1][1] : 0; for (const m of list) if (big(m)) out.push([m, back += 1.6, 0]);
+    return out;
+  }
+  // Free spots to stand round a point, the nearest first, at the sides and behind before in front; each with a clear way from the point.
+  // Never between her and the camera (it looks from +z), and the unicorn is placed last, well to the side: Sofia must show.
+  function spots(p, heading, list) {
+    const taken = [], cand = [];
+    for (let ring = 0; ring < 6; ring++) { const r = 1.1 + ring * .9, n = Math.floor(r * 6.6); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 - Math.PI; cand.push([ring * 10 + Math.abs(Math.abs(a) - 1.95), p.x - Math.sin(heading + a) * r, p.z - Math.cos(heading + a) * r]); } }
+    cand.sort((a, b) => a[0] - b[0]);
+    const at = new Map(), hides = (m, x, z) => z > p.z + .2 && Math.abs(x - p.x) < (big(m) ? 2.1 : .8);
+    for (const m of [...list].sort((a, b) => big(a) - big(b))) {
+      const need = big(m) ? 1.35 : .85, c = cand.find(([, x, z]) => !hides(m, x, z) && open(x, z, big(m) ? .5 : .3) && [.3, .55, .8].every(k => open(p.x + (x - p.x) * k, p.z + (z - p.z) * k, .1)) && taken.every(t => Math.hypot(t.x - x, t.z - z) > Math.max(need, t.need)));
+      const spot = c ? { x: c[1], z: c[2], need } : { x: p.x + Math.random() * .6 - .3, z: p.z - .5, need: 0 }; taken.push(spot); at.set(m, spot);
+    }
+    return list.map(m => at.get(m));
+  }
+  // Nobody stands inside anybody (only when there are many: three in a row never meet).
+  function apart(list, sofia, dt) {
+    const k = Math.min(1, dt * 10), push = (m, x, z) => { if (open(m.pos.x + x, m.pos.z + z, .25)) { m.pos.x += x; m.pos.z += z; } };
+    list.forEach((a, i) => {
+      const sx = a.pos.x - sofia.pos.x, sz = a.pos.z - sofia.pos.z, s = Math.hypot(sx, sz), room = big(a) ? 1.1 : .7; if (s < room && s > .001) push(a, sx / s * (room - s) * k, sz / s * (room - s) * k);
+      for (let j = i + 1; j < list.length; j++) { const b = list[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = big(a) || big(b) ? 1 : .66; if (d >= min) continue; const f = (min - d) * .5 * k, x = d > .001 ? dx / d : Math.cos(i), z = d > .001 ? dz / d : Math.sin(i); push(a, -x * f, -z * f); push(b, x * f, z * f); }
+    });
+  }
   return {
     get members() { return members; },
     set(list) { members = list; },
-    // Held: the friends stay where they are put (on their chairs at the table), only breathing and moving their arms.
-    hold(on) { held = !!on; if (!on) { trail.length = 0; } },
+    // Held: the friends stay where they are put (on their chairs at the table, asleep on the floor), only breathing and moving their arms.
+    hold(on) { held = !!on; if (!on) trail.length = 0; },
     get held() { return held; },
-    reset(p, heading = 0) { trail.length = 0; for (let i = 0; i < 60; i++) trail.push({ x: p.x + Math.sin(heading) * i * .12, z: p.z + Math.cos(heading) * i * .12 }); members.forEach((m, i) => { const side = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2) * .9); m.pos.set(p.x + Math.cos(heading) * side + Math.sin(heading) * .5, 0, p.z - Math.sin(heading) * side + Math.cos(heading) * .5); m.heading = heading; }); },
-    // opts.lead: extra room behind the leader (the car is long); opts.maxSpeed: how fast they may run (after the car: fast).
+    // Gathered round her at a new place. behind: beside and behind her instead, from so far back (after the car).
+    reset(p, heading = 0, { behind = 0 } = {}) {
+      trail.length = 0; pace = 0; last.x = p.x; last.z = p.z; const sin = Math.sin(heading), cos = Math.cos(heading), put = (m, x, z) => { m.pos.set(x, 0, z); m.heading = heading; m.speed = 0; m.going = false; };
+      if (behind) { for (let i = 0; i < 140; i++) trail.push({ x: p.x + sin * i * .12, z: p.z + cos * i * .12 }); for (const [m, gap, side] of places(members, true)) put(m, p.x + sin * (behind + gap) + cos * side, p.z + cos * (behind + gap) - sin * side); return; }
+      trail.push({ x: p.x, z: p.z }); spots(p, heading, members).forEach((at, i) => put(members[i], at.x, at.z));
+    },
+    // opts.lead: they run after a car: the first pair so far behind the middle of it; opts.maxSpeed: how fast they may run (after the car: fast).
     update(dt, time, sofia, still, { lead = 0, maxSpeed = 5.5 } = {}) {
       if (held) { for (const m of members) { m.speed = 0; m.update(dt, time); } return; }
-      if (!trail.length) this.reset(sofia.pos, sofia.heading || 0);
       record(sofia.pos);
-      members.forEach((m, i) => {
-        if (m.free) { m.update(dt, time); return; } // off playing in the room (play.js)
-        const gap = lead + 1.25 + i * 1.1, q = pointBehind(gap);
+      // After the car they run so fast that they would trail behind their places; they aim as much further ahead.
+      if (dt > 0) pace = lerp(pace, Math.min(maxSpeed, Math.hypot(sofia.pos.x - last.x, sofia.pos.z - last.z) / dt), Math.min(1, dt * 5)); last.x = sofia.pos.x; last.z = sofia.pos.z;
+      for (const m of members) if (m.free) m.update(dt, time); // off playing in the room (play.js)
+      const walking = members.filter(m => !m.free), many = walking.length > 3 && !lead;
+      places(walking, lead > 0).forEach(([m, back, side], i) => {
+        const gap = lead ? Math.max(.1, lead + back - pace / 12) : back, dS = Math.hypot(sofia.pos.x - m.pos.x, sofia.pos.z - m.pos.z), p = pointBehind(gap); let q = p;
+        // She has only just come: they stay where they stand until she has walked a bit, and the first set off first. One who is far away
+        // (come in by the door just now) comes over.
+        if (!p) q = dS > 2.6 + i * .3 ? trail[trail.length - 1] : m.pos;
+        else if (side) { const a = pointBehind(gap + .7) || trail[trail.length - 1], dx = p.x - a.x, dz = p.z - a.z, l = Math.hypot(dx, dz) || 1; for (const k of [1, .5]) { const x = p.x - dz / l * side * k, z = p.z + dx / l * side * k; if (lead || open(x, z, .28)) { q = { x, z }; break; } } }
         const dx = q.x - m.pos.x, dz = q.z - m.pos.z, d = Math.hypot(dx, dz);
-        const dS = Math.hypot(sofia.pos.x - m.pos.x, sofia.pos.z - m.pos.z);
         let sp = 0;
-        if (lead && d > 9) { m.pos.x = q.x + dx / d * 6; m.pos.z = q.z + dz / d * 6; } // after the car: never fall far behind
-        if (d > .15 && dS > .9 + lead) { sp = Math.min(maxSpeed, d * 3.2 + (lead ? d * 4 : 0)); m.pos.x += dx / d * Math.min(d, sp * dt); m.pos.z += dz / d * Math.min(d, sp * dt); m.face(q.x, q.z, Math.min(1, dt * 10)); }
-        else if (still) m.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3));
+        if (lead && d > 9) { m.pos.x = q.x - dx / d * 4; m.pos.z = q.z - dz / d * 4; } // after the car: never fall far behind
+        if (d > (many && !m.going ? .5 : .15) && dS > .9) { m.going = true; sp = Math.min(maxSpeed, d * (lead ? 12 : 3.2)); m.pos.x += dx / d * Math.min(d, sp * dt); m.pos.z += dz / d * Math.min(d, sp * dt); m.face(q.x, q.z, Math.min(1, dt * 10)); }
+        else { m.going = false; if (still) m.face(sofia.pos.x, sofia.pos.z, Math.min(1, dt * 3)); }
         m.speed = lerp(m.speed, sp, Math.min(1, dt * 8));
         m.update(dt, time);
       });
+      if (many) apart(walking, sofia, dt);
     },
   };
 }
